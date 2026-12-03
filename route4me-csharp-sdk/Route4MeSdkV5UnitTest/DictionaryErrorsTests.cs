@@ -35,5 +35,24 @@ namespace Route4MeSdkV5UnitTest
             Assert.Equal(hasInner ? 2 : 1, response.Messages.Count);
             if (hasInner) Assert.Equal(new[] { "inner" }, response.Messages["InnerException Error"]);
         }
+
+        [Fact]
+        public void PreservesInnerExceptionWhenPrimaryMessageIsNull()
+        {
+            var response = Route4MeManagerV5.BuildErrorResponse(new NullMessageException(new Exception("inner")));
+            Assert.False(response.Status);
+            Assert.NotNull(response.Messages);
+            Assert.Single(response.Messages);
+            Assert.Equal(new[] { "inner" }, response.Messages["InnerException Error"]);
+        }
+
+        private sealed class NullMessageException : Exception
+        {
+            public NullMessageException(Exception inner) : base(null, inner)
+            {
+            }
+
+            public override string Message => null;
+        }
     }
 }
