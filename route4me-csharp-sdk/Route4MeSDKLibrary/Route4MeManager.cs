@@ -1375,6 +1375,21 @@ namespace Route4MeSDK
         }
 
         /// <summary>
+        ///     Returns device location history as response text without deserializing it.
+        /// </summary>
+        /// <param name="gpsParameters">
+        ///     The route and time filters. Set Format to "json", "xml", "csv", or "txt".
+        ///     If Format is omitted, the API chooses its default format.
+        /// </param>
+        /// <param name="errorString">Error message text, or an empty string on success.</param>
+        /// <returns>The response text, including an empty response, or null if the request fails.</returns>
+        public string GetDeviceLocationHistoryRaw(GPSParameters gpsParameters, out string errorString)
+        {
+            return GetStringResponseFromAPI(gpsParameters, R4MEInfrastructureSettings.DeviceLocation,
+                HttpMethodType.Get, out errorString);
+        }
+
+        /// <summary>
         ///     Sets GPS info in the device
         /// </summary>
         /// <param name="gpsParameters">The parameters of the type GPSParameters</param>
