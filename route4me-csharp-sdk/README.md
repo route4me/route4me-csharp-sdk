@@ -133,6 +133,19 @@ if (suggestions != null)
 
 The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coordinates, bounding boxes, nullable fields, and additional response fields. An empty JSON array remains an empty array. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### List V5 address book groups
+
+`Route4MeManagerV5.GetAddressBookGroups` reads the [V5 group listing](https://integrate.route4me.com/reference/list-groups), retaining its `results` envelope. Group metadata is typed, and `Filter` is a `Newtonsoft.Json.Linq.JObject` containing the complete nested rules, including additional fields and nullable values.
+
+```csharp
+var groups = route4MeV5.GetAddressBookGroups(out var error);
+if (groups?.Results != null)
+{
+    foreach (var group in groups.Results)
+        Console.WriteLine($"{group.GroupName}: {group.Filter}");
+}
+```
+
 ### Download device location history
 
 Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.
