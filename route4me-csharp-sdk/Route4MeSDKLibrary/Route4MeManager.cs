@@ -4759,7 +4759,7 @@ namespace Route4MeSDK
 
                                 try
                                 {
-                                    var streamTask = ((StreamContent) response.Result.Content).ReadAsStreamAsync();
+                                    var streamTask = response.Result.Content.ReadAsStreamAsync();
                                     streamTask.Wait();
 
                                     errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
