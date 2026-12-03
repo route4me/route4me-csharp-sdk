@@ -1,14 +1,22 @@
-name: Telematics endpoint paths
+name: Offline SDK regression tests
 
 on:
   pull_request:
     paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/AddressBookContact.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookSearchColumnsTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/V5/TelematicsEndpointPathsTests.cs
       - .github/workflows/telematics-endpoint-paths.yml
   push:
     branches: [master]
     paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/AddressBookContact.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookSearchColumnsTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/V5/TelematicsEndpointPathsTests.cs
       - .github/workflows/telematics-endpoint-paths.yml
@@ -32,15 +40,17 @@ jobs:
           dotnet-version: 3.1.426
       - name: Restore the test project
         run: dotnet restore $env:TEST_PROJECT
-      - name: Test all eight offline endpoint templates
+      - name: Test endpoint templates and address book response columns
         shell: pwsh
         run: |
-          $method = 'Route4MeSdkV5UnitTest.V5.TelematicsEndpointPathsTests.TelematicsEndpointsUseExpectedPath'
-          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName=$method" --results-directory "$env:RUNNER_TEMP/endpoint-tests" --logger "trx;LogFileName=paths.trx"
+          $endpoints = 'Route4MeSdkV5UnitTest.V5.TelematicsEndpointPathsTests.TelematicsEndpointsUseExpectedPath'
+          $columns = 'Route4MeSdkV5UnitTest.AddressBookSearchColumnsTests.MapsEachFieldFromItsResponseColumn'
+          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName=$endpoints|FullyQualifiedName=$columns" --results-directory "$env:RUNNER_TEMP/endpoint-tests" --logger "trx;LogFileName=paths.trx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/endpoint-tests/paths.trx" -Raw
           $tests = @($report.TestRun.Results.UnitTestResult)
-          $passed = @($tests | Where-Object { $_.testName.StartsWith($method) -and $_.outcome -eq 'Passed' })
-          if ($tests.Count -ne 8 -or $passed.Count -ne 8) {
-            throw "Expected eight passing endpoint cases; found $($passed.Count) passing of $($tests.Count)."
+          $pathCases = @($tests | Where-Object { $_.testName.StartsWith($endpoints) -and $_.outcome -eq 'Passed' })
+          $columnCases = @($tests | Where-Object { $_.testName.StartsWith($columns) -and $_.outcome -eq 'Passed' })
+          if ($pathCases.Count -ne 8 -or $columnCases.Count -ne 6) {
+            throw "Expected eight passing endpoint cases and six passing address book column cases."
           }
