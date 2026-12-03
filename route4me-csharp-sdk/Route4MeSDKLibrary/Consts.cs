@@ -121,6 +121,7 @@
         public const string DriverReview = MainHost + "/driver-reviews";
 
         public const string AccountProfile = MainHost + "/profile-api";
+        public const string Facilities = MainHost + "/facilities";
 
         public const string RouteDestinations = MainHost + "/route-destinations";
         public const string RouteDestinationsColumns = MainHost + "/route-destinations/columns";
@@ -204,6 +205,8 @@
 
         #endregion
 
+        public const string CustomNoteTypes = MainHost + "/custom-note-type";
+
         #region Address Book Contacts
 
         public const string ContactHost = MainHost + "/address-book";
@@ -235,6 +238,7 @@
         #endregion
 
         public const string AddressBarcodes = MainHost + "/address-barcodes";
+        public const string OrderCustomUserFields = MainHost + "/order-custom-user-fields";
         public const string AvoidanceZones = MainHost + "/avoidance";
 
         #endregion
