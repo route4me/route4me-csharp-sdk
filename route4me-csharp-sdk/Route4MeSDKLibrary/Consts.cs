@@ -115,6 +115,9 @@
 
         public const string AccountProfile = MainHost + "/profile-api";
 
+        public const string RouteDestinationsColumns = MainHost + "/route-destinations/columns";
+        public const string RouteDestinationsListFields = MainHost + "/route-destinations/list/fields";
+
         #region Vehicles
 
         public const string Vehicles = MainHost + "/vehicles";

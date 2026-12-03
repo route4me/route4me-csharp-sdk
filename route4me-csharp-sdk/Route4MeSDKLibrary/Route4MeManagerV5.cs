@@ -1044,6 +1044,53 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Destination Metadata
+
+        /// <summary>Gets available destination columns and their saved display order.</summary>
+        /// <param name="columnsConfiguratorKey">The saved configuration key.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        public RouteDestinationColumnsResource GetDestinationColumns(string columnsConfiguratorKey,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(columnsConfiguratorKey))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A columns configurator key is required."));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("columns_configurator_key", columnsConfiguratorKey);
+            return GetJsonObjectFromAPI<RouteDestinationColumnsResource>(parameters,
+                R4MEInfrastructureSettingsV5.RouteDestinationsColumns, HttpMethodType.Get, out resultResponse);
+        }
+
+        /// <summary>Gets the available fields for filtering and sorting route destinations.</summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        public RouteDestinationFieldsResponse GetDestinationFields(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<RouteDestinationFieldsResponse>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.RouteDestinationsListFields, HttpMethodType.Get, out resultResponse);
+        }
+
+        /// <summary>Updates the saved display order of route destination columns.</summary>
+        /// <param name="request">The configuration key and desired column order.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        public EditDestinationColumnsResponse EditDestinationColumns(EditDestinationColumnsRequest request,
+            out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            return GetJsonObjectFromAPI<EditDestinationColumnsResponse>(request,
+                R4MEInfrastructureSettingsV5.RouteDestinationsColumns, HttpMethodType.Put, false,
+                out resultResponse, parseWithNewtonJson: true);
+        }
+
+        #endregion
+
         #region Optimizations
 
         /// <summary>
