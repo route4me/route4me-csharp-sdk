@@ -171,11 +171,21 @@ namespace Route4MeSDK.FastProcessing
                 var csvHeaders = csv.FieldHeaders.Where(x => x.Length > 0).ToArray();
 
                 foreach (var csvHeader in csvHeaders)
+                {
                     if (!mapping.ContainsKey(csvHeader))
                     {
                         errorString = "CSV file header " + csvHeader + " is not specified in the CSV address mapping.";
                         return;
                     }
+
+                    var propertyName = mapping[csvHeader];
+                    if (string.IsNullOrEmpty(propertyName) || typeof(AddressBookContact).GetProperty(propertyName) == null)
+                    {
+                        errorString = "The CSV address mapping property " + (propertyName ?? "null") +
+                                      " for header " + csvHeader + " was not found.";
+                        return;
+                    }
+                }
 
                 foreach (var k1 in mapping.Keys)
                     if (!csvHeaders.Contains(k1))
