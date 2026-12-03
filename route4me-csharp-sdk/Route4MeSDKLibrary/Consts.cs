@@ -46,6 +46,7 @@
         public const string MarkAddressVisited = MainHost + "/actions/address/update_address_visited.php";
 
         public const string Geocoder = MainHost + "/api/geocoder.php";
+        public const string AddressAutocomplete = MainHost + "/autocomplete.php";
         public const string FastGeocoder = MainHost + "/actions/upload/json-geocode.php";
         public const string SaveGeocodedAddresses = MainHost + "/api/address_book/save_geocoded.php";
         public const string r4meValidator = "https://validator.route4me.com:443/";
