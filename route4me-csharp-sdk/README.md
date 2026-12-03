@@ -1,5 +1,20 @@
 # Route4Me Route Optimization SaaS C# SDK (.net core framework)
 
+### List V5 custom note types
+
+`Route4MeManagerV5.GetAllCustomNoteTypes` returns the bare array described by the [V5 custom note type contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/custom-note-type.json). The request uses `GET /modules/api/v5.0/custom-note-type` with the manager's API key and no body.
+
+```csharp
+var manager = new Route4MeSDK.Route4MeManagerV5(apiKey);
+var noteTypes = manager.GetAllCustomNoteTypes(out var error);
+if (error == null && noteTypes != null)
+    foreach (var noteType in noteTypes)
+        if (noteType != null)
+            Console.WriteLine($"{noteType.NoteCustomTypeId}: {noteType.NoteCustomType}");
+```
+
+The V5 response model retains nullable 64-bit IDs and string value arrays. Request or parsing failures return `null` and set `error`; an empty list remains an empty array. The existing `Route4MeManager.GetAllCustomNoteTypes` and its legacy response model remain unchanged.
+
 ### HTTP client compatibility
 
 The package includes `netstandard2.0` and `netcoreapp3.1` assemblies with the same public API. NuGet selects the latter for .NET Core 3.1 and .NET 5 or later; .NET Framework and earlier compatible runtimes continue to use the .NET Standard assembly.
@@ -292,6 +307,18 @@ For retrieval or deletion, replace `42` with the ID of a test vehicle profile. T
 
 The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
 
+### Retrieve a facility by ID
+
+`Route4MeManagerV5.GetFacility` uses the [documented facility lookup](https://integrate.route4me.com/reference/get-facility) at `GET /modules/api/v5.0/facilities/{facility_id}`.
+
+```csharp
+var facility = route4MeV5.GetFacility("0123456789ABCDEF0123456789ABCDEF", out var error);
+if (facility != null)
+    Console.WriteLine($"{facility["facility_alias"]}: {facility["address"]}");
+```
+
+Replace the sample ID with an existing facility's 32-character hexadecimal ID. The returned `JObject` retains the complete facility resource, including the coordinate string, integer status, facility-type relations, custom data and additional fields. Date-like strings remain strings. Invalid IDs, request failures and malformed or non-object JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
@@ -390,6 +417,22 @@ if (updated?.Results != null)
 
 Replace the IDs with contacts you intend to update. The ID argument determines the targets, including when `changes` contains an `address_ids` property. Caller objects are not changed; explicit false, zero, empty and JSON null values are retained. Omitted change fields remain omitted, and a null `changes` object sends only the IDs for server validation. The response contains contact JSON rows in `Results`, without search or page metadata. Validation, HTTP, transport and JSON parsing failures return `null` and set `error`.
 
+### List address book location types
+
+`Route4MeManagerV5.GetLocationTypes` retrieves the server-selected page of unfiltered location types from the [documented collection endpoint](https://integrate.route4me.com/reference/list-location-types).
+
+```csharp
+var page = route4MeV5.GetLocationTypes(out var error);
+if (page?.Data != null)
+{
+    foreach (var locationType in page.Data)
+        if (locationType != null) Console.WriteLine(locationType.Name);
+    Console.WriteLine($"Page {page.Meta?.CurrentPage}; total {page.Meta?.Total}");
+}
+```
+
+The method sends `GET /modules/api/v5.0/address-book/locations/types` with no body or pagination/filter arguments. `LocationTypeCollection` retains the `data`, `meta` and `links` response fields; page links are returned without being followed. The server chooses the default page and page size. Filtered requests and explicit page selection remain unsupported while the optional GET-body contract is clarified.
+
 ### List V5 address book locations
 
 `Route4MeManagerV5.ListAddressBookLocations` sends filters, field selection, ordering, grouping and pagination as JSON. Use the `Items` array to read the fields returned for each location. `TotalItemsCount` covers all matching items. [API reference](https://integrate.route4me.com/reference/list-locations).
@@ -456,6 +499,17 @@ if (locationType != null)
 ```
 
 Replace the sample ID with the 32-character hexadecimal ID of an existing location type. The method returns the existing `LocationTypeResponse` model, including parent/child flags and root member ID. Invalid IDs are rejected before sending a request; request and parsing failures return `null` and set `error`.
+
+### Read V5 order custom fields
+
+`Route4MeManagerV5.GetOrderCustomUserFields` returns the field definitions in the V5 `data` envelope. Each row includes the API's names, labels, type, and type information. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/order-custom-user-fields.json).
+
+```csharp
+var fields = route4MeV5.GetOrderCustomUserFields(out var error);
+if (fields?.Data != null)
+    foreach (var field in fields.Data)
+        Console.WriteLine(field["order_custom_field_label"]);
+```
 
 ### Retrieve the V5 activity feed
 
@@ -530,7 +584,20 @@ object[] executeParams = { "ROUTE_ID", 42, null };
 
 Replace `ROUTE_ID` and `42` with an existing route ID and destination ID from that route. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The example requests up to ten scans and prints the returned status, barcode, scan type, scan time and next-page cursor. To request the next page, replace the final `null` with the returned cursor. Empty results and request errors are handled without creating or updating scans.
 
-The hosted checks use synthetic responses for the SDK's existing typed response envelope; they do not verify live responses or coordinate field spelling.
+The GET checks use synthetic responses for the SDK's existing typed response envelope; they do not verify live responses or response coordinate field spelling.
+
+### Save a barcode scan to a test destination
+
+`Route4MeSDKTest/Examples/API5/AddressBarcodes/SaveAddressBarcodes.cs` calls `Route4MeManagerV5.SaveAddressBarcodes` with the fields in the [official barcode-save request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBarcodes/save_address_barcodes_data.json). Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.SaveAddressBarcodes);
+object[] executeParams = { "TEST_ROUTE_ID", 42, "example-package-001", 40.7128, -74.006 };
+```
+
+Replace the route ID, destination ID, barcode and coordinates with test data from your account. Running this example saves one `QR-code` scan to that destination. The example requires finite, nonzero coordinates within latitude/longitude bounds because the SDK's existing serialization omits zero-valued coordinate fields. The SDK sends latitude as `lat` and longitude as `lng`.
+
+The example records the current UTC instant in both Unix-second timestamp fields and formats `scanned_at` as `yyyy-MM-dd HH:mm:ss`. It reports a true or false save status, an absent response, or request errors. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The runner's default selection remains unchanged until you select this example.
 
 ### Examples and Tests
 

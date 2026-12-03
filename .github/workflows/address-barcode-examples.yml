@@ -4,8 +4,10 @@ on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBarcodes/GetAddressBarcodes.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBarcodes/SaveAddressBarcodes.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/AddressBarcodes/GetAddressBarcodesParameters.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/AddressBarcodes/SaveAddressBarcodesParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBarcodes/**
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBarcodeExamplesTests.cs
       - .github/workflows/address-barcode-examples.yml
@@ -13,8 +15,10 @@ on:
     branches: [master]
     paths:
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBarcodes/GetAddressBarcodes.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBarcodes/SaveAddressBarcodes.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/AddressBarcodes/GetAddressBarcodesParameters.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/AddressBarcodes/SaveAddressBarcodesParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBarcodes/**
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBarcodeExamplesTests.cs
       - .github/workflows/address-barcode-examples.yml
@@ -39,7 +43,7 @@ jobs:
           dotnet-version: 3.1.426
       - name: Compile the example runner
         run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
-      - name: Run offline barcode GET checks
+      - name: Run offline barcode GET and POST checks
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.AddressBarcodeExamplesTests'
@@ -48,12 +52,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 8) { throw "Expected eight passing barcode GET example cases." }
+          if ($passed.Count -ne 15) { throw "Expected fifteen passing barcode GET and POST example cases." }
           $expected = @{
             FirstPageReturnsScanFieldsAndCursorWithEitherStatusRepresentation = 2
             NextPageSendsTheReturnedCursorAsOneQueryValue = 1
             EmptyAndNullResponsesRemainAvailableToTheExample = 3
             RequestFailuresReturnTheExistingErrorResponse = 2
+            SaveSendsTheExampleFieldsUsingTheDocumentedFormats = 3
+            SaveFalseAndNullResponsesRemainAvailableToTheExample = 2
+            SaveFailuresReturnTheExistingErrorResponse = 2
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
