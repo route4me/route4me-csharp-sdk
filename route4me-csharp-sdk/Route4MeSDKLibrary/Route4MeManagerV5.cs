@@ -1584,9 +1584,10 @@ namespace Route4MeSDK
                     {
                         case HttpMethodType.Get:
                         {
-                            var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery);
-
-                            result = isString ? response.ReadString() as T : response.ReadObject<T>();
+                            using (var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery))
+                            {
+                                result = isString ? response.ReadString() as T : response.ReadObject<T>();
+                            }
 
                             break;
                         }
@@ -1768,17 +1769,20 @@ namespace Route4MeSDK
 
                             if (response.IsCompleted)
                             {
-                                if (isString)
+                                using (var stream = response.Result)
                                 {
-                                    result = response.Result.ReadString() as T;
-                                }
-                                else
-                                {
-                                    result = _parseWithNewtonJson
-                                        ? response.Result.ReadObjectNew<T>()
-                                        : response.Result.ReadObject<T>();
+                                    if (isString)
+                                    {
+                                        result = stream.ReadString() as T;
+                                    }
+                                    else
+                                    {
+                                        result = _parseWithNewtonJson
+                                            ? stream.ReadObjectNew<T>()
+                                            : stream.ReadObject<T>();
 
-                                    _parseWithNewtonJson = false;
+                                        _parseWithNewtonJson = false;
+                                    }
                                 }
                             }
 
