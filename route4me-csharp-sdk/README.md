@@ -151,6 +151,18 @@ The time required to integrate the SDK can be as little as 1 hour or may take se
 3. Use methods Route4MeManager.GetRoute(), Route4MeManager.UpdateOptimization() etc. to access the main functionality of Route4Me API.
 4. Use generic methods Route4MeManager.GetStringResponseFromAPI() and Route4MeManager.GetJsonObjectFromAPI<T>() for accessing any Route4Me API functionally via custom defined classes (see example in Route4MeSDKTest.SingleDriverRoundTripGeneric.cs)
 
+### Look up a destination by label code
+
+`Route4MeManagerV5.GetDestinationByLabelCode` uses the [published label-code lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/get_destination_by_label_code.bat): `GET /modules/api/v5.0/route-destinations/sorting?label_code=...`.
+
+```csharp
+var destination = route4MeV5.GetDestinationByLabelCode("label_5", out var error);
+if (destination != null)
+    Console.WriteLine($"Route: {destination["route_name"]}, stop: {destination["sequence_no"]}");
+```
+
+Pass the unescaped label code. The result is a single `Newtonsoft.Json.Linq.JObject` retaining the [destination, route, driver, vehicle, and tracking fields](https://github.com/route4me/route4me-net-core/blob/8e08f8eb8253a8473cc7f340e1ea148041ed237a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/RouteDestinations/SortingFilteringResource.cs), nullable values, and additional server fields. Date-like strings remain strings. Missing label codes and request or parsing failures return `null` and set `error`.
+
 ### Read the current route status
 
 `Route4MeManagerV5.GetRouteStatus` retrieves `GET /modules/api/v5.0/route-status/{routeId}` using the [official route-status operation](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteStatusManagerV5.cs#L30).
