@@ -3602,6 +3602,42 @@ namespace Route4MeSDK
         #region Geocoding
 
         /// <summary>
+        ///     Retrieves autocomplete suggestions for the supplied address text.
+        /// </summary>
+        /// <param name="address">The address text to complete.</param>
+        /// <param name="errorString">Error message text, or an empty string on success.</param>
+        /// <param name="includeAddressBook">Whether to include address book matches; null leaves the API default.</param>
+        /// <param name="includeOrders">Whether to include order matches; null leaves the API default.</param>
+        /// <returns>The suggestion JSON objects, preserving all returned fields, or null on failure.</returns>
+        public JObject[] AutocompleteAddress(string address, out string errorString,
+            bool? includeAddressBook = null, bool? includeOrders = null)
+        {
+            var request = new GenericParameters();
+            request.ParametersCollection.Add("address", address);
+            if (includeAddressBook.HasValue)
+                request.ParametersCollection.Add("include_ab", includeAddressBook.Value ? "true" : "false");
+            if (includeOrders.HasValue)
+                request.ParametersCollection.Add("include_orders", includeOrders.Value ? "true" : "false");
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettings.AddressAutocomplete,
+                HttpMethodType.Get, out errorString);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None
+                });
+            }
+            catch (JsonException exception)
+            {
+                errorString = exception.Message;
+                return null;
+            }
+        }
+
+        /// <summary>
         ///     The request parameters for the geocoding process.
         /// </summary>
         [DataContract]

@@ -813,6 +813,21 @@ namespace Route4MeSDK
 
         #region Routes
 
+        /// <summary>
+        ///     Returns the distinct custom data keys used by routes in the authenticated member's organization.
+        /// </summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The custom data key names, or null when the request fails.</returns>
+        public string[] GetRouteCustomDataKeys(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<string[]>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.RouteCustomDataKeys,
+                HttpMethodType.Get,
+                false,
+                out resultResponse,
+                parseWithNewtonJson: true);
+        }
+
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out ResultResponse resultResponse)
         {
             var result = GetJsonObjectFromAPI<DataObjectRoute[]>(routeParameters,
@@ -972,6 +987,42 @@ namespace Route4MeSDK
             return response;
         }
 
+        /// <summary>Retrieves custom data for multiple routes in one request.</summary>
+        /// <param name="routeIds">The route IDs to look up.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The custom data keyed by route ID, or null when the request fails.</returns>
+        public RouteCustomDataCollection GetBulkRouteCustomData(string[] routeIds, out ResultResponse resultResponse)
+        {
+            if (routeIds == null || routeIds.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("The routeIds array is null or empty"));
+                return null;
+            }
+
+            var body = new Dictionary<string, string[]> { { "route_ids", routeIds } };
+            using (var content = new StringContent(R4MeUtils.SerializeObjectToJson(body, true), Encoding.UTF8, "application/json"))
+            {
+                var json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.RouteCustomDataBulk,
+                    HttpMethodType.Post, content, true, out resultResponse);
+                if (json == null) return null;
+
+                try
+                {
+                    return JsonConvert.DeserializeObject<RouteCustomDataCollection>(json, new JsonSerializerSettings
+                    {
+                        ContractResolver = new DataContractResolver(),
+                        DateParseHandling = DateParseHandling.None
+                    });
+                }
+                catch (JsonException exception)
+                {
+                    resultResponse = BuildErrorResponse(exception);
+                    return null;
+                }
+            }
+        }
+
         public RouteDataTableConfigResponse GetRouteDataTableConfig(out ResultResponse resultResponse)
         {
             var genericParameters = new GenericParameters();
@@ -1025,6 +1076,53 @@ namespace Route4MeSDK
                 out resultResponse);
 
             return response;
+        }
+
+        #endregion
+
+        #region Route Destination Metadata
+
+        /// <summary>Gets available destination columns and their saved display order.</summary>
+        /// <param name="columnsConfiguratorKey">The saved configuration key.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        public RouteDestinationColumnsResource GetDestinationColumns(string columnsConfiguratorKey,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(columnsConfiguratorKey))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A columns configurator key is required."));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("columns_configurator_key", columnsConfiguratorKey);
+            return GetJsonObjectFromAPI<RouteDestinationColumnsResource>(parameters,
+                R4MEInfrastructureSettingsV5.RouteDestinationsColumns, HttpMethodType.Get, out resultResponse);
+        }
+
+        /// <summary>Gets the available fields for filtering and sorting route destinations.</summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        public RouteDestinationFieldsResponse GetDestinationFields(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<RouteDestinationFieldsResponse>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.RouteDestinationsListFields, HttpMethodType.Get, out resultResponse);
+        }
+
+        /// <summary>Updates the saved display order of route destination columns.</summary>
+        /// <param name="request">The configuration key and desired column order.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        public EditDestinationColumnsResponse EditDestinationColumns(EditDestinationColumnsRequest request,
+            out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            return GetJsonObjectFromAPI<EditDestinationColumnsResponse>(request,
+                R4MEInfrastructureSettingsV5.RouteDestinationsColumns, HttpMethodType.Put, false,
+                out resultResponse, parseWithNewtonJson: true);
         }
 
         #endregion
