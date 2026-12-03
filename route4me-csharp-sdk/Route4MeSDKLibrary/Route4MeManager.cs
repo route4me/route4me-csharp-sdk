@@ -2046,33 +2046,6 @@ namespace Route4MeSDK
         }
 
         /// <summary>
-        ///     The request parameters for the process of custom note adding to a route
-        /// </summary>
-        [DataContract]
-        private sealed class AddCustomNoteToRouteRequest : GenericParameters
-        {
-            /// <value>The route ID</value>
-            [HttpQueryMemberAttribute(Name = "route_id", EmitDefaultValue = false)]
-            public string RouteId { get; set; }
-
-            /// <value>The route destination ID</value>
-            [HttpQueryMemberAttribute(Name = "address_id", EmitDefaultValue = false)]
-            public int AddressId { get; set; }
-
-            /// <value>The device position latitude</value>
-            [HttpQueryMemberAttribute(Name = "dev_lat")]
-            public double Latitude { get; set; }
-
-            /// <value>The device position longitude</value>
-            [HttpQueryMemberAttribute(Name = "dev_lng")]
-            public double Longitude { get; set; }
-
-            /// <value>The response format (json, xml)</value>
-            [HttpQueryMemberAttribute(Name = "format")]
-            public double Format { get; set; }
-        }
-
-        /// <summary>
         ///     Adds a custom note to aroute
         /// </summary>
         /// <param name="noteParameters">A NoteParameters type object</param>
