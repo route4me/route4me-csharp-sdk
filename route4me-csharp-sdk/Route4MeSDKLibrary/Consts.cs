@@ -110,6 +110,7 @@
         public const string RoutesDatatableConfig = MainHost + "/routes/datatable/config";
         public const string RoutesDatatableConfigFallback = MainHost + "/routes/fallback/datatable/config";
         public const string RouteCustomDataBulk = MainHost + "/routes/custom-data/bulk";
+        public const string RouteStatus = MainHost + "/route-status/{routeId}";
 
         public const string TeamUsers = MainHost + "/team/users";
 
