@@ -1835,46 +1835,34 @@ namespace Route4MeSDK
             if (noteParameters.ActivityType != null && noteParameters.ActivityType.Length > 0)
                 strUpdateType = noteParameters.ActivityType;
 
-            HttpContent httpContent;
-            FileStream attachmentFileStream = null;
-            StreamContent attachmentStreamContent = null;
-
-            if (attachmentFilePath != null)
-            {
-                attachmentFileStream = File.OpenRead(attachmentFilePath);
-                attachmentStreamContent = new StreamContent(attachmentFileStream);
-
-                httpContent = new MultipartFormDataContent
-                {
-                    {attachmentStreamContent, "strFilename", Path.GetFileName(attachmentFilePath)},
-                    {new StringContent(strUpdateType), "strUpdateType"},
-                    {new StringContent(noteContents), "strNoteContents"}
-                };
-            }
-            else
-            {
-                var keyValues = new List<KeyValuePair<string, string>>
+            using (var attachmentFileStream = attachmentFilePath == null ? null : File.OpenRead(attachmentFilePath))
+            using (var attachmentStreamContent = attachmentFileStream == null ? null : new StreamContent(attachmentFileStream))
+            using (HttpContent httpContent = attachmentFileStream == null
+                ? new FormUrlEncodedContent(new List<KeyValuePair<string, string>>
                 {
                     new KeyValuePair<string, string>("strUpdateType", strUpdateType),
                     new KeyValuePair<string, string>("strNoteContents", noteContents)
-                };
+                })
+                : (HttpContent)new MultipartFormDataContent())
+            {
+                if (httpContent is MultipartFormDataContent multipart)
+                {
+                    multipart.Add(attachmentStreamContent, "strFilename", Path.GetFileName(attachmentFilePath));
+                    AddNoteFormField(multipart, "strUpdateType", strUpdateType);
+                    AddNoteFormField(multipart, "strNoteContents", noteContents);
+                }
 
-                httpContent = new FormUrlEncodedContent(keyValues);
+                var response = GetJsonObjectFromAPI<AddAddressNoteResponse>(noteParameters,
+                    R4MEInfrastructureSettings.AddRouteNotesHost,
+                    HttpMethodType.Post,
+                    httpContent,
+                    out errorString);
+
+                if (response != null && response.Note == null && response.Status == false)
+                    errorString = "Note not added";
+
+                return response?.Note ?? null;
             }
-
-            var response = GetJsonObjectFromAPI<AddAddressNoteResponse>(noteParameters,
-                R4MEInfrastructureSettings.AddRouteNotesHost,
-                HttpMethodType.Post,
-                httpContent,
-                out errorString);
-
-            if (attachmentStreamContent != null) attachmentStreamContent.Dispose();
-            if (attachmentFileStream != null) attachmentFileStream.Dispose();
-
-            if (response != null && response.Note == null && response.Status == false)
-                errorString = "Note not added";
-
-            return response?.Note ?? null;
         }
 
         /// <summary>
@@ -1889,43 +1877,46 @@ namespace Route4MeSDK
         /// <returns>Created address note</returns>
         public AddressNote AddAddressNote(NoteParameters noteParameters, out string errorString)
         {
-            //HttpContent httpContent = null;
-            FileStream attachmentFileStream = null;
-            StreamContent attachmentStreamContent = null;
-
-            var multipartFormDataContent = new MultipartFormDataContent();
-
-            if (noteParameters.StrFileName != null)
+            using (var attachmentFileStream = noteParameters.StrFileName == null ? null : File.OpenRead(noteParameters.StrFileName))
+            using (var attachmentStreamContent = attachmentFileStream == null ? null : new StreamContent(attachmentFileStream))
+            using (var multipartFormDataContent = new MultipartFormDataContent())
             {
-                attachmentFileStream = File.OpenRead(noteParameters.StrFileName);
-                attachmentStreamContent = new StreamContent(attachmentFileStream);
-                multipartFormDataContent.Add(attachmentStreamContent, "strFilename",
-                    Path.GetFileName(noteParameters.StrFileName));
+                if (attachmentStreamContent != null)
+                    multipartFormDataContent.Add(attachmentStreamContent, "strFilename",
+                        Path.GetFileName(noteParameters.StrFileName));
+
+                AddNoteFormField(multipartFormDataContent, "strUpdateType", noteParameters.ActivityType);
+                AddNoteFormField(multipartFormDataContent, "strNoteContents", noteParameters.StrNoteContents);
+
+                if (noteParameters.CustomNoteTypes != null && noteParameters.CustomNoteTypes.Count > 0)
+                    foreach (var customNote in noteParameters.CustomNoteTypes)
+                        AddNoteFormField(multipartFormDataContent, customNote.Key, customNote.Value);
+
+                var response = GetJsonObjectFromAPI<AddAddressNoteResponse>(noteParameters,
+                    R4MEInfrastructureSettings.AddRouteNotesHost,
+                    HttpMethodType.Post,
+                    multipartFormDataContent,
+                    out errorString);
+
+                if (response != null && response.Note == null && response.Status == false)
+                    errorString = "Note not added";
+
+                return response?.Note;
             }
+        }
 
-            multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType), "strUpdateType");
-            multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents), "strNoteContents");
-
-            if (noteParameters.CustomNoteTypes != null && noteParameters.CustomNoteTypes.Count > 0)
-                foreach (var customNote in noteParameters.CustomNoteTypes)
-                    multipartFormDataContent.Add(new StringContent(customNote.Value), customNote.Key);
-
-            HttpContent httpContent = multipartFormDataContent;
-
-            var response = GetJsonObjectFromAPI<AddAddressNoteResponse>(noteParameters,
-                R4MEInfrastructureSettings.AddRouteNotesHost,
-                HttpMethodType.Post,
-                httpContent,
-                out errorString);
-
-
-            if (attachmentStreamContent != null) attachmentStreamContent.Dispose();
-            if (attachmentFileStream != null) attachmentFileStream.Dispose();
-
-            if (response != null && response.Note == null && response.Status == false)
-                errorString = "Note not added";
-
-            return response != null ? response.Note != null ? response.Note : null : null;
+        private static void AddNoteFormField(MultipartFormDataContent multipart, string name, string value)
+        {
+            var content = new StringContent(value ?? string.Empty);
+            try
+            {
+                multipart.Add(content, name);
+            }
+            catch
+            {
+                content.Dispose();
+                throw;
+            }
         }
 
         /// <summary>
