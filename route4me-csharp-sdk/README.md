@@ -507,6 +507,18 @@ if (profile != null)
 
 Replace the sample ID with an existing profile ID, passed without URL escaping. The returned `JObject` retains the complete response: the documented bare resource or an existing `data` envelope, including nested settings and additional fields. Date-like strings remain strings. The method does not unwrap the response. Missing IDs, dot-segment IDs, request failures and invalid JSON return `null` and set `error`; a JSON `null` or empty response returns `null` without an error.
 
+### Delete an optimization profile by ID
+
+`Route4MeManagerV5.DeleteOptimizationProfile` sends the [documented DELETE request](https://integrate.route4me.com/reference/delete-optimization-profile) with no payload. Call it only with the ID of a profile you intend to delete; pass the ID without URL escaping.
+
+```csharp
+var result = route4MeV5.DeleteOptimizationProfile(profileIdToDelete, out var error);
+if (error == null && result != null)
+    Console.WriteLine($"Deleted: {result.status}");
+```
+
+The method returns the existing `StatusResponse` type, including a `false` status returned by the API. Invalid or dot-segment IDs, request failures and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
+
 ### Read barcode scans for a route destination
 
 The `Route4MeSDKTest` console project includes `GetAddressBarcodes`, which reads one page of scans for an existing route destination using the [published barcode GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/AddressBarcodes/get_address_barcodes.bat). Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Program.cs`:
