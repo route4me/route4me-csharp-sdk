@@ -1505,13 +1505,90 @@ namespace Route4MeSDK
         public VehicleLocationResponse GetVehicleLocations(VehicleParameters vehParams,
             out ResultResponse resultResponse)
         {
-            var result = GetJsonObjectFromAPI<VehicleLocationResponse>(
+            var result = GetJsonObjectFromAPI<VehicleLocationWireResponse>(
                 vehParams,
                 R4MEInfrastructureSettingsV5.VehicleLocation,
                 HttpMethodType.Get,
                 out resultResponse);
 
-            return result;
+            if (result == null) return null;
+            return new VehicleLocationResponse
+            {
+                Data = result.Data == null ? null : Array.ConvertAll(result.Data, item => item?.ToVehicleLocation())
+            };
+        }
+
+        // Keep the public model's standalone serialization unchanged while reading the endpoint's wire names.
+        [DataContract]
+        private sealed class VehicleLocationWireResponse
+        {
+            [DataMember(Name = "data")]
+            public VehicleLocationWireItem[] Data { get; set; }
+        }
+
+        [DataContract]
+        private sealed class VehicleLocationWireItem
+        {
+            private string _vehicleId;
+            private long? _activityTimestamp;
+            private double? _latitude;
+            private double? _longitude;
+            private bool _hasVehicleId;
+            private bool _hasActivityTimestamp;
+            private bool _hasLatitude;
+            private bool _hasLongitude;
+
+            [DataMember(Name = "vehicle_id")]
+            public string VehicleId
+            {
+                get => _vehicleId;
+                set { _vehicleId = value; _hasVehicleId = true; }
+            }
+
+            [DataMember(Name = "activity_timestamp")]
+            public long? ActivityTimestamp
+            {
+                get => _activityTimestamp;
+                set { _activityTimestamp = value; _hasActivityTimestamp = true; }
+            }
+
+            [DataMember(Name = "lat")]
+            public double? Latitude
+            {
+                get => _latitude;
+                set { _latitude = value; _hasLatitude = true; }
+            }
+
+            [DataMember(Name = "lng")]
+            public double? Longitude
+            {
+                get => _longitude;
+                set { _longitude = value; _hasLongitude = true; }
+            }
+
+            // The previous DataContract reader recognized these CLR property names on the unmarked public item.
+            [DataMember(Name = "VehicleId")]
+            public string LegacyVehicleId { get; set; }
+
+            [DataMember(Name = "ActivityTimestamp")]
+            public long? LegacyActivityTimestamp { get; set; }
+
+            [DataMember(Name = "Latitude")]
+            public double? LegacyLatitude { get; set; }
+
+            [DataMember(Name = "Longitude")]
+            public double? LegacyLongitude { get; set; }
+
+            public VehicleLocationItem ToVehicleLocation()
+            {
+                return new VehicleLocationItem
+                {
+                    VehicleId = _hasVehicleId ? _vehicleId : LegacyVehicleId,
+                    ActivityTimestamp = _hasActivityTimestamp ? _activityTimestamp : LegacyActivityTimestamp,
+                    Latitude = _hasLatitude ? _latitude : LegacyLatitude,
+                    Longitude = _hasLongitude ? _longitude : LegacyLongitude
+                };
+            }
         }
 
         /// <summary>
