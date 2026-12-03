@@ -130,6 +130,21 @@ namespace Route4MeSDK
         }
 
         /// <summary>
+        ///     Retrieves address book contacts that are eligible as depots.
+        /// </summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The depot contacts returned by the address book API.</returns>
+        public AddressBookContact[] GetDepotsFromAddressBook(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<AddressBookContact[]>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.ContactsGetDepots,
+                HttpMethodType.Get,
+                false,
+                out resultResponse,
+                parseWithNewtonJson: true);
+        }
+
+        /// <summary>
         ///     The request parameter for the address book contacts removing process.
         /// </summary>
         [DataContract]
