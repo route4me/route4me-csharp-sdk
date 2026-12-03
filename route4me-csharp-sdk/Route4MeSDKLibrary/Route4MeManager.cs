@@ -4466,9 +4466,10 @@ namespace Route4MeSDK
                     {
                         case HttpMethodType.Get:
                         {
-                            var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery);
-
-                            result = isString ? response.ReadString() as T : response.ReadObject<T>();
+                            using (var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery))
+                            {
+                                result = isString ? response.ReadString() as T : response.ReadObject<T>();
+                            }
 
                             break;
                         }
@@ -4632,7 +4633,12 @@ namespace Route4MeSDK
                             response.Wait();
 
                             if (response.IsCompleted)
-                                result = isString ? response.Result.ReadString() as T : response.Result.ReadObject<T>();
+                            {
+                                using (var stream = response.Result)
+                                {
+                                    result = isString ? stream.ReadString() as T : stream.ReadObject<T>();
+                                }
+                            }
 
                             break;
                         }
