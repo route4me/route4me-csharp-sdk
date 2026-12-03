@@ -813,6 +813,21 @@ namespace Route4MeSDK
 
         #region Routes
 
+        /// <summary>
+        ///     Returns the distinct custom data keys used by routes in the authenticated member's organization.
+        /// </summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The custom data key names, or null when the request fails.</returns>
+        public string[] GetRouteCustomDataKeys(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<string[]>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.RouteCustomDataKeys,
+                HttpMethodType.Get,
+                false,
+                out resultResponse,
+                parseWithNewtonJson: true);
+        }
+
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out ResultResponse resultResponse)
         {
             var result = GetJsonObjectFromAPI<DataObjectRoute[]>(routeParameters,
