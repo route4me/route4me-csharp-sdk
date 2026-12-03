@@ -257,14 +257,14 @@ namespace Route4MeSDK.QueryTypes.V5
 
             if (MemberType == null)
             {
-                errorString = (errorString != null ? Environment.NewLine : "") + "Member type is empty";
+                errorString += (errorString != null ? Environment.NewLine : "") + "Member type is empty";
                 isValid = false;
             }
             else
             {
                 if (GetMemberType(MemberType) == null)
                 {
-                    errorString = (errorString != null ? Environment.NewLine : "") + "Member type " + MemberType +
+                    errorString += (errorString != null ? Environment.NewLine : "") + "Member type " + MemberType +
                                   "is not valid";
                     isValid = false;
                 }
