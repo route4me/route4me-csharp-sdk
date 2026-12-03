@@ -739,6 +739,17 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Gets the server-selected page of unfiltered address book location types.</summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The location types and their pagination metadata and links, or null when the request fails.</returns>
+        /// <remarks>No filters, pagination arguments or request body are sent. Page links are returned without being followed.</remarks>
+        public LocationTypeCollection GetLocationTypes(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<LocationTypeCollection>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.LocationTypes, HttpMethodType.Get, false,
+                out resultResponse, parseWithNewtonJson: true);
+        }
+
         #endregion
 
         #region Account Profile

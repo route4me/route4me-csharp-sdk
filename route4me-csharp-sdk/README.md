@@ -417,6 +417,22 @@ if (updated?.Results != null)
 
 Replace the IDs with contacts you intend to update. The ID argument determines the targets, including when `changes` contains an `address_ids` property. Caller objects are not changed; explicit false, zero, empty and JSON null values are retained. Omitted change fields remain omitted, and a null `changes` object sends only the IDs for server validation. The response contains contact JSON rows in `Results`, without search or page metadata. Validation, HTTP, transport and JSON parsing failures return `null` and set `error`.
 
+### List address book location types
+
+`Route4MeManagerV5.GetLocationTypes` retrieves the server-selected page of unfiltered location types from the [documented collection endpoint](https://integrate.route4me.com/reference/list-location-types).
+
+```csharp
+var page = route4MeV5.GetLocationTypes(out var error);
+if (page?.Data != null)
+{
+    foreach (var locationType in page.Data)
+        if (locationType != null) Console.WriteLine(locationType.Name);
+    Console.WriteLine($"Page {page.Meta?.CurrentPage}; total {page.Meta?.Total}");
+}
+```
+
+The method sends `GET /modules/api/v5.0/address-book/locations/types` with no body or pagination/filter arguments. `LocationTypeCollection` retains the `data`, `meta` and `links` response fields; page links are returned without being followed. The server chooses the default page and page size. Filtered requests and explicit page selection remain unsupported while the optional GET-body contract is clarified.
+
 ### List V5 address book locations
 
 `Route4MeManagerV5.ListAddressBookLocations` sends filters, field selection, ordering, grouping and pagination as JSON. Use the `Items` array to read the fields returned for each location. `TotalItemsCount` covers all matching items. [API reference](https://integrate.route4me.com/reference/list-locations).
