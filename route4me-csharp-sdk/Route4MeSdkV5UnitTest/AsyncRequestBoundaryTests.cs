@@ -9,6 +9,7 @@ using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes;
@@ -20,6 +21,28 @@ namespace Route4MeSdkV5UnitTest
     public class AsyncRequestBoundaryTests
     {
         private const string Endpoint = "https://offline.invalid/request";
+
+        [Theory]
+        [InlineData("1234567890abcdef1234567890abcdef")]
+        [InlineData("1234567890")]
+        [InlineData("temporary/quoted-\"id\"\\segment\r\n\u00e9")]
+        public void SaveGeocodedAddressesSerializesTheIdentifierAsAJsonString(string identifier)
+        {
+            var handler = new SaveRequestHandler();
+            using (var client = CreateClient(handler))
+            {
+                var result = CreateManager(client).SaveGeocodedAddressesToDatabase(identifier, out var error);
+                Assert.True(result);
+                Assert.Equal(string.Empty, error);
+                Assert.Equal(HttpMethod.Post, handler.Method);
+                Assert.Equal("/api/address_book/save_geocoded.php", handler.Uri.AbsolutePath);
+                Assert.Equal("application/json", handler.ContentType);
+                var payload = JObject.Parse(handler.Body);
+                Assert.Single(payload.Properties());
+                Assert.Equal(JTokenType.String, payload["optimization_problem_id"].Type);
+                Assert.Equal(identifier, payload.Value<string>("optimization_problem_id"));
+            }
+        }
 
         [Theory]
         [InlineData("optimization")]
@@ -277,6 +300,27 @@ namespace Route4MeSdkV5UnitTest
                         ThreadPool.QueueUserWorkItem(_ => callback());
                     }
                 }
+            }
+        }
+
+        private sealed class SaveRequestHandler : HttpMessageHandler
+        {
+            internal HttpMethod Method;
+            internal Uri Uri;
+            internal string ContentType;
+            internal string Body;
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+                CancellationToken cancellationToken)
+            {
+                Method = request.Method;
+                Uri = request.RequestUri;
+                ContentType = request.Content.Headers.ContentType.MediaType;
+                Body = await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"status\":true}")
+                };
             }
         }
 
