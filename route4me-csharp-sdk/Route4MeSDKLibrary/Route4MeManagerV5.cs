@@ -1598,6 +1598,42 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Optimization Profiles
+
+        /// <summary>Gets an optimization profile by ID, preserving the complete JSON response object.</summary>
+        /// <param name="optimizationProfileId">The unescaped ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID is missing, the request fails or JSON is invalid.</param>
+        /// <returns>The response JSON object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetOptimizationProfileById(string optimizationProfileId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(optimizationProfileId) || optimizationProfileId == "." || optimizationProfileId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "An optimization profile ID other than a dot segment is required.", nameof(optimizationProfileId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.OptimizationProfiles + "/" + Uri.EscapeDataString(optimizationProfileId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Optimizations
 
         /// <summary>
