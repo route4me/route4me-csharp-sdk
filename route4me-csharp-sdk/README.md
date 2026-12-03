@@ -271,6 +271,18 @@ For retrieval or deletion, replace `42` with the ID of a test vehicle profile. T
 
 The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
 
+### Retrieve a facility by ID
+
+`Route4MeManagerV5.GetFacility` uses the [documented facility lookup](https://integrate.route4me.com/reference/get-facility) at `GET /modules/api/v5.0/facilities/{facility_id}`.
+
+```csharp
+var facility = route4MeV5.GetFacility("0123456789ABCDEF0123456789ABCDEF", out var error);
+if (facility != null)
+    Console.WriteLine($"{facility["facility_alias"]}: {facility["address"]}");
+```
+
+Replace the sample ID with an existing facility's 32-character hexadecimal ID. The returned `JObject` retains the complete facility resource, including the coordinate string, integer status, facility-type relations, custom data and additional fields. Date-like strings remain strings. Invalid IDs, request failures and malformed or non-object JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
