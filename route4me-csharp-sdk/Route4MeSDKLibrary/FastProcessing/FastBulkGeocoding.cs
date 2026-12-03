@@ -365,7 +365,7 @@ namespace Route4MeSDK.FastProcessing
             _savedAddresses = new List<AddressGeocoded>();
 
             _temporaryAddressesStorageId = temporaryAddressesStorageID;
-            if (addressesInFile != null) _requestedAddresses = addressesInFile;
+            _requestedAddresses = addressesInFile;
 
             _manualResetEvent = new ManualResetEvent(false);
 
