@@ -2820,10 +2820,17 @@ namespace Route4MeSDK
         public AddressBookContact UpdateAddressBookContact(AddressBookContact contact, List<string> updatableProperties,
             out string errorString)
         {
+            if (contact == null)
+            {
+                errorString = "The contact should not be null";
+                return null;
+            }
+
             _parseWithNewtonJson = true;
 
             var myDynamicClass = new Route4MeDynamicClass();
             myDynamicClass.CopyPropertiesFromClass(contact, updatableProperties, out var errorString0);
+            myDynamicClass.DynamicProperties["address_id"] = contact.AddressId;
 
             var jsonString = JSON.ToJSON(myDynamicClass.DynamicProperties);
 
@@ -2850,14 +2857,14 @@ namespace Route4MeSDK
             AddressBookContact initialContact, out string errorString)
         {
             errorString = "";
-            _parseWithNewtonJson = true;
 
-            if (initialContact == null || initialContact == contact)
+            if (initialContact == null || contact == null)
             {
                 errorString = "The initial and modified contacts should not be null";
                 return null;
             }
 
+            _parseWithNewtonJson = true;
             var updatableContactProperties = R4MeUtils
                 .GetPropertiesWithDifferentValues(contact, initialContact, out errorString);
 
