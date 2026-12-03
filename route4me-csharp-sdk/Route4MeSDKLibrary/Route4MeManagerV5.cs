@@ -822,10 +822,139 @@ namespace Route4MeSDK
         {
             saveAddressBarcodesParameters.PrepareForSerialization();
 
-            return GetJsonObjectFromAPI<StatusResponse>(saveAddressBarcodesParameters,
-                R4MEInfrastructureSettingsV5.AddressBarcodes,
-                HttpMethodType.Post,
-                out resultResponse);
+            HttpContent content;
+            try
+            {
+                // Keep the existing serializer's defaults and the public DTO's legacy DataMember name.
+                var json = R4MeUtils.SerializeObjectToJson(saveAddressBarcodesParameters);
+                content = new StringContent(RewriteBarcodeLongitude(json));
+                content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            }
+            catch (Exception exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+
+            using (content)
+                return GetJsonObjectFromAPI<StatusResponse>(saveAddressBarcodesParameters,
+                    R4MEInfrastructureSettingsV5.AddressBarcodes, HttpMethodType.Post, content, out resultResponse);
+        }
+
+        private static string RewriteBarcodeLongitude(string json)
+        {
+            // Locate properties with the JSON reader, but edit the original text so numbers,
+            // strings and custom serialized values never pass through another serializer.
+            // The structural copy replaces numeric values with equally long placeholders:
+            // reading a number would otherwise impose the reader's range and digit limits.
+            var structure = json.ToCharArray();
+            for (var index = 0; index < json.Length; index++)
+            {
+                if (json[index] == '"' || json[index] == '\'')
+                {
+                    var quote = json[index++];
+                    while (index < json.Length && json[index] != quote)
+                    {
+                        if (json[index] == '\\') index++;
+                        index++;
+                    }
+                }
+                else if (json[index] >= '0' && json[index] <= '9' ||
+                         json[index] == '-' && index + 1 < json.Length && json[index + 1] >= '0' && json[index + 1] <= '9')
+                {
+                    var start = index;
+                    while (index + 1 < json.Length &&
+                           (json[index + 1] >= '0' && json[index + 1] <= '9' ||
+                            json[index + 1] == '.' || json[index + 1] == 'e' || json[index + 1] == 'E' ||
+                            json[index + 1] == '+' || json[index + 1] == '-')) index++;
+                    if (index == start) structure[start] = '0';
+                    else
+                    {
+                        structure[start] = structure[index] = '"';
+                        for (var digit = start + 1; digit < index; digit++) structure[digit] = ' ';
+                    }
+                }
+            }
+
+            var lineStarts = new List<int> { 0 };
+            for (var index = 0; index < json.Length; index++)
+            {
+                if (json[index] == '\r')
+                {
+                    if (index + 1 < json.Length && json[index + 1] == '\n') index++;
+                    lineStarts.Add(index + 1);
+                }
+                else if (json[index] == '\n') lineStarts.Add(index + 1);
+            }
+
+            var edits = new List<Tuple<int, int, string>>();
+            using (var text = new StringReader(new string(structure)))
+            using (var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None, MaxDepth = null })
+            {
+                Func<int> position = () => lineStarts[reader.LineNumber - 1] + reader.LinePosition;
+                var previousEnd = 0;
+                var inBarcodes = false;
+                var hasCanonicalLongitude = false;
+                Tuple<int, int, int> legacyLongitude = null; // Name start, name length, value end.
+                while (reader.Read())
+                {
+                    if (reader.TokenType == JsonToken.StartArray && reader.Depth == 1 && reader.Path == "barcodes")
+                        inBarcodes = true;
+                    else if (inBarcodes && reader.TokenType == JsonToken.EndArray && reader.Depth == 1)
+                        inBarcodes = false;
+                    else if (inBarcodes && reader.TokenType == JsonToken.StartObject && reader.Depth == 2)
+                    {
+                        hasCanonicalLongitude = false;
+                        legacyLongitude = null;
+                    }
+                    else if (inBarcodes && reader.TokenType == JsonToken.PropertyName && reader.Depth == 3)
+                    {
+                        if ((string)reader.Value == "lng") hasCanonicalLongitude = true;
+                        else if ((string)reader.Value == "lan")
+                        {
+                            var nameStart = previousEnd;
+                            while (char.IsWhiteSpace(json[nameStart]) || json[nameStart] == ',') nameStart++;
+                            // A property token ends just after its colon, including any intervening whitespace.
+                            var nameEnd = position() - 1;
+                            while (char.IsWhiteSpace(json[nameEnd - 1])) nameEnd--;
+                            reader.Skip();
+                            legacyLongitude = Tuple.Create(nameStart, nameEnd - nameStart, position());
+                        }
+                    }
+                    else if (inBarcodes && reader.TokenType == JsonToken.EndObject && reader.Depth == 2 && legacyLongitude != null)
+                    {
+                        var start = legacyLongitude.Item1;
+                        var length = legacyLongitude.Item2;
+                        var replacement = "\"lng\"";
+                        if (hasCanonicalLongitude)
+                        {
+                            // A derived request may already supply lng; retain that value, including null.
+                            var end = legacyLongitude.Item3;
+                            var preceding = start - 1;
+                            while (char.IsWhiteSpace(json[preceding])) preceding--;
+                            if (json[preceding] == ',') start = preceding;
+                            else
+                            {
+                                while (char.IsWhiteSpace(json[end])) end++;
+                                if (json[end] == ',') end++;
+                            }
+                            length = end - start;
+                            replacement = string.Empty;
+                        }
+                        edits.Add(Tuple.Create(start, length, replacement));
+                    }
+                    previousEnd = position();
+                }
+            }
+
+            if (edits.Count == 0) return json;
+            var result = new StringBuilder(json);
+            for (var index = edits.Count - 1; index >= 0; index--)
+            {
+                var edit = edits[index];
+                result.Remove(edit.Item1, edit.Item2).Insert(edit.Item1, edit.Item3);
+            }
+            return result.ToString();
         }
 
         #endregion
