@@ -12,6 +12,8 @@ on:
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookSearchColumnsTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/V5/TelematicsEndpointPathsTests.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Address.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/DestinationCopyTests.cs
       - .github/workflows/telematics-endpoint-paths.yml
   push:
     branches: [master]
@@ -25,6 +27,8 @@ on:
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookSearchColumnsTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/V5/TelematicsEndpointPathsTests.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Address.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/DestinationCopyTests.cs
       - .github/workflows/telematics-endpoint-paths.yml
 
 permissions:
@@ -46,6 +50,17 @@ jobs:
           dotnet-version: 3.1.426
       - name: Restore the test project
         run: dotnet restore $env:TEST_PROJECT
+      - name: Run destination copy regressions
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.DestinationCopyTests'
+          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory "$env:RUNNER_TEMP/destination-copy" --logger "trx;LogFileName=results.trx"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/destination-copy/results.trx" -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' } | ForEach-Object { $_.testName })
+          foreach ($method in @('RouteDestinationKeepsQueryIdsAndCopiesAddressFields', 'OptimizationDestinationKeepsQueryIdAndCopiesAddressFields')) {
+            if ("$suite.$method" -notin $passed) { throw "Missing passing test $suite.$method" }
+          }
       - name: Run offline SDK regression tests
         shell: pwsh
         run: |
