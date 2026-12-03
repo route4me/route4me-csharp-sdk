@@ -485,7 +485,20 @@ object[] executeParams = { "ROUTE_ID", 42, null };
 
 Replace `ROUTE_ID` and `42` with an existing route ID and destination ID from that route. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The example requests up to ten scans and prints the returned status, barcode, scan type, scan time and next-page cursor. To request the next page, replace the final `null` with the returned cursor. Empty results and request errors are handled without creating or updating scans.
 
-The hosted checks use synthetic responses for the SDK's existing typed response envelope; they do not verify live responses or coordinate field spelling.
+The GET checks use synthetic responses for the SDK's existing typed response envelope; they do not verify live responses or response coordinate field spelling.
+
+### Save a barcode scan to a test destination
+
+`Route4MeSDKTest/Examples/API5/AddressBarcodes/SaveAddressBarcodes.cs` calls `Route4MeManagerV5.SaveAddressBarcodes` with the fields in the [official barcode-save request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBarcodes/save_address_barcodes_data.json). Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.SaveAddressBarcodes);
+object[] executeParams = { "TEST_ROUTE_ID", 42, "example-package-001", 40.7128, -74.006 };
+```
+
+Replace the route ID, destination ID, barcode and coordinates with test data from your account. Running this example saves one `QR-code` scan to that destination. The example requires finite, nonzero coordinates within latitude/longitude bounds because the SDK's existing serialization omits zero-valued coordinate fields. The SDK sends latitude as `lat` and longitude as `lng`.
+
+The example records the current UTC instant in both Unix-second timestamp fields and formats `scanned_at` as `yyyy-MM-dd HH:mm:ss`. It reports a true or false save status, an absent response, or request errors. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The runner's default selection remains unchanged until you select this example.
 
 ### Examples and Tests
 
