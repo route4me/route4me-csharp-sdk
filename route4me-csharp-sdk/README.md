@@ -495,6 +495,18 @@ Replace the placeholders with existing 32-character hexadecimal vehicle IDs from
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory, where the runner reads `appsettings.json`. This retrieves existing locations without creating or updating vehicles.
 
+### Retrieve an optimization profile by ID
+
+`Route4MeManagerV5.GetOptimizationProfileById` uses the [documented optimization-profile lookup](https://integrate.route4me.com/reference/get-optimization-profile) at `GET /modules/api/v5.0/optimization-profiles/{optimization_profile_id}`.
+
+```csharp
+var profile = route4MeV5.GetOptimizationProfileById("00000000-0000-0000-0000-000000000001", out var error);
+if (profile != null)
+    Console.WriteLine(profile.ToString());
+```
+
+Replace the sample ID with an existing profile ID, passed without URL escaping. The returned `JObject` retains the complete response: the documented bare resource or an existing `data` envelope, including nested settings and additional fields. Date-like strings remain strings. The method does not unwrap the response. Missing IDs, dot-segment IDs, request failures and invalid JSON return `null` and set `error`; a JSON `null` or empty response returns `null` without an error.
+
 ### Read barcode scans for a route destination
 
 The `Route4MeSDKTest` console project includes `GetAddressBarcodes`, which reads one page of scans for an existing route destination using the [published barcode GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/AddressBarcodes/get_address_barcodes.bat). Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Program.cs`:
