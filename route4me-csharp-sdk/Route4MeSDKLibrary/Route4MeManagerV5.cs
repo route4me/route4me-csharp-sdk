@@ -182,6 +182,55 @@ namespace Route4MeSDK
             return response;
         }
 
+        /// <summary>Updates one V5 address book contact using the documented full write payload.</summary>
+        /// <param name="addressId">The contact ID used in the request path.</param>
+        /// <param name="contact">Contact JSON containing address_1, cached_lat and cached_lng plus any optional fields.</param>
+        /// <param name="resultResponse">The error response when required fields are absent, the request fails or JSON is invalid.</param>
+        /// <returns>The complete updated contact JSON object, including additional response fields.</returns>
+        public JObject UpdateAddressBookContactById(long addressId, JObject contact, out ResultResponse resultResponse)
+        {
+            if (contact == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(contact)));
+                return null;
+            }
+
+            foreach (var requiredField in new[] { "address_1", "cached_lat", "cached_lng" })
+            {
+                if (contact.Property(requiredField) == null)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "The contact payload must include " + requiredField + ".", nameof(contact)));
+                    return null;
+                }
+            }
+
+            var body = (JObject)contact.DeepClone();
+            var endpoint = R4MEInfrastructureSettingsV5.ContactsUpdateById.Replace("{address_id}",
+                addressId.ToString(CultureInfo.InvariantCulture));
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint,
+                    HttpMethodType.Put, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Retrieves address book contacts that are eligible as depots.
         /// </summary>
