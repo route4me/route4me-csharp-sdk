@@ -360,4 +360,15 @@ Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
 
+#### Read member capabilities and account settings
+
+The `Route4MeSDKTest` console project includes `GetMemberCapabilities`, `GetAccountProfile`, and `GetAccountPreferredUnit`. Configure the existing `actualApiKey` setting and choose one method in `Route4MeSDKTest/Program.cs`. Keep `executeParams` set to `null` and run the console project from its directory.
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetAccountPreferredUnit);
+object[] executeParams = null;
+```
+
+The preferred-unit example calls the SDK's `GetAccountPreferedUnit` method, which looks up the account profile and then reads the owner’s distance unit. The profile example prints the owner ID and keeps the returned API key out of the output.
+
 
