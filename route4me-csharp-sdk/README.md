@@ -101,6 +101,21 @@ The time required to integrate the SDK can be as little as 1 hour or may take se
 3. Use methods Route4MeManager.GetRoute(), Route4MeManager.UpdateOptimization() etc. to access the main functionality of Route4Me API.
 4. Use generic methods Route4MeManager.GetStringResponseFromAPI() and Route4MeManager.GetJsonObjectFromAPI<T>() for accessing any Route4Me API functionally via custom defined classes (see example in Route4MeSDKTest.SingleDriverRoundTripGeneric.cs)
 
+### Predict optimization duration
+
+`GetOptimizationPrediction` posts the existing `OptimizationParameters` to `/api.v4/predict-optimization-time.php`, as used by the [official C# SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L230) and [Java SDK](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/predict/optimization/time/PredictOptimizationTimeManager.java#L28). Supply the route parameters and addresses you want to evaluate.
+
+```csharp
+var prediction = route4Me.GetOptimizationPrediction(optimizationParameters, out string error);
+if (prediction?.TimePrediction != null)
+{
+    foreach (var action in prediction.TimePrediction)
+        Console.WriteLine($"{action.Model}: {action.Value} {action.Unit}");
+}
+```
+
+The response retains the API's model names and time units. Duration values are nullable 64-bit integers. Request failures return `null` and set `error`.
+
 ### Download device location history
 
 Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.
