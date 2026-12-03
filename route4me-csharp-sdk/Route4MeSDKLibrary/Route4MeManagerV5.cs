@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -8,6 +9,7 @@ using System.Runtime.Serialization;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.DataTypes.V5.TelematicsPlatform;
 using Route4MeSDK.QueryTypes;
@@ -187,6 +189,59 @@ namespace Route4MeSDK
                 false,
                 out resultResponse,
                 parseWithNewtonJson: true);
+        }
+
+        /// <summary>
+        ///     Retrieves a page of address book contacts, retaining each result as a JSON object.
+        /// </summary>
+        /// <param name="parameters">Optional filters and pagination settings; null uses the server defaults.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The page metadata and unmodified JSON row values.</returns>
+        public AddressBookContactsPage GetAddressBookContactsPaginated(AddressBookPaginationParameters parameters,
+            out ResultResponse resultResponse)
+        {
+            resultResponse = null;
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if ((parameters.Fields != null && Array.IndexOf(parameters.Fields, null) >= 0) ||
+                    (parameters.DisplayList != null && Array.IndexOf(parameters.DisplayList, null) >= 0))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException("Fields and DisplayList cannot contain null entries."));
+                    return null;
+                }
+
+                if (parameters.Page.HasValue)
+                    request.ParametersCollection.Add("page", parameters.Page.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.PerPage.HasValue)
+                    request.ParametersCollection.Add("per_page", parameters.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.Display != null) request.ParametersCollection.Add("display", parameters.Display);
+                if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
+
+                // OpenAPI query arrays use form/explode: retain separate, escaped entries for every value.
+                if (parameters.Fields != null)
+                    foreach (var field in parameters.Fields) request.ParametersCollection.Add("fields", field);
+                if (parameters.DisplayList != null)
+                    foreach (var display in parameters.DisplayList) request.ParametersCollection.Add("display_list", display);
+            }
+
+            var json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.ContactsGetAllPaginated,
+                HttpMethodType.Get, true, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<AddressBookContactsPage>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         /// <summary>
