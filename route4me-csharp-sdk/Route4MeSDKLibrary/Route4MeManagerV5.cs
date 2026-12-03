@@ -1023,7 +1023,7 @@ namespace Route4MeSDK
             }
 
             return GetJsonObjectFromAPI<Vehicle>(new GenericParameters(),
-                R4MEInfrastructureSettings.Vehicle_V4 + "/" + vehicleId,
+                R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleId,
                 HttpMethodType.Delete,
                 out resultResponse);
         }
