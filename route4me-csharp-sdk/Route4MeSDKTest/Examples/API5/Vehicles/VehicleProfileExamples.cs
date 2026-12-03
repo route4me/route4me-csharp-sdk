@@ -6,6 +6,30 @@ namespace Route4MeSDK.Examples
 {
     public sealed partial class Route4MeExamples
     {
+        /// <summary>Print the first page of vehicle profiles.</summary>
+        public void GetVehicleProfiles()
+        {
+            var manager = new Route4MeManagerV5(ActualApiKey);
+            var parameters = new VehicleProfileParameters { WithPagination = true, Page = 1 };
+            parameters.ParametersCollection.Add("per_page", "10");
+            var profiles = manager.GetVehicleProfiles(parameters, out var error);
+            if (error != null)
+            {
+                PrintVehicleProfile(null, error);
+                return;
+            }
+
+            if (profiles?.Data == null || profiles.Data.Length == 0)
+            {
+                Console.WriteLine("No vehicle profiles were returned.");
+                return;
+            }
+
+            Console.WriteLine($"Page {profiles.CurrentPage} of {profiles.LastPage}; total profiles: {profiles.Total}");
+            foreach (var profile in profiles.Data)
+                if (profile != null) PrintVehicleProfile(profile, null);
+        }
+
         /// <summary>Create a vehicle profile and print its ID and name.</summary>
         public void CreateVehicleProfile(string profileName)
         {

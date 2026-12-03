@@ -190,17 +190,20 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
 
-### Create, retrieve or delete a V5 vehicle profile
+### List, create, retrieve or delete V5 vehicle profiles
 
-The `Route4MeSDKTest` console project includes three vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
+The `Route4MeSDKTest` console project includes four vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
 
 | `executeOption` | `executeParams` |
 | --- | --- |
+| `nameof(Route4MeExamples.GetVehicleProfiles)` | `null` |
 | `nameof(Route4MeExamples.CreateVehicleProfile)` | `new object[] { "Example profile" }` |
 | `nameof(Route4MeExamples.GetVehicleProfileById)` | `new object[] { 42 }` |
 | `nameof(Route4MeExamples.DeleteVehicleProfile)` | `new object[] { 42 }` |
 
 For retrieval or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Deletion acts on the ID you supply.
+
+The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
 
 ### Autocomplete an address
 
