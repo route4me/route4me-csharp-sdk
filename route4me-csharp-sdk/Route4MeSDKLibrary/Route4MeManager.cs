@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -811,9 +812,9 @@ namespace Route4MeSDK
             {
                 new KeyValuePair<string, string>("route_ids", mergeRoutesParameters.RouteIds),
                 new KeyValuePair<string, string>("depot_address", mergeRoutesParameters.DepotAddress),
-                new KeyValuePair<string, string>("remove_origin", mergeRoutesParameters.RemoveOrigin.ToString()),
-                new KeyValuePair<string, string>("depot_lat", mergeRoutesParameters.DepotLat.ToString()),
-                new KeyValuePair<string, string>("depot_lng", mergeRoutesParameters.DepotLng.ToString())
+                new KeyValuePair<string, string>("remove_origin", mergeRoutesParameters.RemoveOrigin ? "true" : "false"),
+                new KeyValuePair<string, string>("depot_lat", mergeRoutesParameters.DepotLat.ToString(CultureInfo.InvariantCulture)),
+                new KeyValuePair<string, string>("depot_lng", mergeRoutesParameters.DepotLng.ToString(CultureInfo.InvariantCulture))
             };
 
             using (HttpContent httpContent = new FormUrlEncodedContent(keyValues))
