@@ -5,6 +5,19 @@ namespace System.Net.Http
 {
     public static class HttpClientExtensions
     {
+        // Synchronous manager POST requests have a five-minute deadline, independent
+        // of the shared client's longer timeout. Keep its source alive until the
+        // request (including response buffering) completes, faults, or is cancelled.
+        internal static async Task<HttpResponseMessage> PostWithTimeoutAsync(this HttpClient client,
+            string requestUri, HttpContent content, TimeSpan? timeout = null)
+        {
+            using (var cancellation = new CancellationTokenSource())
+            {
+                cancellation.CancelAfter(timeout ?? TimeSpan.FromMinutes(5));
+                return await client.PostAsync(requestUri, content, cancellation.Token).ConfigureAwait(false);
+            }
+        }
+
         /// <summary>
         ///     Send a PATCH request to the specified Uri as an asynchronous operation.
         /// </summary>
