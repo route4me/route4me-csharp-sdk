@@ -3591,17 +3591,39 @@ namespace Route4MeSDK
         /// <returns>The geocoded addresses</returns>
         public string Geocoding(GeocodingParameters geoParams, out string errorString)
         {
+            return Geocoding(geoParams, HttpClientHolderManager.AcquireHttpClientHolder, out errorString);
+        }
+
+        internal string Geocoding(GeocodingParameters geoParams, Func<string, HttpClientHolder> acquireClient,
+            out string errorString)
+        {
             var request = new GeocodingRequest
             {
                 Addresses = geoParams.Addresses,
                 Format = geoParams.ExportFormat
             };
 
-            var response = GetXmlObjectFromAPI<string>(request, R4MEInfrastructureSettings.Geocoder,
-                HttpMethodType.Post, null, true, out errorString);
+            var uri = new Uri(R4MEInfrastructureSettings.Geocoder + request.Serialize(_mApiKey));
+            errorString = string.Empty;
+            try
+            {
+                using (var holder = acquireClient(uri.GetLeftPart(UriPartial.Authority)))
+                {
+                    var response = holder.HttpClient.GetStreamAsync(uri.PathAndQuery);
+                    response.Wait();
+                    return response.Result.ReadString();
+                }
+            }
+            catch (HttpListenerException e)
+            {
+                errorString = e.Message + " --- ";
+            }
+            catch (Exception e)
+            {
+                errorString = e is AggregateException ? e.InnerException.Message : e.Message;
+            }
 
-            if (response == null) return errorString;
-            return response;
+            return errorString;
         }
 
         /// <summary>
@@ -4747,168 +4769,6 @@ namespace Route4MeSDK
             {
                 errorMessage = e is AggregateException ? e.InnerException.Message : e.Message;
                 result = default;
-            }
-
-            return result;
-        }
-
-        private string GetXmlObjectFromAPI<T>(GenericParameters optimizationParameters, string url,
-            HttpMethodType httpMethod__1, HttpContent httpContent, bool isString, out string errorMessage)
-            where T : class
-        {
-            var result = string.Empty;
-            errorMessage = string.Empty;
-
-            var parametersURI = optimizationParameters.Serialize(_mApiKey);
-            var uri = new Uri($"{url}{parametersURI}");
-
-            try
-            {
-                using (var httpClientHolder =
-                    HttpClientHolderManager.AcquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                {
-                    switch (httpMethod__1)
-                    {
-                        case HttpMethodType.Get:
-                            if (true)
-                            {
-                                var response = httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery);
-                                response.Wait();
-
-                                if (response.IsCompleted)
-                                    result = isString
-                                        ? response.Result.ReadString()
-                                        : response.Result.ReadObject<string>(); // Oleg T -> String
-                            }
-
-                            break;
-                        case HttpMethodType.Post:
-                            if (true)
-                            {
-                                var response = httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery);
-                                response.Wait();
-
-                                if (response.IsCompleted)
-                                    result = isString
-                                        ? response.Result.ReadString()
-                                        : response.Result.ReadObject<string>(); // Oleg T -> String
-                            }
-
-                            break;
-                        case HttpMethodType.Put:
-                            break;
-                        case HttpMethodType.Delete:
-                            if (true)
-                            {
-                                var isPut = httpMethod__1 == HttpMethodType.Put;
-                                var isDelete = httpMethod__1 == HttpMethodType.Delete;
-                                HttpContent content = null;
-                                if (httpContent != null)
-                                {
-                                    content = httpContent;
-                                }
-                                else
-                                {
-                                    var jsonString = R4MeUtils.SerializeObjectToJson(optimizationParameters);
-                                    content = new StringContent(jsonString);
-                                }
-
-                                Task<HttpResponseMessage> response = null;
-                                if (isPut)
-                                {
-                                    response = httpClientHolder.HttpClient.PutAsync(uri.PathAndQuery, content);
-                                }
-                                else if (isDelete)
-                                {
-                                    var request = new HttpRequestMessage
-                                    {
-                                        Content = content,
-                                        Method = HttpMethod.Delete,
-                                        RequestUri = new Uri(uri.PathAndQuery, UriKind.Relative)
-                                    };
-                                    response = httpClientHolder.HttpClient.SendAsync(request);
-                                }
-                                else
-                                {
-                                    response = httpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content);
-                                }
-
-                                // Wait for response
-                                response.Wait();
-
-                                // Check if successful
-                                if (response.IsCompleted && response.Result.IsSuccessStatusCode &&
-                                    response.Result.Content is StreamContent)
-                                {
-                                    var streamTask = ((StreamContent) response.Result.Content).ReadAsStreamAsync();
-                                    streamTask.Wait();
-
-                                    if (streamTask.IsCompleted) result = streamTask.Result.ReadString();
-                                }
-                                else
-                                {
-                                    ErrorResponse errorResponse = null;
-
-                                    try
-                                    {
-                                        var streamTask = ((StreamContent) response.Result.Content).ReadAsStreamAsync();
-                                        streamTask.Wait();
-
-                                        errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
-                                    }
-                                    catch (Exception)
-                                    {
-                                        if ((response?.Result?.ReasonPhrase ?? null) != null)
-                                        {
-                                            errorResponse = new ErrorResponse();
-                                            errorResponse.Errors = new List<string> {response.Result.ReasonPhrase};
-
-                                            var reqMessage = response?.Result?.RequestMessage?.Content
-                                                .ReadAsStringAsync().Result ?? "";
-
-                                            if (reqMessage != "")
-                                                errorResponse.Errors.Add(
-                                                    $"Request content: {Environment.NewLine} {reqMessage}");
-                                        }
-                                        else
-                                        {
-                                            errorResponse = default;
-                                        }
-                                    }
-
-                                    if (errorResponse != null && errorResponse.Errors != null &&
-                                        errorResponse.Errors.Count > 0)
-                                    {
-                                        foreach (var error in errorResponse.Errors)
-                                        {
-                                            if (errorMessage.Length > 0) errorMessage += "; ";
-                                            errorMessage += error;
-                                        }
-                                    }
-                                    else
-                                    {
-                                        var responseStream = response.Result.Content.ReadAsStringAsync();
-                                        responseStream.Wait();
-                                        var responseString = responseStream.Result;
-                                        if (responseString != null) errorMessage = "Response: " + responseString;
-                                    }
-                                }
-                            }
-
-                            break;
-                    }
-                }
-            }
-            catch (HttpListenerException e)
-            {
-                errorMessage = e.Message + " --- " + errorMessage;
-                result = null;
-            }
-            catch (Exception e)
-            {
-                errorMessage = e is AggregateException ? e.InnerException.Message : e.Message;
-
-                result = null;
             }
 
             return result;
