@@ -287,6 +287,21 @@ if (page?.Results != null)
 
 All filters are optional. `Team = null` omits the filter; explicit `false` and `true` are sent unchanged. Numeric filters use decimals to accommodate the contract's `number` types and are formatted independently of the caller's culture. Results retain each activity as a `Newtonsoft.Json.Linq.JObject`, including numeric IDs, nullable destination/note IDs, nested member information and additional fields. HTTP, transport and JSON parsing failures return `null` and set `error`.
 
+### Run the latest vehicle locations example
+
+The example in `Route4MeSDKTest/Examples/API5/Vehicles/GetVehicleLocations.cs` calls `Route4MeManagerV5.GetVehicleLocations` and prints each vehicle's ID, coordinates and activity timestamp in Unix seconds. It handles an empty response and reports request errors.
+
+Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Route4MeSDKTest/Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetVehicleLocations);
+object[] executeParams = { new[] { "FIRST_VEHICLE_ID", "SECOND_VEHICLE_ID" } };
+```
+
+Replace the placeholders with existing 32-character hexadecimal vehicle IDs from your account; one ID is also supported. The [current vehicle-location request](https://integrate.route4me.com/reference/get-latest-vehicle-locations) uses repeated `vehicle_ids` query keys. The example adds each ID to `ParametersCollection` so that each value is sent separately.
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory, where the runner reads `appsettings.json`. This retrieves existing locations without creating or updating vehicles.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
