@@ -380,10 +380,10 @@ namespace Route4MeSDK.DataTypes
         public int Every { get; set; }
 
         /// <summary>
-        ///     An array of the weekday numbers.
+        ///     An array of the weekday numbers, each between 1 and 7.
         /// </summary>
         [DataMember(Name = "weekdays", EmitDefaultValue = false)]
-        [Range(1, 7, ErrorMessage = "Weekday must be between 1 and 7")]
+        [CustomValidation(typeof(PropertyValidation), nameof(PropertyValidation.ValidateScheduleWeekdays))]
         public int[] Weekdays { get; set; }
     }
 
