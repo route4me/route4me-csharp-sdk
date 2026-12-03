@@ -234,6 +234,7 @@
         #endregion
 
         public const string AddressBarcodes = MainHost + "/address-barcodes";
+        public const string AvoidanceZones = MainHost + "/avoidance";
 
         #endregion
     }

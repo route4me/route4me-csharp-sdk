@@ -9,6 +9,27 @@ On Windows, Linux and macOS with .NET Core 3.1 or modern .NET, the shared client
 The .NET Core 3.1 native-handler opt-out is respected. Mobile, browser, unrecognized platforms and platforms that report no `SocketsHttpHandler` support keep their default HTTP handler. Building the library from source continues to work with the .NET Core 3.1 SDK.
 
 
+### List V5 avoidance zones
+
+`Route4MeManagerV5.GetAvoidanceZones` retrieves the `results` envelope from the [published V5 avoidance endpoint](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/avoidance-zones.json). Pass `null` for all zones, or provide the optional area filters:
+
+```csharp
+var manager = new Route4MeSDK.Route4MeManagerV5(apiKey);
+var response = manager.GetAvoidanceZones(
+    new Route4MeSDK.QueryTypes.V5.AvoidanceZoneListOptions
+    {
+        PositionLatitude = 38.204727m,
+        PositionLongitude = -85.202452m,
+        Distance = 1000m
+    }, out var error);
+if (error == null && response?.Results != null)
+    foreach (var zone in response.Results)
+        if (zone != null)
+            Console.WriteLine($"{zone.TerritoryId}: {zone.TerritoryName} ({zone.Territory?.Type})");
+```
+
+Unset filters are omitted so the service controls its defaults. Shape data retains the API's coordinate and radius strings; member IDs use nullable 64-bit integers. Request or parsing failures return `null` and set `error`. The existing `Route4MeManager.GetAvoidanceZones` continues to use the legacy endpoint and response type.
+
 ### Search address book contacts with pagination
 
 `Route4MeManagerV5.GetAddressBookContactsPaginatedByBody` sends search, field selection, filters, sorting and pagination as JSON to the [published POST pagination endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/AddressBook/search_addresses_paginated.bat). The [current request documentation](https://integrate.route4me.com/reference/search-addresses-paginated) also supports a top-level `query`, independently of `filter.query`.
