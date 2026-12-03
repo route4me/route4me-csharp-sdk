@@ -39,6 +39,27 @@ if (page?.Results != null)
 
 Unset properties are omitted; a null request sends `{}`. Empty arrays, explicit false/zero filter values and nested geographic filters retain their JSON shapes. The request object is not changed. The result uses the same `AddressBookContactsPage` as GET pagination, retaining contact JSON rows and page metadata. Request or parsing failures return `null` and set `error`.
 
+### Update one V5 address book contact
+
+`Route4MeManagerV5.UpdateAddressBookContactById` sends the [documented contact write payload](https://integrate.route4me.com/reference/update-address) to the contact's ID path. Include the required address and coordinates, even when changing another field.
+
+```csharp
+var contact = new Newtonsoft.Json.Linq.JObject
+{
+    ["address_1"] = "717 5th Ave, New York, NY",
+    ["cached_lat"] = 40.7669692m,
+    ["cached_lng"] = -73.9693864m,
+    ["eligible_pickup"] = false,
+    ["service_time"] = 0,
+    ["customer_id"] = Newtonsoft.Json.Linq.JValue.CreateNull()
+};
+var updated = route4MeV5.UpdateAddressBookContactById(87640564, contact, out var error);
+if (updated != null)
+    Console.WriteLine(updated["address_id"]);
+```
+
+Replace the ID, address and coordinates with the intended contact's values. Missing `address_1`, `cached_lat` or `cached_lng` properties are rejected locally; the API validates their values. Caller JSON is unchanged, including explicit false, zero, null and nested fields. The result is the complete contact JSON object, including facilities and additional fields. Failures return `null` and set `error`.
+
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
 
