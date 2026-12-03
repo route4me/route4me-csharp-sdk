@@ -10,6 +10,8 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/AddressBookContact.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookSearchColumnsTests.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/ContactScheduleJsonTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/V5/TelematicsEndpointPathsTests.cs
       - .github/workflows/telematics-endpoint-paths.yml
@@ -23,6 +25,8 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/AddressBookContact.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookSearchColumnsTests.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/ContactScheduleJsonTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/V5/TelematicsEndpointPathsTests.cs
       - .github/workflows/telematics-endpoint-paths.yml
@@ -52,7 +56,7 @@ jobs:
           $endpoints = 'Route4MeSdkV5UnitTest.V5.TelematicsEndpointPathsTests.TelematicsEndpointsUseExpectedPath'
           $columns = 'Route4MeSdkV5UnitTest.AddressBookSearchColumnsTests.MapsEachFieldFromItsResponseColumn'
           $dictionary = 'Route4MeSdkV5UnitTest.DictionaryErrorsTests'
-          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName=$endpoints|FullyQualifiedName=$columns|FullyQualifiedName~$dictionary" --results-directory "$env:RUNNER_TEMP/endpoint-tests" --logger "trx;LogFileName=paths.trx"
+          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName=$endpoints|FullyQualifiedName=$columns|FullyQualifiedName~$dictionary|FullyQualifiedName~ContactScheduleJsonTests" --results-directory "$env:RUNNER_TEMP/endpoint-tests" --logger "trx;LogFileName=paths.trx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/endpoint-tests/paths.trx" -Raw
           $tests = @($report.TestRun.Results.UnitTestResult)
@@ -64,3 +68,5 @@ jobs:
           if ($pathCases.Count -ne 8 -or $columnCases.Count -ne 6) {
             throw "Expected eight passing endpoint cases and six passing address book column cases."
           }
+          $scheduleCases = @($tests | Where-Object { $_.testName.StartsWith("Route4MeSdkV5UnitTest.ContactScheduleJsonTests.ReadsEachContactScheduleWithoutRewritingOtherFields") -and $_.outcome -eq "Passed" })
+          if ($scheduleCases.Count -ne 2) { throw "Expected both contact schedule reader cases to pass." }
