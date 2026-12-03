@@ -143,9 +143,25 @@ if (status != null)
 
 The [response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json) includes the optimization ID, nullable coordinates, and nullable 64-bit Unix epoch times. `Status` remains a string so additional server statuses can be read. Supply the unescaped route ID; the method encodes it as one path segment. Request failures return `null` and set `error`.
 
+### Read route status history
+
+`Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
+
+```csharp
+var history = route4MeV5.GetRouteStatusHistory(routeId, out var error);
+if (history?.Data != null)
+{
+    foreach (var entry in history.Data)
+        if (entry != null)
+            Console.WriteLine($"{entry.Timestamp}: {entry.Status}, member {entry.MemberId}");
+}
+```
+
+The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
+
 ### Read a V5 route destination
 
-`Route4MeManagerV5.GetDestination` retrieves a destination by its numeric ID using the [documented GET operation](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json) at `/modules/api/v5.0/route-destinations/{Id}`.
+`Route4MeManagerV5.GetDestination` retrieves a destination by its numeric ID. It sends `GET /modules/api/v5.0/route-destinations/{Id}`. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json).
 
 ```csharp
 long destinationId = 12345; // Replace with an existing route destination ID.
@@ -154,7 +170,7 @@ if (destination != null)
     Console.WriteLine($"{destination["route_destination_id"]}: {destination["destination_name"]}");
 ```
 
-The result is the API's single `Newtonsoft.Json.Linq.JObject`, retaining field names, booleans, numbers, strings, nulls, and additional nested data. Date-like strings remain strings. HTTP, transport, and JSON parsing failures return `null` and set `error`. Legacy `Route4MeManager.GetAddress` continues to use its existing endpoint and typed response.
+The result is a `Newtonsoft.Json.Linq.JObject` with the API's field names and values, including nested fields, explicit nulls, and date-like strings. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
 ### Predict optimization duration
 
@@ -187,6 +203,18 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
 
+### Create, retrieve or delete a V5 vehicle profile
+
+The `Route4MeSDKTest` console project includes three vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
+
+| `executeOption` | `executeParams` |
+| --- | --- |
+| `nameof(Route4MeExamples.CreateVehicleProfile)` | `new object[] { "Example profile" }` |
+| `nameof(Route4MeExamples.GetVehicleProfileById)` | `new object[] { 42 }` |
+| `nameof(Route4MeExamples.DeleteVehicleProfile)` | `new object[] { 42 }` |
+
+For retrieval or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Deletion acts on the ID you supply.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
@@ -216,6 +244,32 @@ if (groups?.Results != null)
         Console.WriteLine($"{group.GroupName}: {group.Filter}");
 }
 ```
+
+### Filter contacts by address book group rules
+
+`Route4MeManagerV5.GetAddressBookContactsByGroupRules` uses the [group-rule filter endpoint](https://integrate.route4me.com/reference/filter-and-list). It sends `Display` in the query and the rules, selected fields and other settings in JSON.
+
+```csharp
+var rules = Newtonsoft.Json.Linq.JObject.Parse(@"{
+    'condition':'AND',
+    'rules':[{'id':'address_1','field':'address_1','type':'string',
+              'input':'text','operator':'contains','value':'Main Street'}],
+    'valid':true
+}");
+var contacts = route4MeV5.GetAddressBookContactsByGroupRules(
+    new Route4MeSDK.QueryTypes.V5.AddressBookGroupFilterRequest
+    {
+        Rules = rules,
+        Display = "unrouted",
+        Fields = new[] { "address_id", "address_alias" },
+        Limit = 100
+    }, out var error);
+if (contacts?.Results != null)
+    foreach (var contact in contacts.Results)
+        Console.WriteLine(contact["address_alias"]);
+```
+
+`Rules` is required. Unset optional settings retain server defaults (`display=all`, `limit=10000`, `offset=0`). Nested null, false, zero and additional JSON values are preserved without changing the caller's objects. The result reuses `AddressBookContactsSearchResponse` for contact JSON rows, `Total` and `Fields`. Validation, HTTP, transport and JSON parsing failures return `null` and set `error`.
 
 ### Search address book contacts by body
 
@@ -299,6 +353,21 @@ if (page?.Results != null)
 ```
 
 All filters are optional. `Team = null` omits the filter; explicit `false` and `true` are sent unchanged. Numeric filters use decimals to accommodate the contract's `number` types and are formatted independently of the caller's culture. Results retain each activity as a `Newtonsoft.Json.Linq.JObject`, including numeric IDs, nullable destination/note IDs, nested member information and additional fields. HTTP, transport and JSON parsing failures return `null` and set `error`.
+
+### Run the latest vehicle locations example
+
+The example in `Route4MeSDKTest/Examples/API5/Vehicles/GetVehicleLocations.cs` calls `Route4MeManagerV5.GetVehicleLocations` and prints each vehicle's ID, coordinates and activity timestamp in Unix seconds. It handles an empty response and reports request errors.
+
+Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Route4MeSDKTest/Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetVehicleLocations);
+object[] executeParams = { new[] { "FIRST_VEHICLE_ID", "SECOND_VEHICLE_ID" } };
+```
+
+Replace the placeholders with existing 32-character hexadecimal vehicle IDs from your account; one ID is also supported. The [current vehicle-location request](https://integrate.route4me.com/reference/get-latest-vehicle-locations) uses repeated `vehicle_ids` query keys. The example adds each ID to `ParametersCollection` so that each value is sent separately.
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory, where the runner reads `appsettings.json`. This retrieves existing locations without creating or updating vehicles.
 
 ### Examples and Tests
 
