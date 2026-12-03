@@ -2719,7 +2719,7 @@ namespace Route4MeSDK
             var columns = new Dictionary<PropertyInfo, int>();
             foreach (var property in typeof(AddressBookContact).GetProperties())
             {
-                var wireName = property.GetCustomAttribute<DataMemberAttribute>()?.Name;
+                var wireName = property.GetCustomAttribute<System.Runtime.Serialization.DataMemberAttribute>()?.Name;
                 var index = Array.FindIndex(response.Fields,
                     field => field != null && (field == wireName || field == property.Name));
                 if (index >= 0) columns.Add(property, index);
