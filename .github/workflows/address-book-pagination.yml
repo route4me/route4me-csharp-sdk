@@ -3,6 +3,7 @@ name: Offline address book pagination tests
 on:
   pull_request:
     paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
@@ -13,6 +14,7 @@ on:
   push:
     branches: [master]
     paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
