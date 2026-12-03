@@ -165,20 +165,12 @@ namespace Route4MeSDK.DataTypes.V5
             {
                 if (_custom_data == null) return null;
 
-                var v1 = _custom_data;
+                // Preserve null-value normalization while exposing the stored, mutable dictionary.
+                foreach (var key in new List<string>(_custom_data.Keys))
+                    if (_custom_data[key] == null)
+                        _custom_data[key] = "";
 
-                var v2 = new Dictionary<string, string>();
-                foreach (var kv1 in v1)
-                    if (kv1.Key != null)
-                    {
-                        if (kv1.Value != null) v2.Add(kv1.Key, kv1.Value);
-                        else v2.Add(kv1.Key, "");
-                    }
-                    else
-                    {
-                    }
-
-                return v2;
+                return _custom_data;
             }
             set
             {
