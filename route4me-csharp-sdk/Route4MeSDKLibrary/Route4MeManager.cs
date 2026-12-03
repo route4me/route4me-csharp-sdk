@@ -3900,7 +3900,10 @@ namespace Route4MeSDK
         {
             var request = new GeocodingRequest();
 
-            var json = "{\"optimization_problem_id\":" + tempOptimizationProblemID + "}";
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                optimization_problem_id = tempOptimizationProblemID
+            });
             HttpContent content = new StringContent(json);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
