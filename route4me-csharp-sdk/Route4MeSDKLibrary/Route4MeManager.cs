@@ -122,17 +122,10 @@ namespace Route4MeSDK
         /// <returns>Generated optimization problem object</returns>
         public DataObject RunAsyncOptimization(OptimizationParameters optimizationParameters, out string errorString)
         {
-            var result = GetJsonObjectFromAPIAsync<DataObject>(optimizationParameters,
+            return CompleteAsyncRequest(() => GetJsonObjectFromAPIAsync<DataObject>(optimizationParameters,
                 R4MEInfrastructureSettings.ApiHost,
                 HttpMethodType.Post,
-                false);
-
-            result.Wait();
-
-            errorString = "";
-            if (result.IsFaulted || result.IsCanceled) errorString = result.Result.Item2;
-
-            return result.Result.Item1;
+                false), out errorString);
         }
 
         /// <summary>
@@ -1411,17 +1404,10 @@ namespace Route4MeSDK
 
         public UserLocation[] GetUserLocationsAsync(GenericParameters parameters, out string errorString)
         {
-            var result = GetJsonObjectFromAPIAsync<UserLocation[]>(parameters,
+            return CompleteAsyncRequest(() => GetJsonObjectFromAPIAsync<UserLocation[]>(parameters,
                 R4MEInfrastructureSettings.UserLocation,
                 HttpMethodType.Get,
-                false);
-
-            result.Wait();
-
-            errorString = "";
-            if (result.IsFaulted || result.IsCanceled) errorString = result.Result.Item2;
-
-            return result.Result.Item1;
+                false), out errorString);
         }
 
         #endregion
@@ -3616,9 +3602,11 @@ namespace Route4MeSDK
             {
                 using (var holder = acquireClient(uri.GetLeftPart(UriPartial.Authority)))
                 {
-                    var response = holder.HttpClient.GetStreamAsync(uri.PathAndQuery);
-                    response.Wait();
-                    return response.Result.ReadString();
+                    using (var response = Task.Run(() => holder.HttpClient.GetStreamAsync(uri.PathAndQuery))
+                        .GetAwaiter().GetResult())
+                    {
+                        return response.ReadString();
+                    }
                 }
             }
             catch (HttpListenerException e)
@@ -3696,16 +3684,14 @@ namespace Route4MeSDK
             {
                 content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
-                var result = GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(request,
+                var result = CompleteAsyncRequest(() => GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(request,
                     R4MEInfrastructureSettings.FastGeocoder,
                     HttpMethodType.Post,
-                    content, false).GetAwaiter().GetResult();
+                    content, false), out errorString);
 
                 Thread.SpinWait(5000);
 
-                errorString = result.Item2;
-
-                return result.Item1;
+                return result;
             }
 
             ;
@@ -3729,16 +3715,10 @@ namespace Route4MeSDK
 
             using (HttpContent httpContent = new FormUrlEncodedContent(keyValues))
             {
-                var result = GetJsonObjectFromAPIAsync<string>(request,
+                return CompleteAsyncRequest(() => GetJsonObjectFromAPIAsync<string>(request,
                     R4MEInfrastructureSettings.Geocoder,
                     HttpMethodType.Post,
-                    httpContent, true);
-
-                result.Wait();
-
-                errorString = result.IsFaulted || result.IsCanceled ? result.Result.Item2 : "";
-
-                return result.Result.Item1;
+                    httpContent, true), out errorString);
             }
 
             ;
@@ -3925,18 +3905,16 @@ namespace Route4MeSDK
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
             var result =
-                GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(
+                CompleteAsyncRequest(() => GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(
                     request,
                     R4MEInfrastructureSettings.SaveGeocodedAddresses,
                     HttpMethodType.Post,
                     content,
-                    false).GetAwaiter().GetResult();
+                    false), out errorString);
 
             Thread.SpinWait(5000);
 
-            errorString = result.Item2;
-
-            return result?.Item1?.Status ?? false;
+            return result?.Status ?? false;
         }
 
         #endregion
@@ -4428,6 +4406,24 @@ namespace Route4MeSDK
             return result;
         }
 
+        private static T CompleteAsyncRequest<T>(Func<Task<Tuple<T, string>>> request, out string errorMessage)
+            where T : class
+        {
+            try
+            {
+                // The public API is synchronous. Start the asynchronous work away
+                // from a UI/ASP.NET context that this caller must block.
+                var response = Task.Run(request).GetAwaiter().GetResult();
+                errorMessage = response.Item2;
+                return response.Item1;
+            }
+            catch (Exception exception)
+            {
+                errorMessage = exception.Message;
+                return default;
+            }
+        }
+
         private Task<Tuple<T, string>> GetJsonObjectFromAPIAsync<T>(GenericParameters optimizationParameters,
             string url,
             HttpMethodType httpMethod,
@@ -4466,7 +4462,7 @@ namespace Route4MeSDK
                     {
                         case HttpMethodType.Get:
                         {
-                            using (var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery))
+                            using (var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery).ConfigureAwait(false))
                             {
                                 result = isString ? response.ReadString() as T : response.ReadObject<T>();
                             }
@@ -4495,7 +4491,7 @@ namespace Route4MeSDK
 
                             if (isPut)
                             {
-                                response = await httpClientHolder.HttpClient.PutAsync(uri.PathAndQuery, content);
+                                response = await httpClientHolder.HttpClient.PutAsync(uri.PathAndQuery, content).ConfigureAwait(false);
                             }
                             else if (isDelete)
                             {
@@ -4505,13 +4501,13 @@ namespace Route4MeSDK
                                     Method = HttpMethod.Delete,
                                     RequestUri = new Uri(uri.PathAndQuery, UriKind.Relative)
                                 };
-                                response = await httpClientHolder.HttpClient.SendAsync(request);
+                                response = await httpClientHolder.HttpClient.SendAsync(request).ConfigureAwait(false);
                             }
                             else
                             {
                                 //var request = new HttpRequestMessage();
                                 response = await httpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content)
-                                    .ConfigureAwait(true);
+                                    .ConfigureAwait(false);
                             }
 
                             // Check if successful
@@ -4519,13 +4515,13 @@ namespace Route4MeSDK
                             if (response.IsSuccessStatusCode && response.StatusCode == HttpStatusCode.OK ||
                                 response.StatusCode == HttpStatusCode.RedirectMethod)
                             {
-                                var streamTask = await response.Content.ReadAsStreamAsync();
+                                var streamTask = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
 
                                 result = isString ? streamTask.ReadString() as T : streamTask.ReadObject<T>();
                             }
                             else
                             {
-                                using (var streamTask = await response.Content.ReadAsStreamAsync())
+                                using (var streamTask = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
                                 {
                                     ErrorResponse errorResponse = null;
 
@@ -4540,8 +4536,10 @@ namespace Route4MeSDK
                                             errorResponse = new ErrorResponse();
                                             errorResponse.Errors = new List<string> {response.ReasonPhrase};
 
-                                            var reqMessage = response?.RequestMessage?.Content.ReadAsStringAsync()
-                                                .Result ?? "";
+                                            var requestContent = response.RequestMessage?.Content;
+                                            var reqMessage = requestContent == null
+                                                ? ""
+                                                : await requestContent.ReadAsStringAsync().ConfigureAwait(false);
 
                                             if (reqMessage != "")
                                                 errorResponse.Errors.Add(
@@ -4565,7 +4563,7 @@ namespace Route4MeSDK
                                     }
                                     else
                                     {
-                                        var responseStream = await response.Content.ReadAsStringAsync();
+                                        var responseStream = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                                         var responseString = responseStream;
                                         if (responseString != null)
                                             errorMessage = "Response: " + responseString;
@@ -4597,6 +4595,24 @@ namespace Route4MeSDK
 
 
         private T GetJsonObjectFromAPI<T>(GenericParameters optimizationParameters,
+            string url,
+            HttpMethodType httpMethod,
+            HttpContent httpContent,
+            bool isString,
+            out string errorMessage)
+            where T : class
+        {
+            var response = Task.Run(() =>
+            {
+                var value = GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
+                    httpContent, isString, out var error);
+                return Tuple.Create(value, error);
+            }).GetAwaiter().GetResult();
+            errorMessage = response.Item2;
+            return response.Item1;
+        }
+
+        private T GetJsonObjectFromAPICore<T>(GenericParameters optimizationParameters,
             string url,
             HttpMethodType httpMethod,
             HttpContent httpContent,
