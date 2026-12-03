@@ -143,6 +143,22 @@ if (status != null)
 
 The [response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json) includes the optimization ID, nullable coordinates, and nullable 64-bit Unix epoch times. `Status` remains a string so additional server statuses can be read. Supply the unescaped route ID; the method encodes it as one path segment. Request failures return `null` and set `error`.
 
+### Read route status history
+
+`Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
+
+```csharp
+var history = route4MeV5.GetRouteStatusHistory(routeId, out var error);
+if (history?.Data != null)
+{
+    foreach (var entry in history.Data)
+        if (entry != null)
+            Console.WriteLine($"{entry.Timestamp}: {entry.Status}, member {entry.MemberId}");
+}
+```
+
+The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
+
 ### Predict optimization duration
 
 `GetOptimizationPrediction` posts the existing `OptimizationParameters` to `/api.v4/predict-optimization-time.php`, as used by the [official C# SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L230) and [Java SDK](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/predict/optimization/time/PredictOptimizationTimeManager.java#L28). Supply the route parameters and addresses you want to evaluate.
@@ -174,6 +190,18 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
 
+### Create, retrieve or delete a V5 vehicle profile
+
+The `Route4MeSDKTest` console project includes three vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
+
+| `executeOption` | `executeParams` |
+| --- | --- |
+| `nameof(Route4MeExamples.CreateVehicleProfile)` | `new object[] { "Example profile" }` |
+| `nameof(Route4MeExamples.GetVehicleProfileById)` | `new object[] { 42 }` |
+| `nameof(Route4MeExamples.DeleteVehicleProfile)` | `new object[] { 42 }` |
+
+For retrieval or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Deletion acts on the ID you supply.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
@@ -203,6 +231,32 @@ if (groups?.Results != null)
         Console.WriteLine($"{group.GroupName}: {group.Filter}");
 }
 ```
+
+### Filter contacts by address book group rules
+
+`Route4MeManagerV5.GetAddressBookContactsByGroupRules` uses the [group-rule filter endpoint](https://integrate.route4me.com/reference/filter-and-list). It sends `Display` in the query and the rules, selected fields and other settings in JSON.
+
+```csharp
+var rules = Newtonsoft.Json.Linq.JObject.Parse(@"{
+    'condition':'AND',
+    'rules':[{'id':'address_1','field':'address_1','type':'string',
+              'input':'text','operator':'contains','value':'Main Street'}],
+    'valid':true
+}");
+var contacts = route4MeV5.GetAddressBookContactsByGroupRules(
+    new Route4MeSDK.QueryTypes.V5.AddressBookGroupFilterRequest
+    {
+        Rules = rules,
+        Display = "unrouted",
+        Fields = new[] { "address_id", "address_alias" },
+        Limit = 100
+    }, out var error);
+if (contacts?.Results != null)
+    foreach (var contact in contacts.Results)
+        Console.WriteLine(contact["address_alias"]);
+```
+
+`Rules` is required. Unset optional settings retain server defaults (`display=all`, `limit=10000`, `offset=0`). Nested null, false, zero and additional JSON values are preserved without changing the caller's objects. The result reuses `AddressBookContactsSearchResponse` for contact JSON rows, `Total` and `Fields`. Validation, HTTP, transport and JSON parsing failures return `null` and set `error`.
 
 ### Search address book contacts by body
 
