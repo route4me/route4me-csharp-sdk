@@ -44,7 +44,6 @@ namespace Route4MeSDK
         {
             _mApiKey = apiKey;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
-            _parseWithNewtonJson = false;
         }
 
         #endregion
@@ -54,10 +53,6 @@ namespace Route4MeSDK
         private readonly string _mApiKey;
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
 
-        private bool _parseWithNewtonJson;
-
-        // Some endpoints rise error event if not all objects have the same fields (e.g. API 5 addressbook batch creating) 
-        private string[] _mandatoryFields;
 
         #endregion
 
@@ -176,14 +171,14 @@ namespace Route4MeSDK
         public AddressBookContact AddAddressBookContact(AddressBookContact contactParams,
             out ResultResponse resultResponse)
         {
-            _parseWithNewtonJson = true;
-
             contactParams.PrepareForSerialization();
 
             return GetJsonObjectFromAPI<AddressBookContact>(contactParams,
                 R4MEInfrastructureSettingsV5.ContactsAddNew,
                 HttpMethodType.Post,
-                out resultResponse);
+                false,
+                out resultResponse,
+                parseWithNewtonJson: true);
         }
 
         /// <summary>
@@ -207,14 +202,14 @@ namespace Route4MeSDK
             string[] mandatoryNullableFields,
             out ResultResponse resultResponse)
         {
-            //parseWithNewtonJson = true;
-            _mandatoryFields = mandatoryNullableFields;
             contactParams.PrepareForSerialization();
 
             return GetJsonObjectFromAPI<StatusResponse>(contactParams,
                 R4MEInfrastructureSettingsV5.ContactsAddMultiple,
                 HttpMethodType.Post,
-                out resultResponse);
+                false,
+                out resultResponse,
+                mandatoryFields: mandatoryNullableFields);
         }
 
         #endregion
@@ -605,12 +600,12 @@ namespace Route4MeSDK
         public DriverReviewsResponse GetDriverReviewList(DriverReviewParameters parameters,
             out ResultResponse resultResponse)
         {
-            _parseWithNewtonJson = true;
-
             var result = GetJsonObjectFromAPI<DriverReviewsResponse>(parameters,
                 R4MEInfrastructureSettingsV5.DriverReview,
                 HttpMethodType.Get,
-                out resultResponse);
+                false,
+                out resultResponse,
+                parseWithNewtonJson: true);
 
             return result;
         }
@@ -638,12 +633,12 @@ namespace Route4MeSDK
                 return null;
             }
 
-            _parseWithNewtonJson = true;
-
             var result = GetJsonObjectFromAPI<DriverReview>(parameters,
                 R4MEInfrastructureSettingsV5.DriverReview + "/" + parameters.RatingId,
                 HttpMethodType.Get,
-                out resultResponse);
+                false,
+                out resultResponse,
+                parseWithNewtonJson: true);
 
             return result;
         }
@@ -1557,11 +1552,13 @@ namespace Route4MeSDK
             return result;
         }
 
-        private T GetJsonObjectFromAPI<T>(GenericParameters optimizationParameters,
+        internal T GetJsonObjectFromAPI<T>(GenericParameters optimizationParameters,
             string url,
             HttpMethodType httpMethod,
             bool isString,
-            out ResultResponse resultResponse)
+            out ResultResponse resultResponse,
+            bool parseWithNewtonJson = false,
+            string[] mandatoryFields = null)
             where T : class
         {
             var result = GetJsonObjectFromAPI<T>(optimizationParameters,
@@ -1569,7 +1566,9 @@ namespace Route4MeSDK
                 httpMethod,
                 null,
                 isString,
-                out resultResponse);
+                out resultResponse,
+                parseWithNewtonJson,
+                mandatoryFields);
 
             return result;
         }
@@ -1685,11 +1684,7 @@ namespace Route4MeSDK
                                 }
                                 else
                                 {
-                                    result = _parseWithNewtonJson
-                                        ? stream.ReadObjectNew<T>()
-                                        : stream.ReadObject<T>();
-
-                                    _parseWithNewtonJson = false;
+                                    result = stream.ReadObject<T>();
                                 }
                             }
                             else
@@ -1768,13 +1763,15 @@ namespace Route4MeSDK
             HttpMethodType httpMethod,
             HttpContent httpContent,
             bool isString,
-            out ResultResponse resultResponse)
+            out ResultResponse resultResponse,
+            bool parseWithNewtonJson = false,
+            string[] mandatoryFields = null)
             where T : class
         {
             var response = Task.Run(() =>
             {
                 var value = GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
-                    httpContent, isString, out var error);
+                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields);
                 return Tuple.Create(value, error);
             }).GetAwaiter().GetResult();
             resultResponse = response.Item2;
@@ -1786,7 +1783,9 @@ namespace Route4MeSDK
             HttpMethodType httpMethod,
             HttpContent httpContent,
             bool isString,
-            out ResultResponse resultResponse)
+            out ResultResponse resultResponse,
+            bool parseWithNewtonJson,
+            string[] mandatoryFields)
             where T : class
         {
             var result = default(T);
@@ -1817,11 +1816,9 @@ namespace Route4MeSDK
                                     }
                                     else
                                     {
-                                        result = _parseWithNewtonJson
+                                        result = parseWithNewtonJson
                                             ? stream.ReadObjectNew<T>()
                                             : stream.ReadObject<T>();
-
-                                        _parseWithNewtonJson = false;
                                     }
                                 }
                             }
@@ -1843,8 +1840,8 @@ namespace Route4MeSDK
                             }
                             else
                             {
-                                var jsonString = (_mandatoryFields?.Length ?? 0) > 0
-                                    ? R4MeUtils.SerializeObjectToJson(optimizationParameters, _mandatoryFields)
+                                var jsonString = (mandatoryFields?.Length ?? 0) > 0
+                                    ? R4MeUtils.SerializeObjectToJson(optimizationParameters, mandatoryFields)
                                     : R4MeUtils.SerializeObjectToJson(optimizationParameters);
                                 content = new StringContent(jsonString);
                                 content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
@@ -1894,11 +1891,9 @@ namespace Route4MeSDK
                                     }
                                     else
                                     {
-                                        result = _parseWithNewtonJson
+                                        result = parseWithNewtonJson
                                             ? streamTask.Result.ReadObjectNew<T>()
                                             : streamTask.Result.ReadObject<T>();
-
-                                        _parseWithNewtonJson = false;
                                     }
                                 }
                             }
@@ -1921,11 +1916,9 @@ namespace Route4MeSDK
                                     }
                                     else
                                     {
-                                        result = _parseWithNewtonJson
+                                        result = parseWithNewtonJson
                                             ? content2.ReadAsStreamAsync().Result.ReadObjectNew<T>()
                                             : content2.ReadAsStreamAsync().Result.ReadObject<T>();
-
-                                        _parseWithNewtonJson = false;
                                     }
                                 }
                             }
