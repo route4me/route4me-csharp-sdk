@@ -116,6 +116,22 @@ if (prediction?.TimePrediction != null)
 
 The response retains the API's model names and time units. Duration values are nullable 64-bit integers. Request failures return `null` and set `error`.
 
+### Add an optimization destination or get its route ID
+
+The `Route4MeSDKTest` console project includes `AddOptimizationDestinations` and `GetRouteId`. Configure the example runner's existing `actualApiKey` setting. In `Route4MeSDKTest/Program.cs`, set `executeOption` and `executeParams` to one of the following pairs and run the console project.
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetRouteId);
+object[] executeParams = { "OPTIMIZATION_PROBLEM_ID" };
+```
+
+```csharp
+string executeOption = nameof(Route4MeExamples.AddOptimizationDestinations);
+object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY", 40.7669692, -73.9693864 };
+```
+
+Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
