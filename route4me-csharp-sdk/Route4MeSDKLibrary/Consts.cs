@@ -95,6 +95,8 @@
 
         public const string MainHostWeb = "https://wh.route4me.com/modules/webapi/v5.0";
 
+        public const string ActivityFeed = MainHost + "/activity/feed";
+
         public const string Routes = MainHost + "/routes";
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
         public const string RoutesDuplicate = MainHost + "/routes/duplicate";

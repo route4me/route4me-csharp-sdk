@@ -297,6 +297,48 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Retrieves a page of address book contacts using JSON filters, field selection and sorting.</summary>
+        /// <param name="parameters">Optional body settings; null sends an empty object and uses server defaults.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The page metadata and contact JSON row values.</returns>
+        public AddressBookContactsPage GetAddressBookContactsPaginatedByBody(AddressBookPaginationRequest parameters,
+            out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (parameters != null)
+            {
+                if (parameters.Query != null) body["query"] = parameters.Query;
+                if (parameters.Fields != null) body["fields"] = JArray.FromObject(parameters.Fields);
+                if (parameters.Filter != null) body["filter"] = parameters.Filter.DeepClone();
+                if (parameters.OrderBy != null) body["order_by"] = JArray.FromObject(parameters.OrderBy);
+                if (parameters.Page.HasValue) body["page"] = parameters.Page.Value;
+                if (parameters.PerPage.HasValue) body["per_page"] = parameters.PerPage.Value;
+            }
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.ContactsGetAllPaginated,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<AddressBookContactsPage>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Retrieves address book clusters using query-string filters.</summary>
         /// <param name="parameters">Optional query filters; null uses the server defaults.</param>
         /// <param name="resultResponse">The error response when validation or the request fails.</param>
@@ -377,6 +419,56 @@ namespace Route4MeSDK
                 false,
                 out resultResponse,
                 mandatoryFields: mandatoryNullableFields);
+        }
+
+        #endregion
+
+        #region Activity Feed
+
+        /// <summary>Retrieves V5 activities and the total number matching the supplied filters.</summary>
+        /// <param name="parameters">Optional filters and pagination settings; null uses the server defaults.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The total count and activity JSON rows, including nested member and nullable values.</returns>
+        public ActivityFeedPage GetActivityFeed(ActivityFeedParameters parameters, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
+                if (parameters.RouteId != null) request.ParametersCollection.Add("route_id", parameters.RouteId);
+                if (parameters.ActivityType != null) request.ParametersCollection.Add("activity_type", parameters.ActivityType);
+                if (parameters.MemberId.HasValue)
+                    request.ParametersCollection.Add("member_id", parameters.MemberId.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.Team.HasValue)
+                    request.ParametersCollection.Add("team", parameters.Team.Value ? "true" : "false");
+                if (parameters.Start.HasValue)
+                    request.ParametersCollection.Add("start", parameters.Start.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.End.HasValue)
+                    request.ParametersCollection.Add("end", parameters.End.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.Limit.HasValue)
+                    request.ParametersCollection.Add("limit", parameters.Limit.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.Offset.HasValue)
+                    request.ParametersCollection.Add("offset", parameters.Offset.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.ActivityFeed,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<ActivityFeedPage>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         #endregion
