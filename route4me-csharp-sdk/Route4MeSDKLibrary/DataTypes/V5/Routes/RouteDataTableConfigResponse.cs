@@ -6,6 +6,7 @@ namespace Route4MeSDK.DataTypes.V5
     /// <summary>
     ///     Route datatable configuration
     /// </summary>
+    [DataContract]
     public class RouteDataTableConfigResponse
     {
         /// <summary>
@@ -21,6 +22,7 @@ namespace Route4MeSDK.DataTypes.V5
         public ApiPreferencesCls ApiPreferences { get; set; }
     }
 
+    [DataContract]
     public class ApiCapabilitiesCls
     {
         /// <summary>
@@ -54,6 +56,7 @@ namespace Route4MeSDK.DataTypes.V5
         public bool? Search { get; set; }
     }
 
+    [DataContract]
     public class ApiPreferencesCls
     {
         /// <summary>

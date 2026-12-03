@@ -19,6 +19,7 @@ namespace Route4MeSDK.DataTypes.V5
     /// <summary>
     ///     Vehicle track data structure.
     /// </summary>
+    [DataContract]
     public class VehicleTrackItem : GenericParameters
     {
         /// <summary>

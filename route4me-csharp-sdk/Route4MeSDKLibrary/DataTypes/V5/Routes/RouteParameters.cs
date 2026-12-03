@@ -644,6 +644,7 @@ namespace Route4MeSDK.DataTypes.V5
     /// <summary>
     ///     Subclass of the class RouteParameters. See <see cref="RouteParameters.overrideAddresses" />
     /// </summary>
+    [DataContract]
     public class OverrideAddresses
     {
         /// <summary>
