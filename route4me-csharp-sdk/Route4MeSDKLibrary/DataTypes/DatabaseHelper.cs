@@ -129,7 +129,7 @@ namespace Route4MeSDK.DataTypes
         /// </summary>
         public static string EscapeSingleQuotes(string Input)
         {
-            return Input.Replace('\'', '`'); // Replace with back-tick
+            return Input?.Replace('\'', '`'); // Replace with back-tick
         }
     }
 }

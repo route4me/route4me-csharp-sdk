@@ -241,14 +241,27 @@ namespace Route4MeSDK
         public string GetAccountPreferedUnit(out ResultResponse failResponse)
         {
             var accountProfile = GetAccountProfile(out failResponse);
+            if (accountProfile == null) return null;
 
             var ownerId = accountProfile.RootMemberId;
 
-            var r4me = new Route4MeManager(_mApiKey);
+            var r4me = new Route4MeManager(_mApiKey, _acquireHttpClientHolder);
 
             var memPars = new MemberParametersV4 {member_id = ownerId};
 
             var user = r4me.GetUserById(memPars, out var errorString);
+            if (user == null)
+            {
+                failResponse = new ResultResponse
+                {
+                    Status = false,
+                    Messages = new Dictionary<string, string[]>
+                    {
+                        {"Error", new[] {string.IsNullOrEmpty(errorString) ? "The account owner response is empty." : errorString}}
+                    }
+                };
+                return null;
+            }
 
             var prefUnit = user.PreferredUnits;
 
@@ -688,7 +701,7 @@ namespace Route4MeSDK
                 return null;
             }
 
-            if (driverReview.RatingId == null)
+            if (driverReview?.RatingId == null)
             {
                 resultResponse = new ResultResponse
                 {
@@ -809,6 +822,19 @@ namespace Route4MeSDK
 
         public RoutesDeleteResponse DeleteRoutes(string[] routeIds, out ResultResponse resultResponse)
         {
+            if (routeIds == null)
+            {
+                resultResponse = new ResultResponse
+                {
+                    Status = false,
+                    Messages = new Dictionary<string, string[]>
+                    {
+                        {"Error", new[] {"The route IDs are not specified."}}
+                    }
+                };
+                return null;
+            }
+
             var str_route_ids = "";
 
             foreach (var routeId in routeIds)
