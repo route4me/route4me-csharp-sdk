@@ -8,6 +8,8 @@ using System.Runtime.Serialization;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.DataTypes.V5.TelematicsPlatform;
 using Route4MeSDK.QueryTypes;
@@ -133,15 +135,27 @@ namespace Route4MeSDK
         ///     Retrieves address book contacts that are eligible as depots.
         /// </summary>
         /// <param name="resultResponse">The error response when the request fails.</param>
-        /// <returns>The depot contacts returned by the address book API.</returns>
-        public AddressBookContact[] GetDepotsFromAddressBook(out ResultResponse resultResponse)
+        /// <returns>The depot contact JSON rows, including fields not represented by the contact model.</returns>
+        public JObject[] GetDepotsFromAddressBook(out ResultResponse resultResponse)
         {
-            return GetJsonObjectFromAPI<AddressBookContact[]>(new GenericParameters(),
+            var json = GetStringResponseFromAPI(new GenericParameters(),
                 R4MEInfrastructureSettingsV5.ContactsGetDepots,
                 HttpMethodType.Get,
-                false,
-                out resultResponse,
-                parseWithNewtonJson: true);
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         /// <summary>
