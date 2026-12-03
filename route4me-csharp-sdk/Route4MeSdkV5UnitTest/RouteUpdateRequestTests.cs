@@ -11,7 +11,7 @@ using Route4MeSDK;
 using Route4MeSDK.DataTypes;
 using Route4MeSDKLibrary;
 using Xunit;
-using V5 = Route4MeSDK.DataTypes.V5;
+using V5Models = Route4MeSDK.DataTypes.V5;
 
 namespace Route4MeSdkV5UnitTest
 {
@@ -51,11 +51,11 @@ namespace Route4MeSdkV5UnitTest
             using (var client = NewClient(handler))
             {
                 var manager = new Route4MeManagerV5("fixture-key", _ => new HttpClientHolder(client, "offline.invalid"));
-                var route = new V5.DataObjectRoute
+                var route = new V5Models.DataObjectRoute
                 {
                     RouteID = "fixture",
-                    Parameters = new V5.RouteParameters { RouteName = "updated route" },
-                    Addresses = new[] { new V5.Address { RouteDestinationId = 17, AddressString = "15 Main St" } }
+                    Parameters = new V5Models.RouteParameters { RouteName = "updated route" },
+                    Addresses = new[] { new V5Models.Address { RouteDestinationId = 17, AddressString = "15 Main St" } }
                 };
 #pragma warning disable CS0618
                 Assert.NotNull(manager.UpdateRoute(route, out var error));
