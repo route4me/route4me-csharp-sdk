@@ -388,7 +388,8 @@ namespace Route4MeSDK
         public TeamResponse CreateTeamMember(TeamRequest memberParams,
             out ResultResponse resultResponse)
         {
-            if (!memberParams.ValidateMemberCreateRequest(out var error0))
+            var error0 = "The member parameters are not specified";
+            if (memberParams == null || !memberParams.ValidateMemberCreateRequest(out error0))
             {
                 resultResponse = new ResultResponse
                 {
@@ -1401,6 +1402,19 @@ namespace Route4MeSDK
         public Connection GetTelematicsConnectionByToken(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
+            if (connectionParams == null)
+            {
+                resultResponse = new ResultResponse
+                {
+                    Status = false,
+                    Messages = new Dictionary<string, string[]>
+                    {
+                        {"Error", new[] {"The connection parameters are not specified"}}
+                    }
+                };
+                return null;
+            }
+
             var result = GetJsonObjectFromAPI<Connection>(
                 new GenericParameters(),
                 R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
