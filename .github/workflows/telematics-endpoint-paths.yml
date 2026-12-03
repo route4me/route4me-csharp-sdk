@@ -5,6 +5,8 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Route4MeDynamicClass.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/Route.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteVehicleContractTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/DictionaryErrorsTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/AddressBookContact.cs
@@ -18,6 +20,8 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Route4MeDynamicClass.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/Route.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteVehicleContractTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/DictionaryErrorsTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/AddressBookContact.cs
@@ -52,12 +56,15 @@ jobs:
           $endpoints = 'Route4MeSdkV5UnitTest.V5.TelematicsEndpointPathsTests.TelematicsEndpointsUseExpectedPath'
           $columns = 'Route4MeSdkV5UnitTest.AddressBookSearchColumnsTests.MapsEachFieldFromItsResponseColumn'
           $dictionary = 'Route4MeSdkV5UnitTest.DictionaryErrorsTests'
-          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName=$endpoints|FullyQualifiedName=$columns|FullyQualifiedName~$dictionary" --results-directory "$env:RUNNER_TEMP/endpoint-tests" --logger "trx;LogFileName=paths.trx"
+          $vehicle = 'Route4MeSdkV5UnitTest.RouteVehicleContractTests.AssignedVehicleRoundTripsOnTheWire'
+          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName=$endpoints|FullyQualifiedName=$columns|FullyQualifiedName~$dictionary|FullyQualifiedName=$vehicle" --results-directory "$env:RUNNER_TEMP/endpoint-tests" --logger "trx;LogFileName=paths.trx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/endpoint-tests/paths.trx" -Raw
           $tests = @($report.TestRun.Results.UnitTestResult)
           $pathCases = @($tests | Where-Object { $_.testName.StartsWith($endpoints) -and $_.outcome -eq 'Passed' })
           $columnCases = @($tests | Where-Object { $_.testName.StartsWith($columns) -and $_.outcome -eq 'Passed' })
+          $vehicleCases = @($tests | Where-Object { $_.testName.StartsWith($vehicle) -and $_.outcome -eq 'Passed' })
+          if ($vehicleCases.Count -ne 2) { throw "Expected both vehicle serializer cases to pass." }
           $fieldCases = @($tests | Where-Object { $_.testName.StartsWith("$dictionary.ReassigningADynamicProperty") -and $_.outcome -eq 'Passed' })
           $errorCases = @($tests | Where-Object { $_.testName.StartsWith("$dictionary.PreservesBothExceptionMessages") -and $_.outcome -eq 'Passed' })
           if ($fieldCases.Count -ne 1 -or $errorCases.Count -ne 2) { throw "Expected three passing dictionary cases." }
