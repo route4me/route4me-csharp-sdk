@@ -10,6 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.DataTypes.V5.TelematicsPlatform;
 using Route4MeSDK.QueryTypes;
@@ -137,6 +138,33 @@ namespace Route4MeSDK
                 out resultResponse);
 
             return response;
+        }
+
+        /// <summary>
+        ///     Retrieves address book contacts that are eligible as depots.
+        /// </summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The depot contact JSON rows, including fields not represented by the contact model.</returns>
+        public JObject[] GetDepotsFromAddressBook(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.ContactsGetDepots,
+                HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         /// <summary>
@@ -446,7 +474,8 @@ namespace Route4MeSDK
         public TeamResponse CreateTeamMember(TeamRequest memberParams,
             out ResultResponse resultResponse)
         {
-            if (!memberParams.ValidateMemberCreateRequest(out var error0))
+            var error0 = "The member parameters are not specified";
+            if (memberParams == null || !memberParams.ValidateMemberCreateRequest(out error0))
             {
                 resultResponse = new ResultResponse
                 {
@@ -1489,6 +1518,19 @@ namespace Route4MeSDK
         public Connection GetTelematicsConnectionByToken(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
+            if (connectionParams == null)
+            {
+                resultResponse = new ResultResponse
+                {
+                    Status = false,
+                    Messages = new Dictionary<string, string[]>
+                    {
+                        {"Error", new[] {"The connection parameters are not specified"}}
+                    }
+                };
+                return null;
+            }
+
             var result = GetJsonObjectFromAPI<Connection>(
                 new GenericParameters(),
                 R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,

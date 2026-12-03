@@ -500,6 +500,18 @@ namespace Route4MeSDK
                 return null;
             }
 
+            if (route == null)
+            {
+                errorString = "A route should be specified";
+                return null;
+            }
+
+            if (route.Addresses == null || initialRoute.Addresses == null)
+            {
+                errorString = "The initial and modified route addresses should be specified";
+                return null;
+            }
+
             route = RemoveDuplicatedAddressesFromRoute(route);
             initialRoute = RemoveDuplicatedAddressesFromRoute(initialRoute);
 
@@ -655,6 +667,8 @@ namespace Route4MeSDK
                         var updatedAddress = GetJsonObjectFromAPI<Address>
                         (genParams, R4MEInfrastructureSettings.GetAddress,
                             HttpMethodType.Put, content, out errorString);
+
+                        if (updatedAddress == null) return null;
 
                         updatedAddress.IsDepot = initialAddress.IsDepot;
                         updatedAddress.SequenceNo = initialAddress.SequenceNo;
@@ -1041,6 +1055,12 @@ namespace Route4MeSDK
         public Address UpdateRouteCustomData(RouteParametersQuery routeParameters,
             Dictionary<string, string> customData, out string errorString)
         {
+            if (routeParameters == null)
+            {
+                errorString = "The route parameters should be specified";
+                return null;
+            }
+
             var request = new UpdateRouteCustomDataRequest
             {
                 RouteId = routeParameters.RouteId,
@@ -1351,11 +1371,7 @@ namespace Route4MeSDK
 
             //var dataLength = ((DeviceLocationHistoryResponse)result).data.Length;
 
-            return result == null && errorString != ""
-                ? null
-                : result.Data.Length == 0
-                    ? null
-                    : result;
+            return result?.Data == null || result.Data.Length == 0 ? null : result;
         }
 
         /// <summary>
@@ -2030,33 +2046,6 @@ namespace Route4MeSDK
         }
 
         /// <summary>
-        ///     The request parameters for the process of custom note adding to a route
-        /// </summary>
-        [DataContract]
-        private sealed class AddCustomNoteToRouteRequest : GenericParameters
-        {
-            /// <value>The route ID</value>
-            [HttpQueryMemberAttribute(Name = "route_id", EmitDefaultValue = false)]
-            public string RouteId { get; set; }
-
-            /// <value>The route destination ID</value>
-            [HttpQueryMemberAttribute(Name = "address_id", EmitDefaultValue = false)]
-            public int AddressId { get; set; }
-
-            /// <value>The device position latitude</value>
-            [HttpQueryMemberAttribute(Name = "dev_lat")]
-            public double Latitude { get; set; }
-
-            /// <value>The device position longitude</value>
-            [HttpQueryMemberAttribute(Name = "dev_lng")]
-            public double Longitude { get; set; }
-
-            /// <value>The response format (json, xml)</value>
-            [HttpQueryMemberAttribute(Name = "format")]
-            public double Format { get; set; }
-        }
-
-        /// <summary>
         ///     Adds a custom note to aroute
         /// </summary>
         /// <param name="noteParameters">A NoteParameters type object</param>
@@ -2388,7 +2377,7 @@ namespace Route4MeSDK
                     httpContent,
                     out errorString);
 
-                if (response.Error != null) errorString = response.Error;
+                if (response?.Error != null) errorString = response.Error;
 
                 return response != null ? response.Success : false;
             }
@@ -3230,7 +3219,7 @@ namespace Route4MeSDK
                 HttpMethodType.Delete,
                 out errorString);
 
-            return result.Status;
+            return result?.Status ?? false;
         }
 
         #endregion
@@ -4311,6 +4300,12 @@ namespace Route4MeSDK
             TelematicsConnectionParameters connectionParams,
             out string errorString)
         {
+            if (connectionParams == null)
+            {
+                errorString = "The connection parameters should be specified";
+                return null;
+            }
+
             var roParames = new GenericParameters();
             roParames.ParametersCollection.Add("api_token", apiToken);
             roParames.ParametersCollection.Add("connection_token", connectionToken);
@@ -4779,7 +4774,7 @@ namespace Route4MeSDK
                                         errorResponse = new ErrorResponse();
                                         errorResponse.Errors = new List<string> {response.Result.ReasonPhrase};
 
-                                        var reqMessage = response?.Result?.RequestMessage?.Content.ReadAsStringAsync()
+                                        var reqMessage = response?.Result?.RequestMessage?.Content?.ReadAsStringAsync()
                                             .Result ?? "";
 
                                         if (reqMessage != "")
