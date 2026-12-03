@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Dynamic;
 using System.Linq;
+using System.Runtime.Serialization;
 using System.Text;
 
 namespace Route4MeSDK.DataTypes
@@ -65,17 +66,13 @@ namespace Route4MeSDK.DataTypes
                 var propInfo = r4mObject?.GetType()?.GetProperty(propertyName) ?? null;
                 if (propInfo == null) continue;
 
-                var customAttribute = propInfo?.CustomAttributes?.First() ?? null;
-                if (customAttribute == null) continue;
+                var dataMember = propInfo.GetCustomAttributes(typeof(DataMemberAttribute), true)
+                    .Cast<DataMemberAttribute>().FirstOrDefault();
+                var wireName = dataMember?.Name;
+                if (string.IsNullOrEmpty(wireName)) continue;
 
-                var typedValue = customAttribute?.NamedArguments?.FirstOrDefault().TypedValue.Value?.ToString() ?? null;
-                if (typedValue == null) continue;
-
-                if (typedValue == "IgnoreDataMemberAttribute") continue;
-
-                if (!DynamicProperties.ContainsKey(typedValue))
-                    DynamicProperties.Add(typedValue,
-                        r4mObject.GetType().GetProperty(propertyName).GetValue(r4mObject));
+                if (!DynamicProperties.ContainsKey(wireName))
+                    DynamicProperties.Add(wireName, propInfo.GetValue(r4mObject));
             }
         }
     }
