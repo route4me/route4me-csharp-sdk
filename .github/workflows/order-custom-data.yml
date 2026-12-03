@@ -3,6 +3,7 @@ name: Offline order custom data tests
 on:
   pull_request:
     paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Order.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrderCustomDataTests.cs
@@ -10,6 +11,7 @@ on:
   push:
     branches: [master]
     paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Order.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrderCustomDataTests.cs
