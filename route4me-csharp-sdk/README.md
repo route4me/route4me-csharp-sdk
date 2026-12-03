@@ -9,6 +9,36 @@ On Windows, Linux and macOS with .NET Core 3.1 or modern .NET, the shared client
 The .NET Core 3.1 native-handler opt-out is respected. Mobile, browser, unrecognized platforms and platforms that report no `SocketsHttpHandler` support keep their default HTTP handler. Building the library from source continues to work with the .NET Core 3.1 SDK.
 
 
+### Search address book contacts with pagination
+
+`Route4MeManagerV5.GetAddressBookContactsPaginatedByBody` sends search, field selection, filters, sorting and pagination as JSON to the [published POST pagination endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/AddressBook/search_addresses_paginated.bat). The [current request documentation](https://integrate.route4me.com/reference/search-addresses-paginated) also supports a top-level `query`, independently of `filter.query`.
+
+```csharp
+var manager = new Route4MeSDK.Route4MeManagerV5(apiKey);
+var page = manager.GetAddressBookContactsPaginatedByBody(
+    new Route4MeSDK.QueryTypes.V5.AddressBookPaginationRequest
+    {
+        Query = "Main Street",
+        Fields = new[] { "address_id", "address_1" },
+        Filter = new Newtonsoft.Json.Linq.JObject
+        {
+            ["display"] = "all",
+            ["is_assigned"] = false
+        },
+        OrderBy = new[] { new[] { "address_1", "asc" } },
+        Page = 1,
+        PerPage = 10
+    }, out var error);
+if (page?.Results != null)
+{
+    Console.WriteLine($"Page {page.CurrentPage} of {page.LastPage}; total {page.Total}");
+    foreach (var contact in page.Results)
+        Console.WriteLine(contact["address_1"]);
+}
+```
+
+Unset properties are omitted; a null request sends `{}`. Empty arrays, explicit false/zero filter values and nested geographic filters retain their JSON shapes. The request object is not changed. The result uses the same `AddressBookContactsPage` as GET pagination, retaining contact JSON rows and page metadata. Request or parsing failures return `null` and set `error`.
+
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
 
