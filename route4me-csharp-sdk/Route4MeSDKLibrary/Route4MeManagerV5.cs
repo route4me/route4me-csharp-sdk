@@ -155,6 +155,48 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Lists V5 address book locations using a JSON search and pagination request.</summary>
+        /// <param name="parameters">Optional filters, ordering, grouping, selected fields and page settings.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The location rows and the total matching item count.</returns>
+        public AddressBookLocationListResponse ListAddressBookLocations(AddressBookLocationListRequest parameters,
+            out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (parameters != null)
+            {
+                if (parameters.Filters != null) body["filters"] = parameters.Filters.DeepClone();
+                if (parameters.OrderBy != null) body["order_by"] = JArray.FromObject(parameters.OrderBy);
+                if (parameters.Page.HasValue) body["page"] = parameters.Page.Value;
+                if (parameters.PerPage.HasValue) body["per_page"] = parameters.PerPage.Value;
+                if (parameters.GroupBy != null) body["group_by"] = parameters.GroupBy;
+                if (parameters.SelectedFields != null) body["selected_fields"] = JArray.FromObject(parameters.SelectedFields);
+            }
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.AddressBookLocationsList,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<AddressBookLocationListResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Returns the field definitions available for address book addresses.</summary>
         /// <param name="resultResponse">The error response when the request fails.</param>
         public AddressBookCustomFieldsResponse GetAddressBookCustomFields(out ResultResponse resultResponse)
@@ -791,10 +833,139 @@ namespace Route4MeSDK
         {
             saveAddressBarcodesParameters.PrepareForSerialization();
 
-            return GetJsonObjectFromAPI<StatusResponse>(saveAddressBarcodesParameters,
-                R4MEInfrastructureSettingsV5.AddressBarcodes,
-                HttpMethodType.Post,
-                out resultResponse);
+            HttpContent content;
+            try
+            {
+                // Keep the existing serializer's defaults and the public DTO's legacy DataMember name.
+                var json = R4MeUtils.SerializeObjectToJson(saveAddressBarcodesParameters);
+                content = new StringContent(RewriteBarcodeLongitude(json));
+                content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            }
+            catch (Exception exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+
+            using (content)
+                return GetJsonObjectFromAPI<StatusResponse>(saveAddressBarcodesParameters,
+                    R4MEInfrastructureSettingsV5.AddressBarcodes, HttpMethodType.Post, content, out resultResponse);
+        }
+
+        private static string RewriteBarcodeLongitude(string json)
+        {
+            // Locate properties with the JSON reader, but edit the original text so numbers,
+            // strings and custom serialized values never pass through another serializer.
+            // The structural copy replaces numeric values with equally long placeholders:
+            // reading a number would otherwise impose the reader's range and digit limits.
+            var structure = json.ToCharArray();
+            for (var index = 0; index < json.Length; index++)
+            {
+                if (json[index] == '"' || json[index] == '\'')
+                {
+                    var quote = json[index++];
+                    while (index < json.Length && json[index] != quote)
+                    {
+                        if (json[index] == '\\') index++;
+                        index++;
+                    }
+                }
+                else if (json[index] >= '0' && json[index] <= '9' ||
+                         json[index] == '-' && index + 1 < json.Length && json[index + 1] >= '0' && json[index + 1] <= '9')
+                {
+                    var start = index;
+                    while (index + 1 < json.Length &&
+                           (json[index + 1] >= '0' && json[index + 1] <= '9' ||
+                            json[index + 1] == '.' || json[index + 1] == 'e' || json[index + 1] == 'E' ||
+                            json[index + 1] == '+' || json[index + 1] == '-')) index++;
+                    if (index == start) structure[start] = '0';
+                    else
+                    {
+                        structure[start] = structure[index] = '"';
+                        for (var digit = start + 1; digit < index; digit++) structure[digit] = ' ';
+                    }
+                }
+            }
+
+            var lineStarts = new List<int> { 0 };
+            for (var index = 0; index < json.Length; index++)
+            {
+                if (json[index] == '\r')
+                {
+                    if (index + 1 < json.Length && json[index + 1] == '\n') index++;
+                    lineStarts.Add(index + 1);
+                }
+                else if (json[index] == '\n') lineStarts.Add(index + 1);
+            }
+
+            var edits = new List<Tuple<int, int, string>>();
+            using (var text = new StringReader(new string(structure)))
+            using (var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None, MaxDepth = null })
+            {
+                Func<int> position = () => lineStarts[reader.LineNumber - 1] + reader.LinePosition;
+                var previousEnd = 0;
+                var inBarcodes = false;
+                var hasCanonicalLongitude = false;
+                Tuple<int, int, int> legacyLongitude = null; // Name start, name length, value end.
+                while (reader.Read())
+                {
+                    if (reader.TokenType == JsonToken.StartArray && reader.Depth == 1 && reader.Path == "barcodes")
+                        inBarcodes = true;
+                    else if (inBarcodes && reader.TokenType == JsonToken.EndArray && reader.Depth == 1)
+                        inBarcodes = false;
+                    else if (inBarcodes && reader.TokenType == JsonToken.StartObject && reader.Depth == 2)
+                    {
+                        hasCanonicalLongitude = false;
+                        legacyLongitude = null;
+                    }
+                    else if (inBarcodes && reader.TokenType == JsonToken.PropertyName && reader.Depth == 3)
+                    {
+                        if ((string)reader.Value == "lng") hasCanonicalLongitude = true;
+                        else if ((string)reader.Value == "lan")
+                        {
+                            var nameStart = previousEnd;
+                            while (char.IsWhiteSpace(json[nameStart]) || json[nameStart] == ',') nameStart++;
+                            // A property token ends just after its colon, including any intervening whitespace.
+                            var nameEnd = position() - 1;
+                            while (char.IsWhiteSpace(json[nameEnd - 1])) nameEnd--;
+                            reader.Skip();
+                            legacyLongitude = Tuple.Create(nameStart, nameEnd - nameStart, position());
+                        }
+                    }
+                    else if (inBarcodes && reader.TokenType == JsonToken.EndObject && reader.Depth == 2 && legacyLongitude != null)
+                    {
+                        var start = legacyLongitude.Item1;
+                        var length = legacyLongitude.Item2;
+                        var replacement = "\"lng\"";
+                        if (hasCanonicalLongitude)
+                        {
+                            // A derived request may already supply lng; retain that value, including null.
+                            var end = legacyLongitude.Item3;
+                            var preceding = start - 1;
+                            while (char.IsWhiteSpace(json[preceding])) preceding--;
+                            if (json[preceding] == ',') start = preceding;
+                            else
+                            {
+                                while (char.IsWhiteSpace(json[end])) end++;
+                                if (json[end] == ',') end++;
+                            }
+                            length = end - start;
+                            replacement = string.Empty;
+                        }
+                        edits.Add(Tuple.Create(start, length, replacement));
+                    }
+                    previousEnd = position();
+                }
+            }
+
+            if (edits.Count == 0) return json;
+            var result = new StringBuilder(json);
+            for (var index = edits.Count - 1; index >= 0; index--)
+            {
+                var edit = edits[index];
+                result.Remove(edit.Item1, edit.Item2).Insert(edit.Item1, edit.Item3);
+            }
+            return result.ToString();
         }
 
         #endregion
@@ -1628,6 +1799,42 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Optimization Profiles
+
+        /// <summary>Gets an optimization profile by ID, preserving the complete JSON response object.</summary>
+        /// <param name="optimizationProfileId">The unescaped ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID is missing, the request fails or JSON is invalid.</param>
+        /// <returns>The response JSON object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetOptimizationProfileById(string optimizationProfileId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(optimizationProfileId) || optimizationProfileId == "." || optimizationProfileId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "An optimization profile ID other than a dot segment is required.", nameof(optimizationProfileId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.OptimizationProfiles + "/" + Uri.EscapeDataString(optimizationProfileId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Optimizations
 
         /// <summary>
@@ -1706,6 +1913,29 @@ namespace Route4MeSDK
             }
 
             return false;
+        }
+
+        #endregion
+
+        #region Avoidance Zones
+
+        /// <summary>Retrieve V5 avoidance zones, optionally restricted to an area.</summary>
+        /// <param name="options">Optional area filters. Null retrieves the unfiltered list.</param>
+        /// <param name="resultResponse">The request or parsing error, if any.</param>
+        /// <returns>The response containing the avoidance zone results.</returns>
+        public AvoidanceZoneListResponse GetAvoidanceZones(AvoidanceZoneListOptions options,
+            out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options?.PositionLatitude != null)
+                parameters.ParametersCollection.Add("position_lat", options.PositionLatitude.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.PositionLongitude != null)
+                parameters.ParametersCollection.Add("position_lng", options.PositionLongitude.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.Distance != null)
+                parameters.ParametersCollection.Add("distance", options.Distance.Value.ToString(CultureInfo.InvariantCulture));
+
+            return GetJsonObjectFromAPI<AvoidanceZoneListResponse>(parameters,
+                R4MEInfrastructureSettingsV5.AvoidanceZones, HttpMethodType.Get, out resultResponse);
         }
 
         #endregion
