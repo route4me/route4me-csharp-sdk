@@ -12,6 +12,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
+using Schedule = Route4MeSDK.DataTypes.Schedule;
 using static Route4MeSDK.Route4MeManager;
 using ReadOnlyAttribute = Route4MeSDK.DataTypes.ReadOnlyAttribute;
 
@@ -47,29 +48,10 @@ namespace Route4MeSDK
 
         public static T ReadObjectNew<T>(this Stream stream)
         {
-            var jsonSettings = new JsonSerializerSettings
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true, 1024, true))
             {
-                //NullValueHandling = ignoreNullValues ? NullValueHandling.Ignore : NullValueHandling.Include,
-                //DefaultValueHandling = DefaultValueHandling.Include,
-                ContractResolver = new DataContractResolver()
-            };
-
-            var reader = new StreamReader(stream);
-            var text = reader.ReadToEnd();
-
-            if (typeof(T) == typeof(GetAddressBookContactsResponse))
-            {
-                var pattern = string.Concat(
-                    "\\\"schedule\\\"",
-                    @":({[\s\S\n\d\w]*}),",
-                    "\"");
-                var rgx = new Regex(pattern);
-                var rslt = rgx.Match(text);
-
-                if (rslt.Success) text = text.Replace(rslt.Groups[1].ToString(), "[" + rslt.Groups[1] + "]");
+                return ReadObjectNew<T>(reader.ReadToEnd());
             }
-
-            return JsonConvert.DeserializeObject<T>(text, jsonSettings);
         }
 
         public static T ReadObjectNew<T>(string jsonText)
@@ -78,8 +60,34 @@ namespace Route4MeSDK
             {
                 ContractResolver = new DataContractResolver()
             };
+            if (typeof(T) == typeof(GetAddressBookContactsResponse))
+            {
+                jsonSettings.Converters.Add(new ContactScheduleListConverter());
+            }
 
             return JsonConvert.DeserializeObject<T>(jsonText, jsonSettings);
+        }
+
+        private sealed class ContactScheduleListConverter : JsonConverter
+        {
+            public override bool CanConvert(Type objectType) => objectType == typeof(IList<Schedule>);
+
+            public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+            {
+                if (reader.TokenType == JsonToken.StartObject)
+                {
+                    return new List<Schedule> { serializer.Deserialize<Schedule>(reader) };
+                }
+
+                return serializer.Deserialize<List<Schedule>>(reader);
+            }
+
+            public override bool CanWrite => false;
+
+            public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+            {
+                throw new NotSupportedException();
+            }
         }
 
         /// <summary>
