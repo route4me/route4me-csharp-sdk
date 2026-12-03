@@ -410,6 +410,19 @@ Replace the placeholders with existing 32-character hexadecimal vehicle IDs from
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory, where the runner reads `appsettings.json`. This retrieves existing locations without creating or updating vehicles.
 
+### Read barcode scans for a route destination
+
+The `Route4MeSDKTest` console project includes `GetAddressBarcodes`, which reads one page of scans for an existing route destination using the [published barcode GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/AddressBarcodes/get_address_barcodes.bat). Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetAddressBarcodes);
+object[] executeParams = { "ROUTE_ID", 42, null };
+```
+
+Replace `ROUTE_ID` and `42` with an existing route ID and destination ID from that route. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The example requests up to ten scans and prints the returned status, barcode, scan type, scan time and next-page cursor. To request the next page, replace the final `null` with the returned cursor. Empty results and request errors are handled without creating or updating scans.
+
+The hosted checks use synthetic responses for the SDK's existing typed response envelope; they do not verify live responses or coordinate field spelling.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
