@@ -1,0 +1,112 @@
+name: Offline pooled connection lifetime tests
+
+on:
+  pull_request:
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolder*.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/PooledConnectionLifetimeTests.cs
+      - route4me-csharp-sdk/Route4MeSdkConnectionCompatibilityTests/**
+      - .github/workflows/pooled-connection-lifetime.yml
+  push:
+    branches: [master]
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolder*.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/PooledConnectionLifetimeTests.cs
+      - route4me-csharp-sdk/Route4MeSdkConnectionCompatibilityTests/**
+      - .github/workflows/pooled-connection-lifetime.yml
+
+permissions:
+  contents: read
+
+jobs:
+  connection-lifetime:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TEST_PROJECT: route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+      LIBRARY_PROJECT: route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      COMPATIBILITY_PROJECT: route4me-csharp-sdk/Route4MeSdkConnectionCompatibilityTests/Route4MeSdkConnectionCompatibilityTests.csproj
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 3.1.426
+      - name: Build with the existing SDK and run the original test target
+        shell: pwsh
+        run: |
+          '{"sdk":{"version":"3.1.426","rollForward":"disable"}}' | Set-Content global.json
+          dotnet restore $env:TEST_PROJECT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter FullyQualifiedName~Route4MeSdkV5UnitTest.PooledConnectionLifetimeTests --results-directory "$env:RUNNER_TEMP/pool-3.1" --logger 'trx;LogFileName=results.trx'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve the .NET Core native-handler opt-out
+        shell: pwsh
+        env:
+          DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER: '0'
+          SDK_TEST_HTTP_HANDLER: native
+        run: |
+          dotnet test $env:TEST_PROJECT --no-build --no-restore --configuration Release --framework netcoreapp3.1 --filter FullyQualifiedName~Route4MeSdkV5UnitTest.PooledConnectionLifetimeTests --results-directory "$env:RUNNER_TEMP/pool-native" --logger 'trx;LogFileName=results.trx'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Pack both library assets with the existing SDK
+        shell: pwsh
+        run: |
+          $packageVersion = "0.0.0-pool.$env:GITHUB_RUN_ID.$env:GITHUB_RUN_ATTEMPT"
+          "SDK_PACKAGE_VERSION=$packageVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+          dotnet pack $env:LIBRARY_PROJECT --no-restore --configuration Release --output "$env:RUNNER_TEMP/pool-feed" "-p:PackageVersion=$packageVersion"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = Get-Item "$env:RUNNER_TEMP/pool-feed/Route4MeSDKLibrary.$packageVersion.nupkg"
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+            foreach ($asset in @('lib/netstandard2.0/Route4MeSDKLibrary.dll', 'lib/netcoreapp3.1/Route4MeSDKLibrary.dll')) {
+              if ($null -eq $archive.GetEntry($asset)) { throw "Missing package asset: $asset" }
+            }
+          } finally { $archive.Dispose() }
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 8.0.x
+      - name: Test the package from Framework and modern .NET consumers
+        shell: pwsh
+        env:
+          # Modern .NET ignores the obsolete native-handler opt-out; Framework still uses its original handler.
+          DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER: '0'
+        run: |
+          '{"sdk":{"version":"8.0.100","rollForward":"latestFeature"}}' | Set-Content global.json
+          $restoreConfig = Join-Path $env:RUNNER_TEMP 'pool-consumer.NuGet.Config'
+          $localFeed = [System.Security.SecurityElement]::Escape((Join-Path $env:RUNNER_TEMP 'pool-feed'))
+          @"
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="current-package" value="$localFeed" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+            </packageSources>
+          </configuration>
+          "@ | Set-Content -LiteralPath $restoreConfig
+          dotnet restore $env:COMPATIBILITY_PROJECT --configfile "$restoreConfig" --packages "$env:RUNNER_TEMP/pool-consumer-cache" "-p:SdkPackageVersion=$env:SDK_PACKAGE_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($framework in @('net48', 'net8.0')) {
+            dotnet test $env:COMPATIBILITY_PROJECT --no-restore --configuration Release --framework $framework "-p:SdkPackageVersion=$env:SDK_PACKAGE_VERSION" --results-directory "$env:RUNNER_TEMP/pool-$framework" --logger 'trx;LogFileName=results.trx'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Require every offline regression on all four consumer configurations
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.PooledConnectionLifetimeTests'
+          $methods = @('ConsumerUsesTheExpectedLibraryAsset', 'DefaultHandlerUsesTheAppropriateConnectionLease', 'ClientPreservesTimeoutHeadersAndBaseAddress', 'ClientDisposalReleasesItsHandler', 'HoldersShareTheClientAcrossOverlappingAndLaterAcquisitions', 'DifferentBaseAddressesKeepSeparateClients')
+          foreach ($configuration in @('3.1', 'native', 'net48', 'net8.0')) {
+            [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/pool-$configuration/results.trx" -Raw
+            $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
+            if (@($passed | Where-Object { $_.testName.StartsWith("$suite.MobileBrowserAndUnknownPlatformsKeepTheirDefaultHandler") }).Count -ne 10) {
+              throw "Missing platform selection regressions on $configuration."
+            }
+            foreach ($method in $methods) {
+              if (@($passed | Where-Object { $_.testName -eq "$suite.$method" }).Count -ne 1) {
+                throw "Missing passing test $method on $configuration."
+              }
+            }
+          }
