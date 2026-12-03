@@ -272,6 +272,57 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Retrieves address book clusters using query-string filters.</summary>
+        /// <param name="parameters">Optional query filters; null uses the server defaults.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The clusters and total reported by the API.</returns>
+        public AddressBookClustersResponse GetAddressBookClusters(AddressBookClusterParameters parameters,
+            out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if (parameters.DisplayList != null && Array.IndexOf(parameters.DisplayList, null) >= 0)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException("DisplayList cannot contain null entries."));
+                    return null;
+                }
+
+                if (parameters.Display != null) request.ParametersCollection.Add("display", parameters.Display);
+                if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
+                if (parameters.DisplayList != null)
+                    foreach (var display in parameters.DisplayList) request.ParametersCollection.Add("display_list", display);
+            }
+
+            return GetJsonObjectFromAPI<AddressBookClustersResponse>(request,
+                R4MEInfrastructureSettingsV5.ContactsGetClusters, HttpMethodType.Get,
+                false, out resultResponse, parseWithNewtonJson: true);
+        }
+
+        /// <summary>Retrieves address book clusters using a JSON body with geographic and other filters.</summary>
+        /// <param name="parameters">Optional clustering settings and filters; null sends an empty object.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The clusters and total reported by the API.</returns>
+        public AddressBookClustersResponse GetAddressBookClustersByBody(AddressBookClusterRequest parameters,
+            out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (parameters != null)
+            {
+                if (parameters.Query != null) body["query"] = parameters.Query;
+                if (parameters.Precision.HasValue)
+                    body["clustering"] = new JObject { ["precision"] = parameters.Precision.Value };
+                if (parameters.Filter != null) body["filter"] = parameters.Filter.DeepClone();
+            }
+
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                return GetJsonObjectFromAPI<AddressBookClustersResponse>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.ContactsGetClusters, HttpMethodType.Post,
+                    content, false, out resultResponse, parseWithNewtonJson: true);
+            }
+        }
+
         /// <summary>
         ///     The request parameter for the multiple address book contacts creating process.
         /// </summary>
