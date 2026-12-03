@@ -39,6 +39,26 @@ if (page?.Results != null)
 
 Unset properties are omitted; a null request sends `{}`. Empty arrays, explicit false/zero filter values and nested geographic filters retain their JSON shapes. The request object is not changed. The result uses the same `AddressBookContactsPage` as GET pagination, retaining contact JSON rows and page metadata. Request or parsing failures return `null` and set `error`.
 
+### Run the V5 address book examples
+
+The examples in `Route4MeSDKTest/Examples/API5/AddressBookContact` use the existing V5 methods. Set `actualApiKey` in that project's local `appsettings.json`, then select one method in `Route4MeSDKTest/Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.BatchCreateAdressBookContacts);
+object[] executeParams = null;
+```
+
+Edit the two contacts in `BatchCreateAdressBookContacts.cs` before running. This sends `data` to the [batch-create endpoint](https://integrate.route4me.com/reference/create-addresses) and saves both contacts in your account; rerunning creates another batch. The response confirms success through `status` and does not return created contact IDs.
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetAddressBookContactsByIds);
+object[] executeParams = { new[] { 123, 456 } };
+```
+
+Replace the IDs with existing contacts from your account. The lookup sends `address_ids` to the [current POST `/addresses/show` endpoint](https://integrate.route4me.com/reference/get-addresses) and prints the typed response. Use contacts with empty or date-only schedule blacklists: the API also permits nested date-range arrays, but this SDK's `string[] ScheduleBlacklist` cannot represent those entries and the lookup reports a parsing error. This example preserves that existing limitation.
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The lookup does not modify contacts. These examples do not use the legacy temporary-upload or save-geocoded workflow.
+
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
 
