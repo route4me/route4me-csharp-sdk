@@ -110,6 +110,14 @@ namespace Route4MeSDK
             return response;
         }
 
+        /// <summary>Returns the field definitions available for address book addresses.</summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        public AddressBookCustomFieldsResponse GetAddressBookCustomFields(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<AddressBookCustomFieldsResponse>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.ContactsGetCustomFields, HttpMethodType.Get, out resultResponse);
+        }
+
         /// <summary>
         ///     Get an address book contact by ID
         /// </summary>
