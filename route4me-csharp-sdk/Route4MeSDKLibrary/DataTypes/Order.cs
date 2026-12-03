@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System;
 using System.Runtime.Serialization;
 using System.Text.Json.Serialization;
 using Route4MeSDK.QueryTypes;
@@ -161,10 +162,7 @@ namespace Route4MeSDK.DataTypes
         [JsonIgnore]
         public Dictionary<string, string> ExtFieldCustomData
         {
-            get =>
-                ExtFieldCustomData2 != null && ExtFieldCustomData2.GetType() == typeof(Dictionary<string, string>)
-                    ? (Dictionary<string, string>) ExtFieldCustomData2
-                    : null;
+            get => ExtFieldCustomData2;
             set => ExtFieldCustomData2 = value;
         }
 
@@ -172,7 +170,35 @@ namespace Route4MeSDK.DataTypes
         ///     Custom data - serialized
         /// </summary>
         [DataMember(Name = "EXT_FIELD_custom_data", EmitDefaultValue = false)]
-        private object ExtFieldCustomData2 { get; set; }
+        [Newtonsoft.Json.JsonConverter(typeof(CustomDataConverter))]
+        private Dictionary<string, string> ExtFieldCustomData2 { get; set; }
+
+        private sealed class CustomDataConverter : Newtonsoft.Json.JsonConverter
+        {
+            public CustomDataConverter() { }
+
+            public override bool CanConvert(Type objectType) => objectType == typeof(Dictionary<string, string>);
+
+            public override object ReadJson(Newtonsoft.Json.JsonReader reader, Type objectType,
+                object existingValue, Newtonsoft.Json.JsonSerializer serializer)
+            {
+                if (reader.TokenType == Newtonsoft.Json.JsonToken.StartObject)
+                    return serializer.Deserialize<Dictionary<string, string>>(reader);
+
+                // Some responses contain [] instead of an object. Preserve the
+                // previous public getter's null result for non-dictionary values.
+                reader.Skip();
+                return null;
+            }
+
+            public override bool CanWrite => false;
+
+            public override void WriteJson(Newtonsoft.Json.JsonWriter writer, object value,
+                Newtonsoft.Json.JsonSerializer serializer)
+            {
+                throw new NotSupportedException();
+            }
+        }
 
 
         /// <summary>
@@ -215,11 +241,7 @@ namespace Route4MeSDK.DataTypes
 
         public bool ShouldSerializeExtFieldCustomData()
         {
-            return ExtFieldCustomData == null
-                ? false
-                : ExtFieldCustomData.GetType() == typeof(Dictionary<string, string>)
-                    ? true
-                    : false;
+            return ExtFieldCustomData != null;
         }
     }
 }
