@@ -123,6 +123,7 @@
 
         public const string RouteDestinationsColumns = MainHost + "/route-destinations/columns";
         public const string RouteDestinationsListFields = MainHost + "/route-destinations/list/fields";
+        public const string RouteDestinationsSorting = MainHost + "/route-destinations/sorting";
 
         #region Vehicles
 
