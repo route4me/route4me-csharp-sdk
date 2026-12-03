@@ -1444,7 +1444,32 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Route Destination Metadata
+        #region Route Destinations
+
+        /// <summary>Gets a V5 route destination by its numeric ID.</summary>
+        /// <param name="id">The integer route destination ID.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The destination JSON object, including additional server fields, or null on failure.</returns>
+        public JObject GetDestination(long id, out ResultResponse resultResponse)
+        {
+            var url = R4MEInfrastructureSettingsV5.RouteDestinations + "/" + id.ToString(CultureInfo.InvariantCulture);
+            var json = GetStringResponseFromAPI(new GenericParameters(), url, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
 
         /// <summary>Gets available destination columns and their saved display order.</summary>
         /// <param name="columnsConfiguratorKey">The saved configuration key.</param>
