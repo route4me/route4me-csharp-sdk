@@ -1,22 +1,36 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Route4MeSDKLibrary;
 
 namespace Route4MeSDK.FastProcessing
 {
     public class FastBulkRemoveContacts
     {
         private static List<List<int>> _threadPackage; // Threads package with address IDs to remove.
+        private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
+        private int _totalRemovedContacts;
 
         public FastBulkRemoveContacts(string ApiKey)
+            : this(ApiKey, HttpClientHolderManager.AcquireHttpClientHolder)
         {
+        }
+
+        internal FastBulkRemoveContacts(string ApiKey, Func<string, HttpClientHolder> acquireHttpClientHolder)
+        {
+            _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
             if (ApiKey != "") apiKey = ApiKey;
 
             _threadPackage = new List<List<int>>();
         }
 
-        public int TotalRemovedContacts { get; set; }
+        public int TotalRemovedContacts
+        {
+            get => _totalRemovedContacts;
+            set => _totalRemovedContacts = value;
+        }
 
         public int ChunkPause { get; set; } = 2000;
 
@@ -49,7 +63,7 @@ namespace Route4MeSDK.FastProcessing
 
         private void RemoveContactsChunks(List<int> chunk)
         {
-            var route4Me = new Route4MeManagerV5(apiKey);
+            var route4Me = new Route4MeManagerV5(apiKey, _acquireHttpClientHolder);
 
             var removed = route4Me.RemoveAddressBookContacts(
                 chunk.ToArray(),
@@ -59,7 +73,7 @@ namespace Route4MeSDK.FastProcessing
                     ? $"The chunk of the {chunk.Count} contacts removed --- {TotalRemovedContacts}"
                     : $"Cannot remove the chunk of the contacts: {Environment.NewLine}" + string.Join(",", chunk.Select(x => x.ToString())));
 
-            if (removed) TotalRemovedContacts += chunk.Count;
+            if (removed) Interlocked.Add(ref _totalRemovedContacts, chunk.Count);
         }
     }
 }

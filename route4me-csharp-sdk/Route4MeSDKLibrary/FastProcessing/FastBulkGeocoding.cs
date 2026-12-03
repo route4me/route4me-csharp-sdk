@@ -14,6 +14,7 @@ using Quobject.EngineIoClientDotNet.Client.Transports;
 using Quobject.SocketIoClientDotNet.Client;
 using Route4MeSDK.DataTypes;
 using Route4MeSDK.QueryTypes;
+using Route4MeSDKLibrary;
 using AddressBookContact = Route4MeSDK.DataTypes.V5.AddressBookContact;
 using ErrorEventArgs = Newtonsoft.Json.Serialization.ErrorEventArgs;
 using Socket = Quobject.SocketIoClientDotNet.Client.Socket;
@@ -41,6 +42,7 @@ namespace Route4MeSDK.FastProcessing
         private Socket _socket;
         private string _temporaryAddressesStorageId;
         private int _totalCsvChunks;
+        private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
 
         [Obsolete("EnableTraceSource is not used anymore. Use overloaded constructor without EnableTraceSource")]
         public FastBulkGeocoding(string ApiKey, bool EnableTraceSource = false) : this(ApiKey)
@@ -48,7 +50,13 @@ namespace Route4MeSDK.FastProcessing
         }
 
         public FastBulkGeocoding(string ApiKey)
+            : this(ApiKey, HttpClientHolderManager.AcquireHttpClientHolder)
         {
+        }
+
+        internal FastBulkGeocoding(string ApiKey, Func<string, HttpClientHolder> acquireHttpClientHolder)
+        {
+            _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
             if (ApiKey != "") apiKey = ApiKey;
             _threadPackage = new List<List<AddressBookContact>>();
         }
@@ -215,8 +223,8 @@ namespace Route4MeSDK.FastProcessing
 
         private void CsvFileChunkIsReady(List<AddressBookContact> contactsChunk)
         {
-            var route4Me = new Route4MeManagerV5(apiKey);
-            var route4MeV4 = new Route4MeManager(apiKey);
+            var route4Me = new Route4MeManagerV5(apiKey, _acquireHttpClientHolder);
+            var route4MeV4 = new Route4MeManager(apiKey, _acquireHttpClientHolder);
 
             if (DoGeocoding && contactsChunk != null)
             {
@@ -294,7 +302,7 @@ namespace Route4MeSDK.FastProcessing
                 MandatoryFields,
                 out var resultResponse);
 
-            if (response?.status ?? false) _totalCsvChunks += contactsChunk.Count;
+            if (response?.status ?? false) Interlocked.Add(ref _totalCsvChunks, contactsChunk.Count);
 
             Console.WriteLine(
                 response?.status ?? false
