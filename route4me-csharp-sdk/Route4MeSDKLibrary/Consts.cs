@@ -111,6 +111,7 @@
         public const string RoutesDatatableConfigFallback = MainHost + "/routes/fallback/datatable/config";
         public const string RouteCustomDataBulk = MainHost + "/routes/custom-data/bulk";
         public const string RouteStatus = MainHost + "/route-status/{routeId}";
+        public const string RouteStatusHistory = RouteStatus + "/history";
 
         public const string TeamUsers = MainHost + "/team/users";
 
@@ -205,6 +206,7 @@
 
         public const string ContactHost = MainHost + "/address-book";
         public const string AddressBookGroups = ContactHost + "/groups";
+        public const string AddressBookGroupsFilterAll = AddressBookGroups + "/filter/all";
 
         public const string ContactsGetAll = ContactHost + "/addresses/index/all";
         public const string ContactsGetAllPaginated = ContactHost + "/addresses/index/pagination";

@@ -234,6 +234,53 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Filters address book contacts using complete address book group rules.</summary>
+        /// <param name="parameters">Required rules plus optional display, bounding box, fields, sorting and limits.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The matching contact JSON rows, total and field names.</returns>
+        public AddressBookContactsSearchResponse GetAddressBookContactsByGroupRules(AddressBookGroupFilterRequest parameters,
+            out ResultResponse resultResponse)
+        {
+            if (parameters == null || parameters.Rules == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("An address book group rules object is required.", nameof(parameters)));
+                return null;
+            }
+
+            var request = new GenericParameters();
+            if (parameters.Display != null) request.ParametersCollection.Add("display", parameters.Display);
+
+            var body = new JObject { ["rules"] = parameters.Rules.DeepClone() };
+            if (parameters.BoundingBox != null) body["bounding_box"] = parameters.BoundingBox.DeepClone();
+            if (parameters.Fields != null) body["fields"] = JArray.FromObject(parameters.Fields);
+            if (parameters.OrderBy != null) body["order_by"] = parameters.OrderBy.DeepClone();
+            if (parameters.Limit.HasValue) body["limit"] = parameters.Limit.Value;
+            if (parameters.Offset.HasValue) body["offset"] = parameters.Offset.Value;
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.AddressBookGroupsFilterAll,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<AddressBookContactsSearchResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     The request parameter for the address book contacts removing process.
         /// </summary>
@@ -1068,15 +1115,36 @@ namespace Route4MeSDK
         /// <returns>The route status, or null when the request fails or the API returns null.</returns>
         public RouteStatusResponse GetRouteStatus(string routeId, out ResultResponse resultResponse)
         {
+            var url = GetRouteStatusUrl(routeId, R4MEInfrastructureSettingsV5.RouteStatus, out resultResponse);
+            if (url == null) return null;
+
+            return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(),
+                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+        }
+
+        /// <summary>Gets the status history of a route.</summary>
+        /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The history envelope, or null when the request fails or the API returns null.</returns>
+        public RouteStatusHistoryResponse GetRouteStatusHistory(string routeId, out ResultResponse resultResponse)
+        {
+            var url = GetRouteStatusUrl(routeId, R4MEInfrastructureSettingsV5.RouteStatusHistory, out resultResponse);
+            if (url == null) return null;
+
+            return GetJsonObjectFromAPI<RouteStatusHistoryResponse>(new GenericParameters(),
+                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+        }
+
+        private static string GetRouteStatusUrl(string routeId, string urlTemplate, out ResultResponse resultResponse)
+        {
             if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
             {
                 resultResponse = BuildErrorResponse(new ArgumentException("A route ID other than a dot segment is required.", nameof(routeId)));
                 return null;
             }
 
-            var url = R4MEInfrastructureSettingsV5.RouteStatus.Replace("{routeId}", Uri.EscapeDataString(routeId));
-            return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(),
-                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+            resultResponse = null;
+            return urlTemplate.Replace("{routeId}", Uri.EscapeDataString(routeId));
         }
 
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out ResultResponse resultResponse)
