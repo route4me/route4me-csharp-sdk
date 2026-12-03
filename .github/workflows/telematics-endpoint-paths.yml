@@ -12,6 +12,9 @@ on:
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookSearchColumnsTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/V5/TelematicsEndpointPathsTests.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastValidateData.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastFileReading.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/ContactReaderStateTests.cs
       - .github/workflows/telematics-endpoint-paths.yml
   push:
     branches: [master]
@@ -25,6 +28,9 @@ on:
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookSearchColumnsTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/V5/TelematicsEndpointPathsTests.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastValidateData.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastFileReading.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/ContactReaderStateTests.cs
       - .github/workflows/telematics-endpoint-paths.yml
 
 permissions:
@@ -63,4 +69,15 @@ jobs:
           if ($fieldCases.Count -ne 1 -or $errorCases.Count -ne 2) { throw "Expected three passing dictionary cases." }
           if ($pathCases.Count -ne 8 -or $columnCases.Count -ne 6) {
             throw "Expected eight passing endpoint cases and six passing address book column cases."
+          }
+      - name: Run contact read regressions
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.ContactReaderStateTests'
+          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory "$env:RUNNER_TEMP/contact-read" --logger "trx;LogFileName=results.trx"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/contact-read/results.trx" -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' } | ForEach-Object { $_.testName })
+          foreach ($method in @('LegacyMappingIsStableUntilTheReadFinishes', 'ConcurrentValidatorsKeepTheirOwnMappingsAndPendingContacts')) {
+            if ("$suite.$method" -notin $passed) { throw "Missing passing test $suite.$method" }
           }

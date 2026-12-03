@@ -12,13 +12,12 @@ namespace Route4MeSDK.FastProcessing
         public static Connection con = new Connection();
         public string Message;
 
-        private static List<List<AddressBookContact>> _threadPackage;
-        private FastFileReading _fileReading;
+        /// <summary>Column mapping for this validator. Defaults to the shared CSV mapping.</summary>
+        public Dictionary<string, string> CsvColumnMapping { get; set; }
 
         public FastValidateData(string ApiKey, bool EnableTraceSource = false)
         {
             if (ApiKey != "") apiKey = ApiKey;
-            _threadPackage = new List<List<AddressBookContact>>();
         }
 
         public string apiKey { get; set; }
@@ -49,43 +48,28 @@ namespace Route4MeSDK.FastProcessing
                 return;
             }
 
-            _fileReading = new FastFileReading();
-
-            _fileReading.csvObjectsChunkSize = CsvChunkSize;
-            _fileReading.chunkPause = ChunkPause;
-            _fileReading.jsonObjectsChunkSize = JsonChunkSize;
-
-            _fileReading.CsvFileChunkIsReady += FileReading_CsvFileChunkIsReady;
-
-            _fileReading.CsvFileReadingIsDone += FileReading_CsvFileReadingIsDone;
-
-            _fileReading.readingChunksFromLargeCsvFile(fileName, out errorString);
-        }
-
-        private void FileReading_CsvFileReadingIsDone(object sender, FastFileReading.CsvFileReadingIsDoneArgs e)
-        {
-            Parallel.ForEach(_threadPackage, new ParallelOptions {MaxDegreeOfParallelism = Environment.ProcessorCount},
-                CsvFileChunkIsReady);
-
-            _threadPackage = new List<List<AddressBookContact>>();
-        }
-
-        /// <summary>
-        ///     CsvFileChunkIsReady event handler
-        /// </summary>
-        /// <param name="sender">Event sender object</param>
-        /// <param name="e">Sent args</param>
-        private void FileReading_CsvFileChunkIsReady(object sender, FastFileReading.CsvFileChunkIsReadyArgs e)
-        {
-            _threadPackage.Add(e.multiContacts);
-
-            if (_threadPackage.Count > 15)
+            var fileReading = new FastFileReading
             {
-                Parallel.ForEach(_threadPackage,
-                    new ParallelOptions {MaxDegreeOfParallelism = Environment.ProcessorCount}, CsvFileChunkIsReady);
-
-                _threadPackage = new List<List<AddressBookContact>>();
+                CsvColumnMapping = CsvColumnMapping,
+                csvObjectsChunkSize = CsvChunkSize,
+                chunkPause = ChunkPause,
+                jsonObjectsChunkSize = JsonChunkSize
+            };
+            var pending = new List<List<AddressBookContact>>();
+            void ValidatePending()
+            {
+                Parallel.ForEach(pending, new ParallelOptions {MaxDegreeOfParallelism = Environment.ProcessorCount},
+                    CsvFileChunkIsReady);
+                pending.Clear();
             }
+
+            fileReading.CsvFileChunkIsReady += (sender, args) =>
+            {
+                pending.Add(args.multiContacts);
+                if (pending.Count >= 16) ValidatePending();
+            };
+            fileReading.CsvFileReadingIsDone += (sender, args) => ValidatePending();
+            fileReading.readingChunksFromLargeCsvFile(fileName, out errorString);
         }
 
         /// <summary>
