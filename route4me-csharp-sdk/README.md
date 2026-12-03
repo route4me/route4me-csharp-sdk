@@ -174,6 +174,18 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
 
+### Create, retrieve or delete a V5 vehicle profile
+
+The `Route4MeSDKTest` console project includes three vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
+
+| `executeOption` | `executeParams` |
+| --- | --- |
+| `nameof(Route4MeExamples.CreateVehicleProfile)` | `new object[] { "Example profile" }` |
+| `nameof(Route4MeExamples.GetVehicleProfileById)` | `new object[] { 42 }` |
+| `nameof(Route4MeExamples.DeleteVehicleProfile)` | `new object[] { 42 }` |
+
+For retrieval or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Deletion acts on the ID you supply.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
