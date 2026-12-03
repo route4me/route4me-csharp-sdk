@@ -4672,15 +4672,8 @@ namespace Route4MeSDK
                             }
                             else
                             {
-                                using (var cts = new CancellationTokenSource())
-                                {
-                                    cts.CancelAfter(1000 * 60 * 5); // 3 seconds
-
-                                    response = acquireHttpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content,
-                                        cts.Token);
-                                }
-
-                                ;
+                                response = acquireHttpClientHolder.HttpClient.PostWithTimeoutAsync(
+                                    uri.PathAndQuery, content);
                             }
 
                             // Wait for response
