@@ -43,6 +43,7 @@ jobs:
           [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/async-boundaries/results.trx" -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
           $expected = @{
+            SaveGeocodedAddressesSerializesTheIdentifierAsAJsonString = 3
             LegacyWrappersCompleteOnANonPumpingContext = 5
             LegacyWrappersPreserveRequestErrors = 15
             LegacyWrappersHandleTasksFaultedBeforeTheTransportStarts = 2
