@@ -36,8 +36,14 @@ namespace Route4MeSDK
         #region Constructors
 
         public Route4MeManagerV5(string apiKey)
+            : this(apiKey, HttpClientHolderManager.AcquireHttpClientHolder)
+        {
+        }
+
+        internal Route4MeManagerV5(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder)
         {
             _mApiKey = apiKey;
+            _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
             _parseWithNewtonJson = false;
         }
 
@@ -46,6 +52,7 @@ namespace Route4MeSDK
         #region Fields
 
         private readonly string _mApiKey;
+        private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
 
         private bool _parseWithNewtonJson;
 
@@ -1571,7 +1578,7 @@ namespace Route4MeSDK
             try
             {
                 using (var httpClientHolder =
-                    HttpClientHolderManager.AcquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                    _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 {
                     switch (httpMethod)
                     {
@@ -1750,7 +1757,7 @@ namespace Route4MeSDK
             try
             {
                 using (var httpClientHolder =
-                    HttpClientHolderManager.AcquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                    _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 {
                     switch (httpMethod)
                     {

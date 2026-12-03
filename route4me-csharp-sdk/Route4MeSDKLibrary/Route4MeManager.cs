@@ -43,6 +43,7 @@ namespace Route4MeSDK
         #region Fields
 
         private readonly string _mApiKey;
+        private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
         private bool _parseWithNewtonJson;
 
         #endregion
@@ -52,8 +53,14 @@ namespace Route4MeSDK
         #region Constructors
 
         public Route4MeManager(string apiKey)
+            : this(apiKey, HttpClientHolderManager.AcquireHttpClientHolder)
+        {
+        }
+
+        internal Route4MeManager(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder)
         {
             _mApiKey = apiKey;
+            _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
             _parseWithNewtonJson = false;
         }
 
@@ -3591,7 +3598,7 @@ namespace Route4MeSDK
         /// <returns>The geocoded addresses</returns>
         public string Geocoding(GeocodingParameters geoParams, out string errorString)
         {
-            return Geocoding(geoParams, HttpClientHolderManager.AcquireHttpClientHolder, out errorString);
+            return Geocoding(geoParams, _acquireHttpClientHolder, out errorString);
         }
 
         internal string Geocoding(GeocodingParameters geoParams, Func<string, HttpClientHolder> acquireClient,
@@ -4197,7 +4204,7 @@ namespace Route4MeSDK
             out string errorString)
         {
             var result = GetJsonObjectFromAPI<TelematicsConnection[]>(vendorParams,
-                R4MEInfrastructureSettings.TelematicsVendorsHost,
+                R4MEInfrastructureSettings.TelematicsConnection,
                 HttpMethodType.Get,
                 out errorString);
 
@@ -4453,7 +4460,7 @@ namespace Route4MeSDK
             try
             {
                 using (var httpClientHolder =
-                    HttpClientHolderManager.AcquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                    _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 {
                     switch (httpMethod)
                     {
@@ -4615,7 +4622,7 @@ namespace Route4MeSDK
             try
             {
                 using (var acquireHttpClientHolder =
-                    HttpClientHolderManager.AcquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                    _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 {
                     switch (httpMethod)
                     {
