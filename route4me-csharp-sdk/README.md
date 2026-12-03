@@ -39,6 +39,27 @@ if (page?.Results != null)
 
 Unset properties are omitted; a null request sends `{}`. Empty arrays, explicit false/zero filter values and nested geographic filters retain their JSON shapes. The request object is not changed. The result uses the same `AddressBookContactsPage` as GET pagination, retaining contact JSON rows and page metadata. Request or parsing failures return `null` and set `error`.
 
+### Update one V5 address book contact
+
+`Route4MeManagerV5.UpdateAddressBookContactById` sends the [documented contact write payload](https://integrate.route4me.com/reference/update-address) to the contact's ID path. Include the required address and coordinates, even when changing another field.
+
+```csharp
+var contact = new Newtonsoft.Json.Linq.JObject
+{
+    ["address_1"] = "717 5th Ave, New York, NY",
+    ["cached_lat"] = 40.7669692m,
+    ["cached_lng"] = -73.9693864m,
+    ["eligible_pickup"] = false,
+    ["service_time"] = 0,
+    ["customer_id"] = Newtonsoft.Json.Linq.JValue.CreateNull()
+};
+var updated = route4MeV5.UpdateAddressBookContactById(87640564, contact, out var error);
+if (updated != null)
+    Console.WriteLine(updated["address_id"]);
+```
+
+Replace the ID, address and coordinates with the intended contact's values. Missing `address_1`, `cached_lat` or `cached_lng` properties are rejected locally; the API validates their values. Caller JSON is unchanged, including explicit false, zero, null and nested fields. The result is the complete contact JSON object, including facilities and additional fields. Failures return `null` and set `error`.
+
 ### Run the V5 address book examples
 
 The examples in `Route4MeSDKTest/Examples/API5/AddressBookContact` use the existing V5 methods. Set `actualApiKey` in that project's local `appsettings.json`, then select one method in `Route4MeSDKTest/Program.cs`:
@@ -151,6 +172,18 @@ The time required to integrate the SDK can be as little as 1 hour or may take se
 3. Use methods Route4MeManager.GetRoute(), Route4MeManager.UpdateOptimization() etc. to access the main functionality of Route4Me API.
 4. Use generic methods Route4MeManager.GetStringResponseFromAPI() and Route4MeManager.GetJsonObjectFromAPI<T>() for accessing any Route4Me API functionally via custom defined classes (see example in Route4MeSDKTest.SingleDriverRoundTripGeneric.cs)
 
+### Look up a destination by label code
+
+`Route4MeManagerV5.GetDestinationByLabelCode` uses the [published label-code lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/get_destination_by_label_code.bat): `GET /modules/api/v5.0/route-destinations/sorting?label_code=...`.
+
+```csharp
+var destination = route4MeV5.GetDestinationByLabelCode("label_5", out var error);
+if (destination != null)
+    Console.WriteLine($"Route: {destination["route_name"]}, stop: {destination["sequence_no"]}");
+```
+
+Pass the unescaped label code. The result is a single `Newtonsoft.Json.Linq.JObject` retaining the [destination, route, driver, vehicle, and tracking fields](https://github.com/route4me/route4me-net-core/blob/8e08f8eb8253a8473cc7f340e1ea148041ed237a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/RouteDestinations/SortingFilteringResource.cs), nullable values, and additional server fields. Date-like strings remain strings. Missing label codes and request or parsing failures return `null` and set `error`.
+
 ### Read the current route status
 
 `Route4MeManagerV5.GetRouteStatus` retrieves `GET /modules/api/v5.0/route-status/{routeId}` using the [official route-status operation](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteStatusManagerV5.cs#L30).
@@ -178,6 +211,19 @@ if (history?.Data != null)
 ```
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
+
+### Read a V5 route destination
+
+`Route4MeManagerV5.GetDestination` retrieves a destination by its numeric ID. It sends `GET /modules/api/v5.0/route-destinations/{Id}`. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json).
+
+```csharp
+long destinationId = 12345; // Replace with an existing route destination ID.
+var destination = route4MeV5.GetDestination(destinationId, out var error);
+if (destination != null)
+    Console.WriteLine($"{destination["route_destination_id"]}: {destination["destination_name"]}");
+```
+
+The result is a `Newtonsoft.Json.Linq.JObject` with the API's field names and values, including nested fields, explicit nulls, and date-like strings. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
 ### Predict optimization duration
 
@@ -210,17 +256,20 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
 
-### Create, retrieve or delete a V5 vehicle profile
+### List, create, retrieve or delete V5 vehicle profiles
 
-The `Route4MeSDKTest` console project includes three vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
+The `Route4MeSDKTest` console project includes four vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
 
 | `executeOption` | `executeParams` |
 | --- | --- |
+| `nameof(Route4MeExamples.GetVehicleProfiles)` | `null` |
 | `nameof(Route4MeExamples.CreateVehicleProfile)` | `new object[] { "Example profile" }` |
 | `nameof(Route4MeExamples.GetVehicleProfileById)` | `new object[] { 42 }` |
 | `nameof(Route4MeExamples.DeleteVehicleProfile)` | `new object[] { 42 }` |
 
 For retrieval or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Deletion acts on the ID you supply.
+
+The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
 
 ### Autocomplete an address
 
@@ -396,6 +445,19 @@ object[] executeParams = { new[] { "FIRST_VEHICLE_ID", "SECOND_VEHICLE_ID" } };
 Replace the placeholders with existing 32-character hexadecimal vehicle IDs from your account; one ID is also supported. The [current vehicle-location request](https://integrate.route4me.com/reference/get-latest-vehicle-locations) uses repeated `vehicle_ids` query keys. The example adds each ID to `ParametersCollection` so that each value is sent separately.
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory, where the runner reads `appsettings.json`. This retrieves existing locations without creating or updating vehicles.
+
+### Read barcode scans for a route destination
+
+The `Route4MeSDKTest` console project includes `GetAddressBarcodes`, which reads one page of scans for an existing route destination using the [published barcode GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/AddressBarcodes/get_address_barcodes.bat). Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetAddressBarcodes);
+object[] executeParams = { "ROUTE_ID", 42, null };
+```
+
+Replace `ROUTE_ID` and `42` with an existing route ID and destination ID from that route. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The example requests up to ten scans and prints the returned status, barcode, scan type, scan time and next-page cursor. To request the next page, replace the final `null` with the returned cursor. Empty results and request errors are handled without creating or updating scans.
+
+The hosted checks use synthetic responses for the SDK's existing typed response envelope; they do not verify live responses or coordinate field spelling.
 
 ### Examples and Tests
 

@@ -44,4 +44,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 7) { throw "Expected seven passing vehicle-profile example cases." }
+          if ($passed.Count -ne 12) { throw "Expected twelve passing vehicle-profile example cases." }
+          $listCases = @{
+            ListRequestsTheFirstPageAndReturnsProfilesWithPagination = 1
+            ListHandlesEmptyAndNullResponses = 3
+            ListReportsAnHttpFailure = 1
+          }
+          foreach ($method in $listCases.Keys) {
+            $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
+            if ($cases.Count -ne $listCases[$method]) { throw "Missing passing cases for $suite.$method" }
+          }

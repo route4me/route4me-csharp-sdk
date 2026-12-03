@@ -21,6 +21,69 @@ namespace Route4MeSdkV5UnitTest
         private const string Profile = "{\"vehicle_profile_id\":42,\"name\":\"Example profile\"}";
 
         [Fact]
+        public void ListRequestsTheFirstPageAndReturnsProfilesWithPagination()
+        {
+            const string payload = "{\"current_page\":1,\"data\":[{\"vehicle_profile_id\":42,\"name\":\"Example profile\"}," +
+                "{\"vehicle_profile_id\":43,\"name\":\"Second profile\"}],\"last_page\":1,\"per_page\":10,\"total\":2}";
+            var handler = new ProfileHandler(payload);
+            using (var client = CreateClient(handler))
+            {
+                var profiles = CreateManager(client).GetVehicleProfiles(CreateListParameters(), out var error);
+
+                Assert.Null(error);
+                Assert.Equal(1, profiles.CurrentPage);
+                Assert.Equal(1, profiles.LastPage);
+                Assert.Equal(10, profiles.PerPage);
+                Assert.Equal(2, profiles.Total);
+                Assert.Equal(2, profiles.Data.Length);
+                Assert.Equal(42, profiles.Data[0].VehicleProfileId);
+                Assert.Equal("Example profile", profiles.Data[0].Name);
+                Assert.Equal(43, profiles.Data[1].VehicleProfileId);
+                Assert.Equal("Second profile", profiles.Data[1].Name);
+                AssertListRequest(handler);
+            }
+        }
+
+        [Theory]
+        [InlineData("{\"current_page\":1,\"data\":[],\"per_page\":10,\"total\":0}")]
+        [InlineData("{\"data\":null}")]
+        [InlineData("null")]
+        public void ListHandlesEmptyAndNullResponses(string payload)
+        {
+            var handler = new ProfileHandler(payload);
+            using (var client = CreateClient(handler))
+            {
+                var profiles = CreateManager(client).GetVehicleProfiles(CreateListParameters(), out var error);
+
+                Assert.Null(error);
+                if (payload == "null") Assert.Null(profiles);
+                else if (payload.Contains("[]"))
+                {
+                    Assert.Empty(profiles.Data);
+                    Assert.Equal(0, profiles.Total);
+                }
+                else Assert.Null(profiles.Data);
+                AssertListRequest(handler);
+            }
+        }
+
+        [Fact]
+        public void ListReportsAnHttpFailure()
+        {
+            var handler = new ProfileHandler("{\"status\":false}", HttpStatusCode.NotAcceptable);
+            using (var client = CreateClient(handler))
+            {
+                var profiles = CreateManager(client).GetVehicleProfiles(CreateListParameters(), out var error);
+
+                Assert.Null(profiles);
+                Assert.NotNull(error);
+                Assert.False(error.Status);
+                Assert.Contains("406", Assert.Single(error.Messages["Error"]));
+                AssertListRequest(handler);
+            }
+        }
+
+        [Fact]
         public void CreateSendsTheProfileNameAndReturnsTheNewId()
         {
             var handler = new ProfileHandler(Profile);
@@ -121,6 +184,26 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Null(result);
                 Assert.Null(error);
             }
+        }
+
+        private static VehicleProfileParameters CreateListParameters()
+        {
+            var parameters = new VehicleProfileParameters { WithPagination = true, Page = 1 };
+            parameters.ParametersCollection.Add("per_page", "10");
+            return parameters;
+        }
+
+        private static void AssertListRequest(ProfileHandler handler)
+        {
+            AssertRequest(handler, HttpMethod.Get, ProfilePath);
+            Assert.Null(handler.Body);
+            var query = HttpUtility.ParseQueryString(handler.RequestUri.Query);
+            Assert.Equal(4, query.Count);
+            Assert.Equal("1", query["with_pagination"]);
+            Assert.Equal("1", query["page"]);
+            Assert.Equal("10", query["per_page"]);
+            Assert.Null(query["perPage"]);
+            Assert.Null(query["id"]);
         }
 
         private static void AssertRequest(ProfileHandler handler, HttpMethod method, string path)
