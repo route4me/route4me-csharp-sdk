@@ -113,6 +113,48 @@ namespace Route4MeSDK
             return response;
         }
 
+        /// <summary>Searches address book contacts using JSON filters, field selection and sorting.</summary>
+        /// <param name="parameters">Optional body settings; null sends an empty object and uses server defaults.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The matching contact JSON rows, total and field names, without pagination metadata.</returns>
+        public AddressBookContactsSearchResponse GetAddressBookContactsByBody(AddressBookSearchRequest parameters,
+            out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (parameters != null)
+            {
+                if (parameters.Query != null) body["query"] = parameters.Query;
+                if (parameters.Fields != null) body["fields"] = JArray.FromObject(parameters.Fields);
+                if (parameters.Filter != null) body["filter"] = parameters.Filter.DeepClone();
+                if (parameters.OrderBy != null) body["order_by"] = JArray.FromObject(parameters.OrderBy);
+                if (parameters.Limit.HasValue) body["limit"] = parameters.Limit.Value;
+                if (parameters.Offset.HasValue) body["offset"] = parameters.Offset.Value;
+            }
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.ContactsGetAll,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<AddressBookContactsSearchResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Returns the field definitions available for address book addresses.</summary>
         /// <param name="resultResponse">The error response when the request fails.</param>
         public AddressBookCustomFieldsResponse GetAddressBookCustomFields(out ResultResponse resultResponse)
@@ -1018,6 +1060,23 @@ namespace Route4MeSDK
                 false,
                 out resultResponse,
                 parseWithNewtonJson: true);
+        }
+
+        /// <summary>Gets the current status of a route.</summary>
+        /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The route status, or null when the request fails or the API returns null.</returns>
+        public RouteStatusResponse GetRouteStatus(string routeId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var url = R4MEInfrastructureSettingsV5.RouteStatus.Replace("{routeId}", Uri.EscapeDataString(routeId));
+            return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(),
+                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
         }
 
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out ResultResponse resultResponse)

@@ -131,6 +131,18 @@ The time required to integrate the SDK can be as little as 1 hour or may take se
 3. Use methods Route4MeManager.GetRoute(), Route4MeManager.UpdateOptimization() etc. to access the main functionality of Route4Me API.
 4. Use generic methods Route4MeManager.GetStringResponseFromAPI() and Route4MeManager.GetJsonObjectFromAPI<T>() for accessing any Route4Me API functionally via custom defined classes (see example in Route4MeSDKTest.SingleDriverRoundTripGeneric.cs)
 
+### Read the current route status
+
+`Route4MeManagerV5.GetRouteStatus` retrieves `GET /modules/api/v5.0/route-status/{routeId}` using the [official route-status operation](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteStatusManagerV5.cs#L30).
+
+```csharp
+var status = route4MeV5.GetRouteStatus(routeId, out var error);
+if (status != null)
+    Console.WriteLine($"{status.RouteId}: {status.Status}, started at {status.StartedAt}");
+```
+
+The [response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json) includes the optimization ID, nullable coordinates, and nullable 64-bit Unix epoch times. `Status` remains a string so additional server statuses can be read. Supply the unescaped route ID; the method encodes it as one path segment. Request failures return `null` and set `error`.
+
 ### Predict optimization duration
 
 `GetOptimizationPrediction` posts the existing `OptimizationParameters` to `/api.v4/predict-optimization-time.php`, as used by the [official C# SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L230) and [Java SDK](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/predict/optimization/time/PredictOptimizationTimeManager.java#L28). Supply the route parameters and addresses you want to evaluate.
@@ -192,6 +204,27 @@ if (groups?.Results != null)
 }
 ```
 
+### Search address book contacts by body
+
+`Route4MeManagerV5.GetAddressBookContactsByBody` sends JSON to the [all-address search endpoint](https://integrate.route4me.com/reference/search-addresses). It supports field selection, sorting and complete filter objects.
+
+```csharp
+var result = route4MeV5.GetAddressBookContactsByBody(new Route4MeSDK.QueryTypes.V5.AddressBookSearchRequest
+{
+    Query = "Main Street",
+    Fields = new[] { "address_id", "address_alias" },
+    Filter = new Newtonsoft.Json.Linq.JObject { ["is_assigned"] = false },
+    OrderBy = new[] { new[] { "address_alias", "asc" } },
+    Limit = 100,
+    Offset = 0
+}, out var error);
+if (result?.Results != null)
+    foreach (var contact in result.Results)
+        Console.WriteLine(contact["address_alias"]);
+```
+
+Unset properties are omitted; a null request sends `{}` and retains server defaults, including the limit of 10000. Empty values and nested null/false/zero filter values are retained without changing the caller's object. Results contain contact JSON rows, `Total` and `Fields`; this endpoint does not return page metadata. HTTP, transport and JSON parsing failures return `null` and set `error`.
+
 ### Download device location history
 
 Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.
@@ -209,6 +242,27 @@ string history = route4Me.GetDeviceLocationHistoryRaw(parameters, out string err
 ```
 
 The result preserves the response text, including whitespace and line endings. An empty response is an empty string; an HTTP or transport failure returns `null` and sets `error`. Omitting `Format` leaves the API's default in effect. For a typed JSON response, continue using `GetDeviceLocationHistory` with `Format = "json"`.
+
+### Run the legacy activity feed examples
+
+The `Route4MeSDKTest` console project includes `GetActivityFeed` and `GetAnalytics` examples under `Examples/Activities`. Both SDK methods retrieve activity entries from `GET /api.v4/activity_feed.php`; `GetAnalytics` uses the same response type. The existing `GetActivities` example uses `/api/get_activities.php`.
+
+Configure the runner's existing `actualApiKey` setting in `Route4MeSDKTest/appsettings.json`. In `Route4MeSDKTest/Program.cs`, replace `executeOption` and `executeParams` with either pair below:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetActivityFeed);
+object[] executeParams = null;
+```
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetAnalytics);
+object[] executeParams = {
+    DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeSeconds(),
+    DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+};
+```
+
+From the `Route4MeSDKTest` directory, run `dotnet run --project Route4MeSDKTest.csproj` so the runner can read its settings file. Each example requests up to ten entries, then prints their IDs or the SDK error. The analytics example filters by Unix epoch seconds. Change `Limit` and `Offset` in the selected example to request another page.
 
 ### Retrieve the V5 activity feed
 
