@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -55,7 +56,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>A string formatted like the columns specified in an SQL 'INSERT INTO' statement.</returns>
         public static string RowToColumnString(DataRow Row)
         {
-            var Collection = Row.ItemArray.Select(item => item as string);
+            var Collection = GetDatatableColumns(Row.Table).Select(column => column.ColumnName);
             return ListToDelimitedString(Collection, "([", "], [", "])");
         }
 
@@ -66,7 +67,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>A string formatted like the values specified in an SQL 'INSERT INTO' statement.</returns>
         public static string RowToValueString(DataRow Row)
         {
-            var Collection = GetDatatableColumns(Row.Table).Select(c => c.ColumnName);
+            var Collection = Row.ItemArray.Select(item => Convert.ToString(item, CultureInfo.InvariantCulture));
             return ListToDelimitedString(Collection, "('", "', '", "')");
         }
 
@@ -84,15 +85,17 @@ namespace Route4MeSDK.DataTypes
             if (IsCollectionEmpty(Collection)) return string.Empty;
 
             var result = new StringBuilder();
+            var first = true;
             foreach (var item in Collection)
             {
-                if (result.Length != 0)
+                if (!first)
                     result.Append(Delimiter); // Add comma
 
                 result.Append(EscapeSingleQuotes(item as string));
+                first = false;
             }
 
-            if (result.Length < 1) return string.Empty;
+            if (first) return string.Empty;
 
             result.Insert(0, Prefix);
             result.Append(Postfix);
