@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -7,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
+using Newtonsoft.Json.Linq;
 using Route4MeSDK;
 using Route4MeSDKLibrary;
 using Xunit;
@@ -31,21 +31,58 @@ namespace Route4MeSdkV5UnitTest
 
                 Assert.Null(error);
                 Assert.Equal(2, depots.Length);
-                Assert.Equal(12, depots[0].AddressId);
-                Assert.Equal("West depot", depots[0].AddressAlias);
-                Assert.Equal("Fixture address", depots[0].Address1);
-                Assert.Equal(40.5, depots[0].CachedLat);
-                Assert.Equal(-73.25, depots[0].CachedLng);
-                Assert.True(depots[0].EligibleDepot);
-                Assert.False(depots[0].EligiblePickup);
-                var data = Assert.IsType<Dictionary<string, string>>(depots[0].AddressCustomData);
-                Assert.Equal("west", data["door"]);
-                Assert.Null(data["instructions"]);
-                Assert.Equal(7, depots[0].IsAssigned.MemberId);
-                Assert.Equal("Fixture", depots[0].IsAssigned.MemberFirstName);
-                Assert.Equal(13, depots[1].AddressId);
-                Assert.Null(depots[1].EligibleDepot);
-                Assert.Null(depots[1].AddressCustomData);
+                Assert.Equal(12, depots[0]["address_id"].Value<int>());
+                Assert.Equal("West depot", depots[0]["address_alias"].Value<string>());
+                Assert.Equal("Fixture address", depots[0]["address_1"].Value<string>());
+                Assert.Equal(40.5, depots[0]["cached_lat"].Value<double>());
+                Assert.Equal(-73.25, depots[0]["cached_lng"].Value<double>());
+                Assert.True(depots[0]["eligible_depot"].Value<bool>());
+                Assert.False(depots[0]["eligible_pickup"].Value<bool>());
+                var data = Assert.IsType<JObject>(depots[0]["address_custom_data"]);
+                Assert.Equal("west", data["door"].Value<string>());
+                Assert.Equal(JTokenType.Null, data["instructions"].Type);
+                Assert.Equal(7, depots[0]["assigned_to"]["member_id"].Value<int>());
+                Assert.Equal("Fixture", depots[0]["assigned_to"]["member_first_name"].Value<string>());
+                Assert.Equal(13, depots[1]["address_id"].Value<int>());
+                Assert.Null(depots[1]["eligible_depot"]);
+                Assert.Null(depots[1]["address_custom_data"]);
+                AssertRequest(transport);
+            }
+        }
+
+        [Fact]
+        public void PreservesMixedScheduleBlacklistAndFutureFields()
+        {
+            const string payload = "[{\"address_id\":12,\"schedule_blacklist\":[\"2026-12-05\"," +
+                "[\"2026-12-10\",\"2026-12-12\"]],\"future_row_field\":{" +
+                "\"observed_at\":\"2026-12-24T17:00:00+02:00\"," +
+                "\"values\":[3,true,null,{\"slot\":\"west\"}]}}]";
+            using (var transport = new DepotTransport(payload))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var depots = manager.GetDepotsFromAddressBook(out var error);
+
+                Assert.Null(error);
+                var depot = Assert.Single(depots);
+                var blacklist = Assert.IsType<JArray>(depot["schedule_blacklist"]);
+                Assert.Equal(2, blacklist.Count);
+                Assert.Equal(JTokenType.String, blacklist[0].Type);
+                Assert.Equal("2026-12-05", blacklist[0].Value<string>());
+                var range = Assert.IsType<JArray>(blacklist[1]);
+                Assert.Equal(2, range.Count);
+                Assert.Equal(JTokenType.String, range[0].Type);
+                Assert.Equal("2026-12-10", range[0].Value<string>());
+                Assert.Equal(JTokenType.String, range[1].Type);
+                Assert.Equal("2026-12-12", range[1].Value<string>());
+                var future = Assert.IsType<JObject>(depot["future_row_field"]);
+                Assert.Equal(JTokenType.String, future["observed_at"].Type);
+                Assert.Equal("2026-12-24T17:00:00+02:00", future["observed_at"].Value<string>());
+                var values = Assert.IsType<JArray>(future["values"]);
+                Assert.Equal(4, values.Count);
+                Assert.Equal(3, values[0].Value<int>());
+                Assert.True(values[1].Value<bool>());
+                Assert.Equal(JTokenType.Null, values[2].Type);
+                Assert.Equal("west", values[3]["slot"].Value<string>());
                 AssertRequest(transport);
             }
         }
@@ -71,9 +108,11 @@ namespace Route4MeSdkV5UnitTest
         [InlineData("http")]
         [InlineData("transport")]
         [InlineData("malformed")]
+        [InlineData("invalid-json")]
         public void FailuresReturnTheExistingErrorShape(string failure)
         {
-            using (var transport = new DepotTransport("{\"unexpected\":\"object\"}", failure))
+            var payload = failure == "invalid-json" ? "[" : "{\"unexpected\":\"object\"}";
+            using (var transport = new DepotTransport(payload, failure))
             {
                 var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
                 Assert.Null(manager.GetDepotsFromAddressBook(out var error));

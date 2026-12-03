@@ -5,7 +5,6 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
-      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/AddressBookContact.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookDepotTests.cs
       - .github/workflows/address-book-depots.yml
   push:
@@ -13,7 +12,6 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
-      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/AddressBookContact.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookDepotTests.cs
       - .github/workflows/address-book-depots.yml
 
@@ -46,8 +44,9 @@ jobs:
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
           $expected = @{
             RetrievesDepotArrayWithEligibilityAndCustomData = 1
+            PreservesMixedScheduleBlacklistAndFutureFields = 1
             PreservesEmptyAndNullResponseShapes = 2
-            FailuresReturnTheExistingErrorShape = 3
+            FailuresReturnTheExistingErrorShape = 4
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
