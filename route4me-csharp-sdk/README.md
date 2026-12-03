@@ -204,6 +204,32 @@ if (groups?.Results != null)
 }
 ```
 
+### Filter contacts by address book group rules
+
+`Route4MeManagerV5.GetAddressBookContactsByGroupRules` uses the [group-rule filter endpoint](https://integrate.route4me.com/reference/filter-and-list). It sends `Display` in the query and the rules, selected fields and other settings in JSON.
+
+```csharp
+var rules = Newtonsoft.Json.Linq.JObject.Parse(@"{
+    'condition':'AND',
+    'rules':[{'id':'address_1','field':'address_1','type':'string',
+              'input':'text','operator':'contains','value':'Main Street'}],
+    'valid':true
+}");
+var contacts = route4MeV5.GetAddressBookContactsByGroupRules(
+    new Route4MeSDK.QueryTypes.V5.AddressBookGroupFilterRequest
+    {
+        Rules = rules,
+        Display = "unrouted",
+        Fields = new[] { "address_id", "address_alias" },
+        Limit = 100
+    }, out var error);
+if (contacts?.Results != null)
+    foreach (var contact in contacts.Results)
+        Console.WriteLine(contact["address_alias"]);
+```
+
+`Rules` is required. Unset optional settings retain server defaults (`display=all`, `limit=10000`, `offset=0`). Nested null, false, zero and additional JSON values are preserved without changing the caller's objects. The result reuses `AddressBookContactsSearchResponse` for contact JSON rows, `Total` and `Fields`. Validation, HTTP, transport and JSON parsing failures return `null` and set `error`.
+
 ### Search address book contacts by body
 
 `Route4MeManagerV5.GetAddressBookContactsByBody` sends JSON to the [all-address search endpoint](https://integrate.route4me.com/reference/search-addresses). It supports field selection, sorting and complete filter objects.
