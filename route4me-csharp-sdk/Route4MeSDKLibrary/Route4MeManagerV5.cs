@@ -1038,6 +1038,42 @@ namespace Route4MeSDK
             return response;
         }
 
+        /// <summary>Retrieves custom data for multiple routes in one request.</summary>
+        /// <param name="routeIds">The route IDs to look up.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The custom data keyed by route ID, or null when the request fails.</returns>
+        public RouteCustomDataCollection GetBulkRouteCustomData(string[] routeIds, out ResultResponse resultResponse)
+        {
+            if (routeIds == null || routeIds.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("The routeIds array is null or empty"));
+                return null;
+            }
+
+            var body = new Dictionary<string, string[]> { { "route_ids", routeIds } };
+            using (var content = new StringContent(R4MeUtils.SerializeObjectToJson(body, true), Encoding.UTF8, "application/json"))
+            {
+                var json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.RouteCustomDataBulk,
+                    HttpMethodType.Post, content, true, out resultResponse);
+                if (json == null) return null;
+
+                try
+                {
+                    return JsonConvert.DeserializeObject<RouteCustomDataCollection>(json, new JsonSerializerSettings
+                    {
+                        ContractResolver = new DataContractResolver(),
+                        DateParseHandling = DateParseHandling.None
+                    });
+                }
+                catch (JsonException exception)
+                {
+                    resultResponse = BuildErrorResponse(exception);
+                    return null;
+                }
+            }
+        }
+
         public RouteDataTableConfigResponse GetRouteDataTableConfig(out ResultResponse resultResponse)
         {
             var genericParameters = new GenericParameters();
