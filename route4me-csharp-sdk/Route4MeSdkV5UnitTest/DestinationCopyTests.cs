@@ -44,8 +44,8 @@ namespace Route4MeSdkV5UnitTest
             foreach (var property in typeof(Address).GetProperties())
             {
                 Assert.Empty(property.GetIndexParameters());
-                Assert.NotNull(property.GetGetMethod());
-                Assert.NotNull(property.GetSetMethod());
+                Assert.True(property.CanRead, property.Name);
+                Assert.True(property.CanWrite, property.Name);
                 property.SetValue(target, property.GetValue(source));
                 Assert.Equal(property.GetValue(source), property.GetValue(target));
             }
