@@ -101,6 +101,24 @@ The time required to integrate the SDK can be as little as 1 hour or may take se
 3. Use methods Route4MeManager.GetRoute(), Route4MeManager.UpdateOptimization() etc. to access the main functionality of Route4Me API.
 4. Use generic methods Route4MeManager.GetStringResponseFromAPI() and Route4MeManager.GetJsonObjectFromAPI<T>() for accessing any Route4Me API functionally via custom defined classes (see example in Route4MeSDKTest.SingleDriverRoundTripGeneric.cs)
 
+### Download device location history
+
+Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.
+
+```csharp
+var parameters = new Route4MeSDK.QueryTypes.GPSParameters
+{
+    RouteId = routeId,
+    Format = "csv",
+    TimePeriod = "custom",
+    StartDate = startUnixSeconds,
+    EndDate = endUnixSeconds
+};
+string history = route4Me.GetDeviceLocationHistoryRaw(parameters, out string error);
+```
+
+The result preserves the response text, including whitespace and line endings. An empty response is an empty string; an HTTP or transport failure returns `null` and sets `error`. Omitting `Format` leaves the API's default in effect. For a typed JSON response, continue using `GetDeviceLocationHistory` with `Format = "json"`.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
