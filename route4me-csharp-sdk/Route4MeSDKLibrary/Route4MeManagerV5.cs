@@ -928,6 +928,23 @@ namespace Route4MeSDK
                 parseWithNewtonJson: true);
         }
 
+        /// <summary>Gets the current status of a route.</summary>
+        /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The route status, or null when the request fails or the API returns null.</returns>
+        public RouteStatusResponse GetRouteStatus(string routeId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var url = R4MEInfrastructureSettingsV5.RouteStatus.Replace("{routeId}", Uri.EscapeDataString(routeId));
+            return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(),
+                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+        }
+
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out ResultResponse resultResponse)
         {
             var result = GetJsonObjectFromAPI<DataObjectRoute[]>(routeParameters,
