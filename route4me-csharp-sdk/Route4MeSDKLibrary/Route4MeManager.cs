@@ -13,6 +13,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using fastJSON;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Route4MeSDK.DataTypes;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes;
@@ -528,30 +530,29 @@ namespace Route4MeSDK
 
             #region // Resequence if sequence was changed
 
-            var resequenceJson = "";
+            var destinationUpdates = new JArray();
 
             foreach (var addr1 in initialRoute.Addresses)
             {
                 var addr = route.Addresses.Where(x => x.RouteDestinationId == addr1.RouteDestinationId)
                     .FirstOrDefault();
 
-                if (addr1 != null && (addr.SequenceNo != addr1.SequenceNo || addr.IsDepot != addr1.IsDepot))
+                if (addr != null && (addr.SequenceNo != addr1.SequenceNo || addr.IsDepot != addr1.IsDepot))
                 {
-                    resequenceJson += "{\"route_destination_id\":" + addr1.RouteDestinationId;
+                    var update = new JObject { ["route_destination_id"] = addr1.RouteDestinationId };
 
                     if (addr.SequenceNo != addr1.SequenceNo)
-                        resequenceJson += "," + "\"sequence_no\":" + addr.SequenceNo;
-                    else if (addr.IsDepot != addr1.IsDepot)
-                        resequenceJson += "," + "\"is_depot\":" + addr.IsDepot.ToString().ToLower();
+                        update["sequence_no"] = addr.SequenceNo;
+                    if (addr.IsDepot != addr1.IsDepot)
+                        update["is_depot"] = addr.IsDepot;
 
-                    resequenceJson += "},";
+                    destinationUpdates.Add(update);
                 }
             }
 
-            if (resequenceJson.Length > 10)
+            if (destinationUpdates.Count > 0)
             {
-                resequenceJson = resequenceJson.TrimEnd(',');
-                resequenceJson = "{\"addresses\": [" + resequenceJson + "]}";
+                var resequenceJson = new JObject { ["addresses"] = destinationUpdates }.ToString(Formatting.None);
 
                 var genParams = new RouteParametersQuery
                 {
