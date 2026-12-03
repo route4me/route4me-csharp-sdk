@@ -3,6 +3,8 @@ name: Offline SDK regression tests
 on:
   pull_request:
     paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientExtensions.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/PostCancellationLifetimeTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Route4MeDynamicClass.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/Route.cs
@@ -26,6 +28,8 @@ on:
   push:
     branches: [master]
     paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientExtensions.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/PostCancellationLifetimeTests.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Route4MeDynamicClass.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/Route.cs
@@ -66,6 +70,17 @@ jobs:
           dotnet-version: 3.1.426
       - name: Restore the test project
         run: dotnet restore $env:TEST_PROJECT
+      - name: Run POST cancellation regressions
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.PostCancellationLifetimeTests'
+          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory "$env:RUNNER_TEMP/post-cancellation" --logger "trx;LogFileName=results.trx"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/post-cancellation/results.trx" -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' } | ForEach-Object { $_.testName })
+          foreach ($method in @('CancelsAPostThatIsStillPendingAfterTheCallReturns', 'ReturnsADelayedSuccessfulResponseWithoutCancellingIt', 'PreservesADelayedTransportFailure', 'ReportsASynchronousSendFailure')) {
+            if ("$suite.$method" -notin $passed) { throw "Missing passing test $suite.$method" }
+          }
       - name: Run destination copy regressions
         shell: pwsh
         run: |
