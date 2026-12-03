@@ -96,6 +96,7 @@
         public const string MainHostWeb = "https://wh.route4me.com/modules/webapi/v5.0";
 
         public const string ActivityFeed = MainHost + "/activity/feed";
+        public const string OptimizationProfiles = MainHost + "/optimization-profiles";
 
         public const string Routes = MainHost + "/routes";
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
@@ -235,6 +236,7 @@
 
         public const string AddressBarcodes = MainHost + "/address-barcodes";
         public const string OrderCustomUserFields = MainHost + "/order-custom-user-fields";
+        public const string AvoidanceZones = MainHost + "/avoidance";
 
         #endregion
     }
