@@ -2151,6 +2151,42 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Facilities
+
+        /// <summary>Gets a facility by its 32-character hexadecimal ID.</summary>
+        /// <param name="facilityId">The facility ID returned by the API.</param>
+        /// <param name="resultResponse">The error response when the ID is invalid, the request fails or JSON is invalid.</param>
+        /// <returns>The complete facility JSON object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetFacility(string facilityId, out ResultResponse resultResponse)
+        {
+            if (facilityId == null || facilityId.Length != 32 || !Guid.TryParseExact(facilityId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal facility ID is required.", nameof(facilityId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Facilities + "/" + Uri.EscapeDataString(facilityId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Teleamtics Platform
 
         #region Connection
