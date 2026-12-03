@@ -512,6 +512,51 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Address Book Batch Update
+
+        /// <summary>Applies the supplied field changes to the specified address book contacts.</summary>
+        /// <param name="addressIds">Target contact IDs. These determine address_ids even if changes contains that property.</param>
+        /// <param name="changes">Fields to update at the top level; null sends only the IDs. Explicit JSON nulls are retained.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The updated contact JSON rows in the API's results envelope.</returns>
+        public AddressBookBatchUpdateResponse UpdateAddressBookContactsByIds(long[] addressIds, JObject changes,
+            out ResultResponse resultResponse)
+        {
+            if (addressIds == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(addressIds)));
+                return null;
+            }
+
+            var body = changes == null ? new JObject() : (JObject)changes.DeepClone();
+            body["address_ids"] = new JArray(addressIds);
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.ContactsUpdateMultiple,
+                    HttpMethodType.Put, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<AddressBookBatchUpdateResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Activity Feed
 
         /// <summary>Retrieves V5 activities and the total number matching the supplied filters.</summary>
@@ -1399,7 +1444,32 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Route Destination Metadata
+        #region Route Destinations
+
+        /// <summary>Gets a V5 route destination by its numeric ID.</summary>
+        /// <param name="id">The integer route destination ID.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The destination JSON object, including additional server fields, or null on failure.</returns>
+        public JObject GetDestination(long id, out ResultResponse resultResponse)
+        {
+            var url = R4MEInfrastructureSettingsV5.RouteDestinations + "/" + id.ToString(CultureInfo.InvariantCulture);
+            var json = GetStringResponseFromAPI(new GenericParameters(), url, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
 
         /// <summary>Gets available destination columns and their saved display order.</summary>
         /// <param name="columnsConfiguratorKey">The saved configuration key.</param>
