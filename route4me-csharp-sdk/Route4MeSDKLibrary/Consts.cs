@@ -204,6 +204,7 @@
 
         public const string ContactHost = MainHost + "/address-book";
         public const string AddressBookGroups = ContactHost + "/groups";
+        public const string AddressBookGroupsFilterAll = AddressBookGroups + "/filter/all";
 
         public const string ContactsGetAll = ContactHost + "/addresses/index/all";
         public const string ContactsGetAllPaginated = ContactHost + "/addresses/index/pagination";

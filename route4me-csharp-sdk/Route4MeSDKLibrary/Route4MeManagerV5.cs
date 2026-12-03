@@ -234,6 +234,53 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Filters address book contacts using complete address book group rules.</summary>
+        /// <param name="parameters">Required rules plus optional display, bounding box, fields, sorting and limits.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The matching contact JSON rows, total and field names.</returns>
+        public AddressBookContactsSearchResponse GetAddressBookContactsByGroupRules(AddressBookGroupFilterRequest parameters,
+            out ResultResponse resultResponse)
+        {
+            if (parameters == null || parameters.Rules == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("An address book group rules object is required.", nameof(parameters)));
+                return null;
+            }
+
+            var request = new GenericParameters();
+            if (parameters.Display != null) request.ParametersCollection.Add("display", parameters.Display);
+
+            var body = new JObject { ["rules"] = parameters.Rules.DeepClone() };
+            if (parameters.BoundingBox != null) body["bounding_box"] = parameters.BoundingBox.DeepClone();
+            if (parameters.Fields != null) body["fields"] = JArray.FromObject(parameters.Fields);
+            if (parameters.OrderBy != null) body["order_by"] = parameters.OrderBy.DeepClone();
+            if (parameters.Limit.HasValue) body["limit"] = parameters.Limit.Value;
+            if (parameters.Offset.HasValue) body["offset"] = parameters.Offset.Value;
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.AddressBookGroupsFilterAll,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<AddressBookContactsSearchResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     The request parameter for the address book contacts removing process.
         /// </summary>
