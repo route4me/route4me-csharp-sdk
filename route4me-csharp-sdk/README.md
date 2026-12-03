@@ -204,6 +204,27 @@ if (groups?.Results != null)
 }
 ```
 
+### Search address book contacts by body
+
+`Route4MeManagerV5.GetAddressBookContactsByBody` sends JSON to the [all-address search endpoint](https://integrate.route4me.com/reference/search-addresses). It supports field selection, sorting and complete filter objects.
+
+```csharp
+var result = route4MeV5.GetAddressBookContactsByBody(new Route4MeSDK.QueryTypes.V5.AddressBookSearchRequest
+{
+    Query = "Main Street",
+    Fields = new[] { "address_id", "address_alias" },
+    Filter = new Newtonsoft.Json.Linq.JObject { ["is_assigned"] = false },
+    OrderBy = new[] { new[] { "address_alias", "asc" } },
+    Limit = 100,
+    Offset = 0
+}, out var error);
+if (result?.Results != null)
+    foreach (var contact in result.Results)
+        Console.WriteLine(contact["address_alias"]);
+```
+
+Unset properties are omitted; a null request sends `{}` and retains server defaults, including the limit of 10000. Empty values and nested null/false/zero filter values are retained without changing the caller's object. Results contain contact JSON rows, `Total` and `Fields`; this endpoint does not return page metadata. HTTP, transport and JSON parsing failures return `null` and set `error`.
+
 ### Download device location history
 
 Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.
