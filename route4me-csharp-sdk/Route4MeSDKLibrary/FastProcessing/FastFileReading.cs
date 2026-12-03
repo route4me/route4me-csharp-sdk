@@ -40,11 +40,7 @@ namespace Route4MeSDK.FastProcessing
 
         public void fastReadFromFile(string sFileName)
         {
-            if (sFileName.Substring(1, 1) != ":")
-            {
-                var startupPath = AppDomain.CurrentDomain.BaseDirectory;
-                sFileName = startupPath + "/" + sFileName;
-            }
+            sFileName = ResolveInputPath(sFileName);
 
             try
             {
@@ -65,6 +61,13 @@ namespace Route4MeSDK.FastProcessing
             {
                 Console.WriteLine("Error during JSON file readinf. " + ex.Message);
             }
+        }
+
+        internal static string ResolveInputPath(string fileName)
+        {
+            return Path.IsPathRooted(fileName)
+                ? fileName
+                : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
         }
 
         //static AutoResetEvent autoEvent = new AutoResetEvent(false);
