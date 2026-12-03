@@ -655,6 +655,7 @@ namespace Route4MeSDK
         /// <returns>Converted object to the target standard type</returns>
         public static object ConvertObjectToPropertyType(object value, PropertyInfo targetProperty)
         {
+            if (targetProperty == null) return null;
             var destinationType = targetProperty?.PropertyType ?? null;
 
             if (Nullable.GetUnderlyingType(targetProperty.PropertyType) != null)

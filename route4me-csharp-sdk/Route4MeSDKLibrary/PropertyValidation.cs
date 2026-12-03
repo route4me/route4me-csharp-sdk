@@ -99,6 +99,7 @@ namespace Route4MeSDK
 
         public static ValidationResult ValidateEpochTime(object value)
         {
+            if (value == null) return new ValidationResult("The property time can not have the value null");
             var iTime = 0;
 
             if (int.TryParse(value.ToString(), out iTime) && value.GetType().ToString() != "System.String")

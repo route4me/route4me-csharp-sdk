@@ -143,6 +143,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>True, if the parameter 'enable' was validated successfully.</returns>
         public bool ValidateScheduleEnabled(object ScheduleEnabled)
         {
+            if (ScheduleEnabled == null) return false;
             var blValid = false;
             return bool.TryParse(ScheduleEnabled.ToString(), out blValid) ? true : false;
         }
@@ -154,6 +155,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>True, if the parameter 'from' was validated successfully.</returns>
         public bool ValidateScheduleFrom(object ScheduleFrom)
         {
+            if (ScheduleFrom == null) return false;
             var dtOut = DateTime.MinValue;
             return DateTime.TryParseExact(ScheduleFrom.ToString(), "yyyy-MM-dd", new CultureInfo("fr-FR"),
                 DateTimeStyles.None, out dtOut)
@@ -168,6 +170,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>True, if the parameter 'use_nth' was validated successfully.</returns>
         public bool ValidateScheduleUseNth(object ScheduleUseNth)
         {
+            if (ScheduleUseNth == null) return false;
             var blValid = false;
             return bool.TryParse(ScheduleUseNth.ToString(), out blValid) ? true : false;
         }
@@ -179,6 +182,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>True, if the parameter 'every' was validated successfully.</returns>
         public bool ValidateScheduleEvery(object ScheduleEvery)
         {
+            if (ScheduleEvery == null) return false;
             var iEvery = -1;
             return int.TryParse(ScheduleEvery.ToString(), out iEvery) ? true : false;
         }
@@ -304,6 +308,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>True, if the parameter 'n' was validated successfully.</returns>
         public bool ValidateScheduleNthN(object ScheduleNthN)
         {
+            if (ScheduleNthN == null) return false;
             var iN = -10;
             if (!int.TryParse(ScheduleNthN.ToString(), out iN)) return false;
 
@@ -319,6 +324,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>True, if the parameter 'what' was validated successfully.</returns>
         public bool ValidateScheduleNthWhat(object ScheduleNthWhat)
         {
+            if (ScheduleNthWhat == null) return false;
             var iN = -1;
             if (!int.TryParse(ScheduleNthWhat.ToString(), out iN)) return false;
 
