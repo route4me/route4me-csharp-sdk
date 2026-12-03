@@ -164,6 +164,29 @@ string history = route4Me.GetDeviceLocationHistoryRaw(parameters, out string err
 
 The result preserves the response text, including whitespace and line endings. An empty response is an empty string; an HTTP or transport failure returns `null` and sets `error`. Omitting `Format` leaves the API's default in effect. For a typed JSON response, continue using `GetDeviceLocationHistory` with `Format = "json"`.
 
+### Retrieve the V5 activity feed
+
+`Route4MeManagerV5.GetActivityFeed` uses the [published V5 activity-feed contract](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/API5/activity-feed.json) at `https://wh.route4me.com/modules/api/v5.0/activity/feed`.
+
+```csharp
+var manager = new Route4MeSDK.Route4MeManagerV5(apiKey);
+var page = manager.GetActivityFeed(new Route4MeSDK.QueryTypes.V5.ActivityFeedParameters
+{
+    Query = "delivered",
+    Team = false,
+    Limit = 30,
+    Offset = 0
+}, out var error);
+if (page?.Results != null)
+{
+    Console.WriteLine($"Total matching activities: {page.Total}");
+    foreach (var activity in page.Results)
+        Console.WriteLine(activity["activity_message"]);
+}
+```
+
+All filters are optional. `Team = null` omits the filter; explicit `false` and `true` are sent unchanged. Numeric filters use decimals to accommodate the contract's `number` types and are formatted independently of the caller's culture. Results retain each activity as a `Newtonsoft.Json.Linq.JObject`, including numeric IDs, nullable destination/note IDs, nested member information and additional fields. HTTP, transport and JSON parsing failures return `null` and set `error`.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary

@@ -381,6 +381,56 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Activity Feed
+
+        /// <summary>Retrieves V5 activities and the total number matching the supplied filters.</summary>
+        /// <param name="parameters">Optional filters and pagination settings; null uses the server defaults.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The total count and activity JSON rows, including nested member and nullable values.</returns>
+        public ActivityFeedPage GetActivityFeed(ActivityFeedParameters parameters, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
+                if (parameters.RouteId != null) request.ParametersCollection.Add("route_id", parameters.RouteId);
+                if (parameters.ActivityType != null) request.ParametersCollection.Add("activity_type", parameters.ActivityType);
+                if (parameters.MemberId.HasValue)
+                    request.ParametersCollection.Add("member_id", parameters.MemberId.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.Team.HasValue)
+                    request.ParametersCollection.Add("team", parameters.Team.Value ? "true" : "false");
+                if (parameters.Start.HasValue)
+                    request.ParametersCollection.Add("start", parameters.Start.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.End.HasValue)
+                    request.ParametersCollection.Add("end", parameters.End.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.Limit.HasValue)
+                    request.ParametersCollection.Add("limit", parameters.Limit.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.Offset.HasValue)
+                    request.ParametersCollection.Add("offset", parameters.Offset.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.ActivityFeed,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<ActivityFeedPage>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Address Book Location Types
 
         /// <summary>Creates an address book location type.</summary>
