@@ -155,6 +155,48 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Lists V5 address book locations using a JSON search and pagination request.</summary>
+        /// <param name="parameters">Optional filters, ordering, grouping, selected fields and page settings.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The location rows and the total matching item count.</returns>
+        public AddressBookLocationListResponse ListAddressBookLocations(AddressBookLocationListRequest parameters,
+            out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (parameters != null)
+            {
+                if (parameters.Filters != null) body["filters"] = parameters.Filters.DeepClone();
+                if (parameters.OrderBy != null) body["order_by"] = JArray.FromObject(parameters.OrderBy);
+                if (parameters.Page.HasValue) body["page"] = parameters.Page.Value;
+                if (parameters.PerPage.HasValue) body["per_page"] = parameters.PerPage.Value;
+                if (parameters.GroupBy != null) body["group_by"] = parameters.GroupBy;
+                if (parameters.SelectedFields != null) body["selected_fields"] = JArray.FromObject(parameters.SelectedFields);
+            }
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.AddressBookLocationsList,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<AddressBookLocationListResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Returns the field definitions available for address book addresses.</summary>
         /// <param name="resultResponse">The error response when the request fails.</param>
         public AddressBookCustomFieldsResponse GetAddressBookCustomFields(out ResultResponse resultResponse)

@@ -369,6 +369,22 @@ if (updated?.Results != null)
 
 Replace the IDs with contacts you intend to update. The ID argument determines the targets, including when `changes` contains an `address_ids` property. Caller objects are not changed; explicit false, zero, empty and JSON null values are retained. Omitted change fields remain omitted, and a null `changes` object sends only the IDs for server validation. The response contains contact JSON rows in `Results`, without search or page metadata. Validation, HTTP, transport and JSON parsing failures return `null` and set `error`.
 
+### List V5 address book locations
+
+`Route4MeManagerV5.ListAddressBookLocations` sends filters, field selection, ordering, grouping and pagination as JSON. Use the `Items` array to read the fields returned for each location. `TotalItemsCount` covers all matching items. [API reference](https://integrate.route4me.com/reference/list-locations).
+
+```csharp
+var locations = route4MeV5.ListAddressBookLocations(new Route4MeSDK.QueryTypes.V5.AddressBookLocationListRequest
+{
+    Page = 1,
+    PerPage = 25,
+    SelectedFields = new[] { "address_id", "address_1" }
+}, out var error);
+if (locations?.Items != null)
+    foreach (var location in locations.Items)
+        Console.WriteLine(location["address_1"]);
+```
+
 ### Download device location history
 
 Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.
