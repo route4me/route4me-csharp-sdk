@@ -143,6 +143,22 @@ if (status != null)
 
 The [response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json) includes the optimization ID, nullable coordinates, and nullable 64-bit Unix epoch times. `Status` remains a string so additional server statuses can be read. Supply the unescaped route ID; the method encodes it as one path segment. Request failures return `null` and set `error`.
 
+### Read route status history
+
+`Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
+
+```csharp
+var history = route4MeV5.GetRouteStatusHistory(routeId, out var error);
+if (history?.Data != null)
+{
+    foreach (var entry in history.Data)
+        if (entry != null)
+            Console.WriteLine($"{entry.Timestamp}: {entry.Status}, member {entry.MemberId}");
+}
+```
+
+The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
+
 ### Predict optimization duration
 
 `GetOptimizationPrediction` posts the existing `OptimizationParameters` to `/api.v4/predict-optimization-time.php`, as used by the [official C# SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L230) and [Java SDK](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/predict/optimization/time/PredictOptimizationTimeManager.java#L28). Supply the route parameters and addresses you want to evaluate.

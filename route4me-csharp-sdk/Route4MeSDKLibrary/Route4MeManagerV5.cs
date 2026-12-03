@@ -1115,15 +1115,36 @@ namespace Route4MeSDK
         /// <returns>The route status, or null when the request fails or the API returns null.</returns>
         public RouteStatusResponse GetRouteStatus(string routeId, out ResultResponse resultResponse)
         {
+            var url = GetRouteStatusUrl(routeId, R4MEInfrastructureSettingsV5.RouteStatus, out resultResponse);
+            if (url == null) return null;
+
+            return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(),
+                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+        }
+
+        /// <summary>Gets the status history of a route.</summary>
+        /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The history envelope, or null when the request fails or the API returns null.</returns>
+        public RouteStatusHistoryResponse GetRouteStatusHistory(string routeId, out ResultResponse resultResponse)
+        {
+            var url = GetRouteStatusUrl(routeId, R4MEInfrastructureSettingsV5.RouteStatusHistory, out resultResponse);
+            if (url == null) return null;
+
+            return GetJsonObjectFromAPI<RouteStatusHistoryResponse>(new GenericParameters(),
+                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+        }
+
+        private static string GetRouteStatusUrl(string routeId, string urlTemplate, out ResultResponse resultResponse)
+        {
             if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
             {
                 resultResponse = BuildErrorResponse(new ArgumentException("A route ID other than a dot segment is required.", nameof(routeId)));
                 return null;
             }
 
-            var url = R4MEInfrastructureSettingsV5.RouteStatus.Replace("{routeId}", Uri.EscapeDataString(routeId));
-            return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(),
-                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+            resultResponse = null;
+            return urlTemplate.Replace("{routeId}", Uri.EscapeDataString(routeId));
         }
 
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out ResultResponse resultResponse)
