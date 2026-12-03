@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
 
 namespace Route4MeSDKLibrary
 {
@@ -57,18 +58,61 @@ namespace Route4MeSDKLibrary
             }
         }
 
-        private static HttpClient CreateHttpClient(string baseAddress)
+        internal static HttpClient CreateHttpClient(string baseAddress, HttpMessageHandler handler = null)
         {
-            var result = new HttpClient {BaseAddress = new Uri(baseAddress), Timeout = TimeSpan.FromMinutes(30)};
+            var address = new Uri(baseAddress);
+            var result = new HttpClient(handler ?? CreateHttpMessageHandler(address))
+            {
+                BaseAddress = address,
+                Timeout = TimeSpan.FromMinutes(30)
+            };
 
             result.DefaultRequestHeaders.Accept.Clear();
             result.DefaultRequestHeaders.ConnectionClose = false;
             result.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-            ServicePointManager.FindServicePoint(new Uri(baseAddress)).ConnectionLeaseTimeout = 60 * 1000;
-
             return result;
         }
+
+        internal static HttpMessageHandler CreateHttpMessageHandler(Uri baseAddress, Func<OSPlatform, bool> isOSPlatform = null)
+        {
+#if NETCOREAPP3_1
+            if (isOSPlatform == null) isOSPlatform = RuntimeInformation.IsOSPlatform;
+            if (UseSocketsHttpHandler(isOSPlatform))
+            {
+                return new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(1) };
+            }
+#endif
+            ServicePointManager.FindServicePoint(baseAddress).ConnectionLeaseTimeout = 60 * 1000;
+            return new HttpClientHandler();
+        }
+
+#if NETCOREAPP3_1
+        private static bool UseSocketsHttpHandler(Func<OSPlatform, bool> isOSPlatform)
+        {
+            // Mobile, browser and unknown platforms must retain their platform's default handler.
+            if (!isOSPlatform(OSPlatform.Windows) && !isOSPlatform(OSPlatform.Linux) && !isOSPlatform(OSPlatform.OSX))
+                return false;
+
+            // Later runtimes expose this capability check (for example, browsers do not support sockets).
+            // Reading the public property also keeps this assembly usable on .NET Core 3.1, where it is absent.
+            var supported = typeof(SocketsHttpHandler).GetProperty("IsSupported");
+            if (supported != null && !(bool)supported.GetValue(null)) return false;
+
+            // .NET Core permits opting into its native handler. .NET 5+ no longer supports that switch.
+            if (Environment.Version.Major < 5)
+            {
+                if (AppContext.TryGetSwitch("System.Net.Http.UseSocketsHttpHandler", out var enabled))
+                    return enabled;
+
+                var setting = Environment.GetEnvironmentVariable("DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER");
+                if (string.Equals(setting, "false", StringComparison.OrdinalIgnoreCase) || setting == "0")
+                    return false;
+            }
+
+            return true;
+        }
+#endif
 
         private static void OnTimerCallback()
         {
