@@ -60,6 +60,26 @@ if (updated != null)
 
 Replace the ID, address and coordinates with the intended contact's values. Missing `address_1`, `cached_lat` or `cached_lng` properties are rejected locally; the API validates their values. Caller JSON is unchanged, including explicit false, zero, null and nested fields. The result is the complete contact JSON object, including facilities and additional fields. Failures return `null` and set `error`.
 
+### Run the V5 address book examples
+
+The examples in `Route4MeSDKTest/Examples/API5/AddressBookContact` use the existing V5 methods. Set `actualApiKey` in that project's local `appsettings.json`, then select one method in `Route4MeSDKTest/Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.BatchCreateAdressBookContacts);
+object[] executeParams = null;
+```
+
+Edit the two contacts in `BatchCreateAdressBookContacts.cs` before running. This sends `data` to the [batch-create endpoint](https://integrate.route4me.com/reference/create-addresses) and saves both contacts in your account; rerunning creates another batch. The response confirms success through `status` and does not return created contact IDs.
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetAddressBookContactsByIds);
+object[] executeParams = { new[] { 123, 456 } };
+```
+
+Replace the IDs with existing contacts from your account. The lookup sends `address_ids` to the [current POST `/addresses/show` endpoint](https://integrate.route4me.com/reference/get-addresses) and prints the typed response. Use contacts with empty or date-only schedule blacklists: the API also permits nested date-range arrays, but this SDK's `string[] ScheduleBlacklist` cannot represent those entries and the lookup reports a parsing error. This example preserves that existing limitation.
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The lookup does not modify contacts. These examples do not use the legacy temporary-upload or save-geocoded workflow.
+
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
 
@@ -179,6 +199,19 @@ if (history?.Data != null)
 ```
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
+
+### Read a V5 route destination
+
+`Route4MeManagerV5.GetDestination` retrieves a destination by its numeric ID. It sends `GET /modules/api/v5.0/route-destinations/{Id}`. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json).
+
+```csharp
+long destinationId = 12345; // Replace with an existing route destination ID.
+var destination = route4MeV5.GetDestination(destinationId, out var error);
+if (destination != null)
+    Console.WriteLine($"{destination["route_destination_id"]}: {destination["destination_name"]}");
+```
+
+The result is a `Newtonsoft.Json.Linq.JObject` with the API's field names and values, including nested fields, explicit nulls, and date-like strings. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
 ### Predict optimization duration
 
@@ -300,6 +333,27 @@ if (result?.Results != null)
 
 Unset properties are omitted; a null request sends `{}` and retains server defaults, including the limit of 10000. Empty values and nested null/false/zero filter values are retained without changing the caller's object. Results contain contact JSON rows, `Total` and `Fields`; this endpoint does not return page metadata. HTTP, transport and JSON parsing failures return `null` and set `error`.
 
+### Update address book contacts by IDs
+
+`Route4MeManagerV5.UpdateAddressBookContactsByIds` uses the [batch-update endpoint](https://integrate.route4me.com/reference/update-addresses). It sends `address_ids` and the changed fields together in one flat JSON object.
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["address_alias"] = "West depot",
+    ["eligible_pickup"] = false,
+    ["service_time"] = 0,
+    ["customer_id"] = Newtonsoft.Json.Linq.JValue.CreateNull()
+};
+var updated = route4MeV5.UpdateAddressBookContactsByIds(
+    new long[] { 87640564, 87640565 }, changes, out var error);
+if (updated?.Results != null)
+    foreach (var contact in updated.Results)
+        Console.WriteLine(contact["address_id"]);
+```
+
+Replace the IDs with contacts you intend to update. The ID argument determines the targets, including when `changes` contains an `address_ids` property. Caller objects are not changed; explicit false, zero, empty and JSON null values are retained. Omitted change fields remain omitted, and a null `changes` object sends only the IDs for server validation. The response contains contact JSON rows in `Results`, without search or page metadata. Validation, HTTP, transport and JSON parsing failures return `null` and set `error`.
+
 ### Download device location history
 
 Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.
@@ -380,5 +434,16 @@ Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
+
+#### Read member capabilities and account settings
+
+The `Route4MeSDKTest` console project includes `GetMemberCapabilities`, `GetAccountProfile`, and `GetAccountPreferredUnit`. Configure the existing `actualApiKey` setting and choose one method in `Route4MeSDKTest/Program.cs`. Keep `executeParams` set to `null` and run the console project from its directory.
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetAccountPreferredUnit);
+object[] executeParams = null;
+```
+
+The preferred-unit example calls the SDK's `GetAccountPreferedUnit` method, which looks up the account profile and then reads the owner’s distance unit. The profile example prints the owner ID and keeps the returned API key out of the output.
 
 
