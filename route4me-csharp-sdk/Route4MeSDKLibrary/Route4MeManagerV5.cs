@@ -658,6 +658,25 @@ namespace Route4MeSDK
 
         #region Address Book Location Types
 
+        /// <summary>Gets an address book location type by its 32-character hexadecimal ID.</summary>
+        /// <param name="locationTypeId">The location type ID returned by the API.</param>
+        /// <param name="resultResponse">The error response when the ID is invalid or the request fails.</param>
+        /// <returns>The location type, or null when the request fails.</returns>
+        public LocationTypeResponse GetLocationTypeById(string locationTypeId, out ResultResponse resultResponse)
+        {
+            if (locationTypeId == null || locationTypeId.Length != 32 ||
+                !Guid.TryParseExact(locationTypeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal location type ID is required.", nameof(locationTypeId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.LocationTypes + "/" + Uri.EscapeDataString(locationTypeId);
+            return GetJsonObjectFromAPI<LocationTypeResponse>(new GenericParameters(), endpoint,
+                HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+        }
+
         /// <summary>Creates an address book location type.</summary>
         /// <param name="request">The name, optional description and required parent/child flags.</param>
         /// <param name="resultResponse">The error response when validation or the request fails.</param>

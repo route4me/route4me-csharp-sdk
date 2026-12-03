@@ -408,6 +408,18 @@ object[] executeParams = {
 
 From the `Route4MeSDKTest` directory, run `dotnet run --project Route4MeSDKTest.csproj` so the runner can read its settings file. Each example requests up to ten entries, then prints their IDs or the SDK error. The analytics example filters by Unix epoch seconds. Change `Limit` and `Offset` in the selected example to request another page.
 
+### Retrieve an address book location type
+
+`Route4MeManagerV5.GetLocationTypeById` retrieves the [documented location type resource](https://integrate.route4me.com/reference/get-location-type) with `GET /modules/api/v5.0/address-book/locations/types/{location_type_id}`.
+
+```csharp
+var locationType = route4MeV5.GetLocationTypeById("0123456789ABCDEF0123456789ABCDEF", out var error);
+if (locationType != null)
+    Console.WriteLine($"{locationType.Name}: {locationType.Description}");
+```
+
+Replace the sample ID with the 32-character hexadecimal ID of an existing location type. The method returns the existing `LocationTypeResponse` model, including parent/child flags and root member ID. Invalid IDs are rejected before sending a request; request and parsing failures return `null` and set `error`.
+
 ### Retrieve the V5 activity feed
 
 `Route4MeManagerV5.GetActivityFeed` uses the [published V5 activity-feed contract](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/API5/activity-feed.json) at `https://wh.route4me.com/modules/api/v5.0/activity/feed`.
