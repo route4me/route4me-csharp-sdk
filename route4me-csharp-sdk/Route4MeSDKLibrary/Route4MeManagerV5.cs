@@ -1870,6 +1870,29 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Avoidance Zones
+
+        /// <summary>Retrieve V5 avoidance zones, optionally restricted to an area.</summary>
+        /// <param name="options">Optional area filters. Null retrieves the unfiltered list.</param>
+        /// <param name="resultResponse">The request or parsing error, if any.</param>
+        /// <returns>The response containing the avoidance zone results.</returns>
+        public AvoidanceZoneListResponse GetAvoidanceZones(AvoidanceZoneListOptions options,
+            out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options?.PositionLatitude != null)
+                parameters.ParametersCollection.Add("position_lat", options.PositionLatitude.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.PositionLongitude != null)
+                parameters.ParametersCollection.Add("position_lng", options.PositionLongitude.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.Distance != null)
+                parameters.ParametersCollection.Add("distance", options.Distance.Value.ToString(CultureInfo.InvariantCulture));
+
+            return GetJsonObjectFromAPI<AvoidanceZoneListResponse>(parameters,
+                R4MEInfrastructureSettingsV5.AvoidanceZones, HttpMethodType.Get, out resultResponse);
+        }
+
+        #endregion
+
         #region Vehicles
 
         /// <summary>
