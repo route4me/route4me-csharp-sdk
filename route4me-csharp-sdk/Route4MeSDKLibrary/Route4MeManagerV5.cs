@@ -762,6 +762,17 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Gets the server-selected page of unfiltered address book location types.</summary>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The location types and their pagination metadata and links, or null when the request fails.</returns>
+        /// <remarks>No filters, pagination arguments or request body are sent. Page links are returned without being followed.</remarks>
+        public LocationTypeCollection GetLocationTypes(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<LocationTypeCollection>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.LocationTypes, HttpMethodType.Get, false,
+                out resultResponse, parseWithNewtonJson: true);
+        }
+
         #endregion
 
         #region Account Profile
@@ -978,6 +989,35 @@ namespace Route4MeSDK
                 result.Remove(edit.Item1, edit.Item2).Insert(edit.Item1, edit.Item3);
             }
             return result.ToString();
+        }
+
+        #endregion
+
+        #region Order Custom User Fields
+
+        /// <summary>Returns the order custom user fields defined for the account.</summary>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The V5 field definitions in their data envelope.</returns>
+        public OrderCustomUserFieldsResponse GetOrderCustomUserFields(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.OrderCustomUserFields, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<OrderCustomUserFieldsResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         #endregion
@@ -1278,6 +1318,19 @@ namespace Route4MeSDK
                 out resultResponse);
 
             return response;
+        }
+
+        #endregion
+
+        #region Custom Note Types
+
+        /// <summary>Retrieves all custom note types using the V5 API.</summary>
+        /// <param name="resultResponse">The request or parsing error, if any.</param>
+        /// <returns>The custom note type array, or null on failure or a JSON null response.</returns>
+        public CustomNoteTypeResponse[] GetAllCustomNoteTypes(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<CustomNoteTypeResponse[]>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.CustomNoteTypes, HttpMethodType.Get, out resultResponse);
         }
 
         #endregion
@@ -2400,6 +2453,42 @@ namespace Route4MeSDK
                 out resultResponse);
 
             return result;
+        }
+
+        #endregion
+
+        #region Facilities
+
+        /// <summary>Gets a facility by its 32-character hexadecimal ID.</summary>
+        /// <param name="facilityId">The facility ID returned by the API.</param>
+        /// <param name="resultResponse">The error response when the ID is invalid, the request fails or JSON is invalid.</param>
+        /// <returns>The complete facility JSON object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetFacility(string facilityId, out ResultResponse resultResponse)
+        {
+            if (facilityId == null || facilityId.Length != 32 || !Guid.TryParseExact(facilityId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal facility ID is required.", nameof(facilityId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Facilities + "/" + Uri.EscapeDataString(facilityId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         #endregion
