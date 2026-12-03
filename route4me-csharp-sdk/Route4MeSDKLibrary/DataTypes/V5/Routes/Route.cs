@@ -304,7 +304,6 @@ namespace Route4MeSDK.DataTypes.V5
         ///     A vehicle assigned to the route.
         /// </summary>
         [DataMember(Name = "vehicle", EmitDefaultValue = false)]
-        [IgnoreDataMember]
         public VehicleV4Response Vehilce { get; set; }
 
         /// <summary>
