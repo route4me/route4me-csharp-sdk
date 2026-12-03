@@ -484,6 +484,17 @@ if (locationType != null)
 
 Replace the sample ID with the 32-character hexadecimal ID of an existing location type. The method returns the existing `LocationTypeResponse` model, including parent/child flags and root member ID. Invalid IDs are rejected before sending a request; request and parsing failures return `null` and set `error`.
 
+### Read V5 order custom fields
+
+`Route4MeManagerV5.GetOrderCustomUserFields` returns the field definitions in the V5 `data` envelope. Each row includes the API's names, labels, type, and type information. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/order-custom-user-fields.json).
+
+```csharp
+var fields = route4MeV5.GetOrderCustomUserFields(out var error);
+if (fields?.Data != null)
+    foreach (var field in fields.Data)
+        Console.WriteLine(field["order_custom_field_label"]);
+```
+
 ### Retrieve the V5 activity feed
 
 `Route4MeManagerV5.GetActivityFeed` uses the [published V5 activity-feed contract](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/API5/activity-feed.json) at `https://wh.route4me.com/modules/api/v5.0/activity/feed`.

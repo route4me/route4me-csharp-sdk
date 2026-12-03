@@ -959,6 +959,35 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Order Custom User Fields
+
+        /// <summary>Returns the order custom user fields defined for the account.</summary>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The V5 field definitions in their data envelope.</returns>
+        public OrderCustomUserFieldsResponse GetOrderCustomUserFields(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.OrderCustomUserFields, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<OrderCustomUserFieldsResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Team Management
 
         /// <summary>
