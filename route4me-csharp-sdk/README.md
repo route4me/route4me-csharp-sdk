@@ -243,6 +243,27 @@ string history = route4Me.GetDeviceLocationHistoryRaw(parameters, out string err
 
 The result preserves the response text, including whitespace and line endings. An empty response is an empty string; an HTTP or transport failure returns `null` and sets `error`. Omitting `Format` leaves the API's default in effect. For a typed JSON response, continue using `GetDeviceLocationHistory` with `Format = "json"`.
 
+### Run the legacy activity feed examples
+
+The `Route4MeSDKTest` console project includes `GetActivityFeed` and `GetAnalytics` examples under `Examples/Activities`. Both SDK methods retrieve activity entries from `GET /api.v4/activity_feed.php`; `GetAnalytics` uses the same response type. The existing `GetActivities` example uses `/api/get_activities.php`.
+
+Configure the runner's existing `actualApiKey` setting in `Route4MeSDKTest/appsettings.json`. In `Route4MeSDKTest/Program.cs`, replace `executeOption` and `executeParams` with either pair below:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetActivityFeed);
+object[] executeParams = null;
+```
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetAnalytics);
+object[] executeParams = {
+    DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeSeconds(),
+    DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+};
+```
+
+From the `Route4MeSDKTest` directory, run `dotnet run --project Route4MeSDKTest.csproj` so the runner can read its settings file. Each example requests up to ten entries, then prints their IDs or the SDK error. The analytics example filters by Unix epoch seconds. Change `Limit` and `Offset` in the selected example to request another page.
+
 ### Retrieve the V5 activity feed
 
 `Route4MeManagerV5.GetActivityFeed` uses the [published V5 activity-feed contract](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/API5/activity-feed.json) at `https://wh.route4me.com/modules/api/v5.0/activity/feed`.
