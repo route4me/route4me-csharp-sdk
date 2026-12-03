@@ -199,6 +199,25 @@ namespace Route4MeSDK
         }
 
         /// <summary>
+        ///     Predicts the time required for optimization actions such as matrix, optimization and direction.
+        /// </summary>
+        /// <param name="queryParameters">The route parameters and addresses to use for the prediction.</param>
+        /// <param name="errorString">Error message text, or an empty string on success.</param>
+        /// <returns>The action duration predictions, or null when the request fails.</returns>
+        public OptimizationTimePrediction GetOptimizationPrediction(OptimizationParameters queryParameters,
+            out string errorString)
+        {
+            if (queryParameters == null)
+            {
+                errorString = "Optimization parameters are required.";
+                return null;
+            }
+
+            return GetJsonObjectFromAPI<OptimizationTimePrediction>(queryParameters,
+                R4MEInfrastructureSettings.TimePrediction, HttpMethodType.Post, out errorString);
+        }
+
+        /// <summary>
         ///     Updates an existing optimization problem
         /// </summary>
         /// <param name="optimizationParameters">Parameters for updating an optimization</param>
