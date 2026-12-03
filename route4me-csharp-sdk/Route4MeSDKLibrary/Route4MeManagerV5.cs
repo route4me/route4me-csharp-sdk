@@ -745,7 +745,31 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>
+        ///     Retrieves route datatable results from the fallback endpoint without ElasticSearch.
+        /// </summary>
+        /// <remarks>
+        ///     The historical name is retained for compatibility. Use
+        ///     <see cref="GetRouteDataTableWithoutElasticSearch"/> for the same fallback behavior,
+        ///     or <see cref="GetRouteDatatableWithElasticSearch"/> for the ElasticSearch endpoint.
+        /// </remarks>
+        /// <param name="routeFilterParameters">Route filters and pagination parameters.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The matching routes.</returns>
         public DataObjectRoute[] GetRouteDataTableWithElasticSearch(
+            RouteFilterParameters routeFilterParameters,
+            out ResultResponse resultResponse)
+        {
+            return GetRouteDataTableWithoutElasticSearch(routeFilterParameters, out resultResponse);
+        }
+
+        /// <summary>
+        ///     Retrieves route datatable results from the fallback endpoint without ElasticSearch.
+        /// </summary>
+        /// <param name="routeFilterParameters">Route filters and pagination parameters.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The matching routes.</returns>
+        public DataObjectRoute[] GetRouteDataTableWithoutElasticSearch(
             RouteFilterParameters routeFilterParameters,
             out ResultResponse resultResponse)
         {
@@ -758,6 +782,12 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>
+        ///     Retrieves route datatable results from the ElasticSearch endpoint.
+        /// </summary>
+        /// <param name="routeFilterParameters">Route filters and pagination parameters.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The matching routes.</returns>
         public DataObjectRoute[] GetRouteDatatableWithElasticSearch(
             RouteFilterParameters routeFilterParameters,
             out ResultResponse resultResponse)
