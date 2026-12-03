@@ -89,7 +89,7 @@ namespace Route4MeSDK.QueryTypes
                         value = (bool) valueObj ? "1" : "0";
 
                     var name = attribute.Name ?? property.Name;
-                    var emit = valueObj != attribute.DefaultValue ||
+                    var emit = !object.Equals(valueObj, attribute.DefaultValue) ||
                                attribute.EmitDefaultValue;
 
                     if (emit) paramsCollection.Add(name, value);
@@ -97,7 +97,10 @@ namespace Route4MeSDK.QueryTypes
             }
 
             var apiKeyStr = string.IsNullOrEmpty(apiKey) ? "?" : string.Format("?api_key={0}", apiKey);
-            var result = paramsCollection.Count > 0 ? string.Format("{0}&{1}", apiKeyStr, paramsCollection) : apiKeyStr;
+            var separator = string.IsNullOrEmpty(apiKey) ? string.Empty : "&";
+            var result = paramsCollection.Count > 0
+                ? string.Format("{0}{1}{2}", apiKeyStr, separator, paramsCollection)
+                : apiKeyStr;
 
             return result;
         }

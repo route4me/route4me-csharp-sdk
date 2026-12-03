@@ -632,14 +632,12 @@ namespace Route4MeSDK.DataTypes.V5
         ///     Address bundling rules
         /// </summary>
         [DataMember(Name = "bundling", EmitDefaultValue = false)]
-        [DefaultValue(false)]
         public AddressBundling Bundling { get; set; }
 
         /// <summary>
         ///     Advanced route constraints
         /// </summary>
         [DataMember(Name = "advanced_constraints", EmitDefaultValue = false)]
-        [DefaultValue(false)]
         public RouteAdvancedConstraints[] AdvancedConstraints { get; set; }
     }
 
