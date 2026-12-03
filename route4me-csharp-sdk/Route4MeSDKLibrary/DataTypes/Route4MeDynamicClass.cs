@@ -25,9 +25,7 @@ namespace Route4MeSDK.DataTypes
         /// <returns>True, if a member binded successfully</returns>
         public override bool TrySetMember(SetMemberBinder binder, object value)
         {
-            DynamicProperties.Add(binder.Name, value);
-
-            // additional error checking code omitted
+            DynamicProperties[binder.Name] = value;
 
             return true;
         }

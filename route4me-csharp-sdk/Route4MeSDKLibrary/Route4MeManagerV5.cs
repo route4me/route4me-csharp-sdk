@@ -1723,50 +1723,9 @@ namespace Route4MeSDK
                     }
                 }
             }
-            catch (HttpListenerException e)
-            {
-                resultResponse = new ResultResponse
-                {
-                    Status = false
-                };
-
-                if (e.Message != null)
-                    resultResponse.Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {e.Message}}
-                    };
-
-                if ((e.InnerException?.Message ?? null) != null)
-                {
-                    if (resultResponse.Messages == null)
-                        resultResponse.Messages = new Dictionary<string, string[]>();
-
-                    resultResponse.Messages.Add("Error", new[] {e.InnerException.Message});
-                }
-
-                result = null;
-            }
             catch (Exception e)
             {
-                resultResponse = new ResultResponse
-                {
-                    Status = false
-                };
-
-                if (e.Message != null)
-                    resultResponse.Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {e.Message}}
-                    };
-
-                if ((e.InnerException?.Message ?? null) != null)
-                {
-                    if (resultResponse.Messages == null)
-                        resultResponse.Messages = new Dictionary<string, string[]>();
-
-                    resultResponse.Messages.Add("InnerException Error", new[] {e.InnerException.Message});
-                }
-
+                resultResponse = BuildErrorResponse(e);
                 result = default;
             }
 
@@ -1992,52 +1951,27 @@ namespace Route4MeSDK
                     }
                 }
             }
-            catch (HttpListenerException e)
-            {
-                resultResponse = new ResultResponse
-                {
-                    Status = false
-                };
-
-                if (e.Message != null)
-                    resultResponse.Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {e.Message}}
-                    };
-
-                if ((e.InnerException?.Message ?? null) != null)
-                {
-                    if (resultResponse.Messages == null)
-                        resultResponse.Messages = new Dictionary<string, string[]>();
-
-                    resultResponse.Messages.Add("Error", new[] {e.InnerException.Message});
-                }
-
-                result = null;
-            }
             catch (Exception e)
             {
-                resultResponse = new ResultResponse
-                {
-                    Status = false
-                };
-
-                if (e.Message != null)
-                    resultResponse.Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {e.Message}}
-                    };
-
-                if ((e.InnerException?.Message ?? null) != null)
-                {
-                    if (resultResponse.Messages == null) new Dictionary<string, string[]>();
-                    resultResponse.Messages.Add("InnerException Error", new[] {e.InnerException.Message});
-                }
-
+                resultResponse = BuildErrorResponse(e);
                 result = default;
             }
 
             return result;
+        }
+
+        internal static ResultResponse BuildErrorResponse(Exception exception)
+        {
+            var response = new ResultResponse { Status = false };
+            if (exception.Message != null)
+                response.Messages = new Dictionary<string, string[]> { { "Error", new[] { exception.Message } } };
+            if (exception.InnerException?.Message != null)
+            {
+                if (response.Messages == null) response.Messages = new Dictionary<string, string[]>();
+                response.Messages["InnerException Error"] = new[] { exception.InnerException.Message };
+            }
+
+            return response;
         }
 
         #endregion
