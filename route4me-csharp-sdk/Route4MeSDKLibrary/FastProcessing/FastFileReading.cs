@@ -29,6 +29,15 @@ namespace Route4MeSDK.FastProcessing
 
         public static Dictionary<string, string> csvAddressMapping { get; set; }
 
+        /// <summary>Column mapping for this reader. Defaults to the shared CSV mapping.</summary>
+        public Dictionary<string, string> CsvColumnMapping { get; set; }
+
+        private Dictionary<string, string> SnapshotCsvColumnMapping()
+        {
+            var configured = CsvColumnMapping ?? csvAddressMapping;
+            return configured == null ? null : new Dictionary<string, string>(configured, configured.Comparer);
+        }
+
         public void fastReadFromFile(string sFileName)
         {
             if (sFileName.Substring(1, 1) != ":")
@@ -137,6 +146,13 @@ namespace Route4MeSDK.FastProcessing
 
         public void readingChunksFromLargeCsvFile(string fileName, out string errorString)
         {
+            var mapping = SnapshotCsvColumnMapping();
+            if (mapping == null)
+            {
+                errorString = "No CSV column mapping was configured.";
+                return;
+            }
+
             errorString = null;
             var curJsonObjects = 0;
             //string sJsonAddressesChunk = "";
@@ -155,13 +171,13 @@ namespace Route4MeSDK.FastProcessing
                 var csvHeaders = csv.FieldHeaders.Where(x => x.Length > 0).ToArray();
 
                 foreach (var csvHeader in csvHeaders)
-                    if (!csvAddressMapping.ContainsKey(csvHeader))
+                    if (!mapping.ContainsKey(csvHeader))
                     {
                         errorString = "CSV file header " + csvHeader + " is not specified in the CSV address mapping.";
                         return;
                     }
 
-                foreach (var k1 in csvAddressMapping.Keys)
+                foreach (var k1 in mapping.Keys)
                     if (!csvHeaders.Contains(k1))
                     {
                         errorString = "The CSV address mapping key " + k1 + " is not found in the CSV header";
@@ -180,7 +196,7 @@ namespace Route4MeSDK.FastProcessing
 
                         if ((fieldValue?.Length ?? 0) > 0)
                         {
-                            var propinfo = abContact.GetType().GetProperty(csvAddressMapping[csvHeader]);
+                            var propinfo = abContact.GetType().GetProperty(mapping[csvHeader]);
                             //string fieldType = propinfo.PropertyType.FullName;
 
                             //if (Nullable.GetUnderlyingType(propinfo.PropertyType) != null)
@@ -195,14 +211,14 @@ namespace Route4MeSDK.FastProcessing
                             switch (fieldType)
                             {
                                 case "String":
-                                    if (csvAddressMapping[csvHeader] == "AddressAlias" && fieldValue.Length > 59)
+                                    if (mapping[csvHeader] == "AddressAlias" && fieldValue.Length > 59)
                                         fieldValue = fieldValue.Substring(0, 59);
-                                    if (csvAddressMapping[csvHeader] == "AddressZip" && fieldValue.Length > 6)
+                                    if (mapping[csvHeader] == "AddressZip" && fieldValue.Length > 6)
                                         fieldValue = fieldValue.Substring(0, 5);
 
                                     abContact
                                         .GetType()
-                                        .GetProperty(csvAddressMapping[csvHeader])
+                                        .GetProperty(mapping[csvHeader])
                                         .SetValue(abContact, fieldValue);
                                     break;
                                 case "Int32":
@@ -211,7 +227,7 @@ namespace Route4MeSDK.FastProcessing
                                     if (intVal != null)
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, intVal);
                                     else
                                         Console.WriteLine("The field " + csvHeader + " of the address book contact " +
@@ -222,7 +238,7 @@ namespace Route4MeSDK.FastProcessing
                                     {
                                         "LocalTimeWindowStart", "LocalTimeWindowEnd",
                                         "LocalTimeWindowStart2", "LocalTimeWindowEnd2"
-                                    }.Contains(csvAddressMapping[csvHeader]) && fieldValue.Contains(":"))
+                                    }.Contains(mapping[csvHeader]) && fieldValue.Contains(":"))
                                     {
                                         var hmValue = fieldValue.Length < 5 ? "0" + fieldValue : fieldValue;
                                         hmValue = hmValue.Length == 7 ? "0" + hmValue : hmValue;
@@ -235,7 +251,7 @@ namespace Route4MeSDK.FastProcessing
                                         if (seconds != null)
                                             abContact
                                                 .GetType()
-                                                .GetProperty(csvAddressMapping[csvHeader])
+                                                .GetProperty(mapping[csvHeader])
                                                 .SetValue(abContact, seconds);
 
                                         continue;
@@ -243,19 +259,19 @@ namespace Route4MeSDK.FastProcessing
 
                                     long? longVal = R4MeUtils.ConvertObjectToType<long>(ref oFieldValue);
 
-                                    if (csvAddressMapping[csvHeader] == "ServiceTime") longVal = longVal * 60;
+                                    if (mapping[csvHeader] == "ServiceTime") longVal = longVal * 60;
 
                                     if (longVal != null)
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, longVal);
                                     break;
                                 case "Double":
                                     if (new[]
                                     {
                                         "CachedLat", "CachedLng", "CurbsideLat", "CurbsideLng"
-                                    }.Contains(csvAddressMapping[csvHeader]))
+                                    }.Contains(mapping[csvHeader]))
                                     {
                                         var problematic = Regex.IsMatch(fieldValue, wrongCoordPattern);
                                         if (problematic)
@@ -270,7 +286,7 @@ namespace Route4MeSDK.FastProcessing
                                     if (dbVal != null)
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, dbVal);
                                     else
                                         Console.WriteLine("The field " + csvHeader + " of the address book contact " +
@@ -282,7 +298,7 @@ namespace Route4MeSDK.FastProcessing
                                     if (blVal != null)
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, blVal);
                                     else
                                         Console.WriteLine("The field " + csvHeader + " of the address book contact " +
@@ -296,7 +312,7 @@ namespace Route4MeSDK.FastProcessing
 
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, customData);
                                     }
 
@@ -305,7 +321,7 @@ namespace Route4MeSDK.FastProcessing
                         }
                     }
 
-                    if (!csvAddressMapping.Values.Contains("AddressStopType"))
+                    if (!mapping.Values.Contains("AddressStopType"))
                         abContact.AddressStopType = AddressStopType.Delivery.Description();
 
                     lsMultiContacts.Add(abContact);
@@ -345,6 +361,13 @@ namespace Route4MeSDK.FastProcessing
 
         public void readingChunksFromLargeCsvFileOld(string fileName, out string errorString)
         {
+            var mapping = SnapshotCsvColumnMapping();
+            if (mapping == null)
+            {
+                errorString = "No CSV column mapping was configured.";
+                return;
+            }
+
             errorString = null;
             var curJsonObjects = 0;
             var sJsonAddressesChunk = "";
@@ -358,13 +381,13 @@ namespace Route4MeSDK.FastProcessing
                 var csvHeaders = csv.FieldHeaders;
 
                 foreach (var csvHeader in csvHeaders)
-                    if (!csvAddressMapping.ContainsKey(csvHeader))
+                    if (!mapping.ContainsKey(csvHeader))
                     {
                         errorString = "CSV file header " + csvHeader + " is not specified in the CSV address mapping.";
                         return;
                     }
 
-                foreach (var k1 in csvAddressMapping.Keys)
+                foreach (var k1 in mapping.Keys)
                     if (!csvHeaders.Contains(k1))
                     {
                         errorString = "The CSV address mapping key " + k1 + " is not found in the CSV header";
@@ -382,7 +405,7 @@ namespace Route4MeSDK.FastProcessing
 
                         if (fieldValue != null)
                         {
-                            var fieldType = abContact.GetType().GetProperty(csvAddressMapping[csvHeader]).PropertyType
+                            var fieldType = abContact.GetType().GetProperty(mapping[csvHeader]).PropertyType
                                 .Name;
 
                             switch (fieldType)
@@ -390,35 +413,35 @@ namespace Route4MeSDK.FastProcessing
                                 case "String":
                                     abContact
                                         .GetType()
-                                        .GetProperty(csvAddressMapping[csvHeader])
+                                        .GetProperty(mapping[csvHeader])
                                         .SetValue(abContact, fieldValue);
                                     break;
                                 case "Int32":
                                     if (int.TryParse(fieldValue, out var __32))
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, Convert.ToInt32(fieldValue));
                                     break;
                                 case "Int64":
                                     if (long.TryParse(fieldValue, out var __64))
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, Convert.ToInt64(fieldValue));
                                     break;
                                 case "Double":
                                     if (double.TryParse(fieldValue, out var __d))
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, Convert.ToDouble(fieldValue));
                                     break;
                                 case "Boolean":
                                     if (bool.TryParse(fieldValue, out var __b))
                                         abContact
                                             .GetType()
-                                            .GetProperty(csvAddressMapping[csvHeader])
+                                            .GetProperty(mapping[csvHeader])
                                             .SetValue(abContact, Convert.ToBoolean(fieldValue));
                                     break;
                             }
