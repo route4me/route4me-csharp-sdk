@@ -1,5 +1,13 @@
 # Route4Me Route Optimization SaaS C# SDK (.net core framework)
 
+### HTTP client compatibility
+
+The package includes `netstandard2.0` and `netcoreapp3.1` assemblies with the same public API. NuGet selects the latter for .NET Core 3.1 and .NET 5 or later; .NET Framework and earlier compatible runtimes continue to use the .NET Standard assembly.
+
+On Windows, Linux and macOS with .NET Core 3.1 or modern .NET, the shared client uses a one-minute pooled connection lifetime so later requests can resolve DNS again. Active requests finish before their connection is retired. The HTTP client's request timeout remains 30 minutes. The .NET Standard assembly retains the existing `ServicePoint` lease setting; earlier .NET Core runtimes using that fallback do not gain pooled connection renewal.
+
+The .NET Core 3.1 native-handler opt-out is respected. Mobile, browser, unrecognized platforms and platforms that report no `SocketsHttpHandler` support keep their default HTTP handler. Building the library from source continues to work with the .NET Core 3.1 SDK.
+
 
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
