@@ -36,11 +36,8 @@ namespace Route4MeSdkV5UnitTest
                 if (v5)
                 {
                     var manager = new Route4MeManagerV5("fixture", _ => new HttpClientHolder(client, "offline.invalid"));
-                    if (newtonsoft)
-                        typeof(Route4MeManagerV5).GetField("_parseWithNewtonJson", BindingFlags.Instance | BindingFlags.NonPublic)
-                            .SetValue(manager, true);
                     result = manager.GetJsonObjectFromAPI<Payload>(new GenericParameters(), Endpoint,
-                        HttpMethodType.Get, out var error);
+                        HttpMethodType.Get, false, out var error, parseWithNewtonJson: newtonsoft);
                     if (invalidJson) Assert.False(error.Status);
                     else Assert.Null(error);
                 }
