@@ -1259,6 +1259,19 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Custom Note Types
+
+        /// <summary>Retrieves all custom note types using the V5 API.</summary>
+        /// <param name="resultResponse">The request or parsing error, if any.</param>
+        /// <returns>The custom note type array, or null on failure or a JSON null response.</returns>
+        public CustomNoteTypeResponse[] GetAllCustomNoteTypes(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<CustomNoteTypeResponse[]>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.CustomNoteTypes, HttpMethodType.Get, out resultResponse);
+        }
+
+        #endregion
+
         #region Driver Review
 
         /// <summary>
