@@ -3050,28 +3050,44 @@ namespace Route4MeSDK
 
             if (addressBookGroup == null || addressBookGroup.GetType() != typeof(AddressBookGroup)) return null;
 
-            var addressBookGroupParams = new AddressBookGroupParameters
+            var temporaryGroupId = addressBookGroup.GroupId;
+            if (string.IsNullOrWhiteSpace(temporaryGroupId))
             {
-                groupID = addressBookGroup.GroupId,
-                Fields = new[] {"address_id"}
-            };
+                if (string.IsNullOrEmpty(errorString))
+                    errorString = "The created address book group did not include an ID.";
+                return null;
+            }
 
-            var response = GetAddressBookContactsByGroup(
-                addressBookGroupParams,
-                out errorString);
+            try
+            {
+                var addressBookGroupParams = new AddressBookGroupParameters
+                {
+                    groupID = temporaryGroupId,
+                    Fields = new[] {"address_id"}
+                };
 
-            if ((response?.Results?.Length ?? 0) < 1) return null;
+                var response = GetAddressBookContactsByGroup(
+                    addressBookGroupParams,
+                    out errorString);
 
-            var contactIDs = new List<long>();
+                if ((response?.Results?.Length ?? 0) < 1) return null;
 
-            foreach (object[] oContId in response.Results)
-                if (long.TryParse(oContId[0].ToString(), out var __))
-                    contactIDs.Add(Convert.ToInt64(oContId[0]));
+                var contactIDs = new List<long>();
 
-            var removeGroupParams = new AddressBookGroupParameters {groupID = addressBookGroup.GroupId};
-            RemoveAddressBookGroup(removeGroupParams, out errorString);
+                foreach (object[] oContId in response.Results)
+                    if (long.TryParse(oContId[0].ToString(), out var __))
+                        contactIDs.Add(Convert.ToInt64(oContId[0]));
 
-            return contactIDs.Count > 0 ? contactIDs.ToArray() : null;
+                return contactIDs.Count > 0 ? contactIDs.ToArray() : null;
+            }
+            finally
+            {
+                // Only remove the group created by this invocation. Preserve a
+                // search error instead of overwriting it with cleanup's result.
+                var removeGroupParams = new AddressBookGroupParameters {groupID = temporaryGroupId};
+                RemoveAddressBookGroup(removeGroupParams, out var cleanupError);
+                if (string.IsNullOrEmpty(errorString)) errorString = cleanupError;
+            }
         }
 
         /// <summary>
