@@ -1514,6 +1514,39 @@ namespace Route4MeSDK
                 out resultResponse, parseWithNewtonJson: true);
         }
 
+        /// <summary>Gets destination and route context by a destination label code.</summary>
+        /// <param name="labelCode">The label code, passed unchanged as an escaped query value.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The context JSON object, including additional server fields, or null on failure.</returns>
+        public JObject GetDestinationByLabelCode(string labelCode, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrEmpty(labelCode))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A label code is required.", nameof(labelCode)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("label_code", labelCode);
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.RouteDestinationsSorting,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         #endregion
 
         #region Optimizations
