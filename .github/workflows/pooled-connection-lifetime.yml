@@ -76,7 +76,18 @@ jobs:
           DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER: '0'
         run: |
           '{"sdk":{"version":"8.0.100","rollForward":"latestFeature"}}' | Set-Content global.json
-          dotnet restore $env:COMPATIBILITY_PROJECT --source "$env:RUNNER_TEMP/pool-feed" --source https://api.nuget.org/v3/index.json --packages "$env:RUNNER_TEMP/pool-consumer-cache" "-p:SdkPackageVersion=$env:SDK_PACKAGE_VERSION"
+          $restoreConfig = Join-Path $env:RUNNER_TEMP 'pool-consumer.NuGet.Config'
+          $localFeed = [System.Security.SecurityElement]::Escape((Join-Path $env:RUNNER_TEMP 'pool-feed'))
+          @"
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="current-package" value="$localFeed" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+            </packageSources>
+          </configuration>
+          "@ | Set-Content -LiteralPath $restoreConfig
+          dotnet restore $env:COMPATIBILITY_PROJECT --configfile "$restoreConfig" --packages "$env:RUNNER_TEMP/pool-consumer-cache" "-p:SdkPackageVersion=$env:SDK_PACKAGE_VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($framework in @('net48', 'net8.0')) {
             dotnet test $env:COMPATIBILITY_PROJECT --no-restore --configuration Release --framework $framework "-p:SdkPackageVersion=$env:SDK_PACKAGE_VERSION" --results-directory "$env:RUNNER_TEMP/pool-$framework" --logger 'trx;LogFileName=results.trx'
