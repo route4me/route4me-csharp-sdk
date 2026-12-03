@@ -61,6 +61,20 @@ namespace Route4MeSDK
                 "The selected option is not available for this type of the schedule.");
         }
 
+        public static ValidationResult ValidateScheduleWeekdays(int[] weekdays)
+        {
+            if (weekdays == null) return ValidationResult.Success;
+
+            foreach (var weekday in weekdays)
+            {
+                if (weekday < 1 || weekday > 7)
+                    return new ValidationResult("Weekday must be between 1 and 7",
+                        new[] { nameof(ScheduleWeekly.Weekdays) });
+            }
+
+            return ValidationResult.Success;
+        }
+
         public static ValidationResult ValidateScheduleMode(string sMode)
         {
             string[] sList = {"daily", "weekly", "monthly", "annually"};
