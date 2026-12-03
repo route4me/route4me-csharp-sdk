@@ -225,6 +225,27 @@ if (result?.Results != null)
 
 Unset properties are omitted; a null request sends `{}` and retains server defaults, including the limit of 10000. Empty values and nested null/false/zero filter values are retained without changing the caller's object. Results contain contact JSON rows, `Total` and `Fields`; this endpoint does not return page metadata. HTTP, transport and JSON parsing failures return `null` and set `error`.
 
+### Update address book contacts by IDs
+
+`Route4MeManagerV5.UpdateAddressBookContactsByIds` uses the [batch-update endpoint](https://integrate.route4me.com/reference/update-addresses). It sends `address_ids` and the changed fields together in one flat JSON object.
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["address_alias"] = "West depot",
+    ["eligible_pickup"] = false,
+    ["service_time"] = 0,
+    ["customer_id"] = Newtonsoft.Json.Linq.JValue.CreateNull()
+};
+var updated = route4MeV5.UpdateAddressBookContactsByIds(
+    new long[] { 87640564, 87640565 }, changes, out var error);
+if (updated?.Results != null)
+    foreach (var contact in updated.Results)
+        Console.WriteLine(contact["address_id"]);
+```
+
+Replace the IDs with contacts you intend to update. The ID argument determines the targets, including when `changes` contains an `address_ids` property. Caller objects are not changed; explicit false, zero, empty and JSON null values are retained. Omitted change fields remain omitted, and a null `changes` object sends only the IDs for server validation. The response contains contact JSON rows in `Results`, without search or page metadata. Validation, HTTP, transport and JSON parsing failures return `null` and set `error`.
+
 ### Download device location history
 
 Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.
