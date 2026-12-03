@@ -203,6 +203,8 @@
 
         #endregion
 
+        public const string CustomNoteTypes = MainHost + "/custom-note-type";
+
         #region Address Book Contacts
 
         public const string ContactHost = MainHost + "/address-book";

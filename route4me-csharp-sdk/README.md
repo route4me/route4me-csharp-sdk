@@ -1,5 +1,20 @@
 # Route4Me Route Optimization SaaS C# SDK (.net core framework)
 
+### List V5 custom note types
+
+`Route4MeManagerV5.GetAllCustomNoteTypes` returns the bare array described by the [V5 custom note type contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/custom-note-type.json). The request uses `GET /modules/api/v5.0/custom-note-type` with the manager's API key and no body.
+
+```csharp
+var manager = new Route4MeSDK.Route4MeManagerV5(apiKey);
+var noteTypes = manager.GetAllCustomNoteTypes(out var error);
+if (error == null && noteTypes != null)
+    foreach (var noteType in noteTypes)
+        if (noteType != null)
+            Console.WriteLine($"{noteType.NoteCustomTypeId}: {noteType.NoteCustomType}");
+```
+
+The V5 response model retains nullable 64-bit IDs and string value arrays. Request or parsing failures return `null` and set `error`; an empty list remains an empty array. The existing `Route4MeManager.GetAllCustomNoteTypes` and its legacy response model remain unchanged.
+
 ### HTTP client compatibility
 
 The package includes `netstandard2.0` and `netcoreapp3.1` assemblies with the same public API. NuGet selects the latter for .NET Core 3.1 and .NET 5 or later; .NET Framework and earlier compatible runtimes continue to use the .NET Standard assembly.
