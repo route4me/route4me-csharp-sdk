@@ -406,6 +406,30 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Address Book Location Types
+
+        /// <summary>Creates an address book location type.</summary>
+        /// <param name="request">The name, optional description and required parent/child flags.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The created location type, or null when the request fails.</returns>
+        public LocationTypeResponse CreateLocationType(LocationTypeCreateRequest request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            using (var content = new StringContent(R4MeUtils.SerializeObjectToJson(request), Encoding.UTF8, "application/json"))
+            {
+                return GetJsonObjectFromAPI<LocationTypeResponse>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.LocationTypes, HttpMethodType.Post,
+                    content, false, out resultResponse, parseWithNewtonJson: true);
+            }
+        }
+
+        #endregion
+
         #region Account Profile
 
         /// <summary>

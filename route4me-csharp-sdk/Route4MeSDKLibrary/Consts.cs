@@ -222,6 +222,7 @@
         public const string ContactsExportByAreaIds = ContactHost + "/addresses/export-by-area-ids";
         public const string ContactsGetAsyncJobStatus = ContactHost + "/addresses/job-tracker/status/{job_id}";
         public const string ContactsGetAsyncJobResult = ContactHost + "/addresses/job-tracker/result/{job_id}";
+        public const string LocationTypes = ContactHost + "/locations/types";
 
         #endregion
 
