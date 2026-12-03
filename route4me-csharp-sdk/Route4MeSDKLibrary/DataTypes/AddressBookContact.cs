@@ -174,7 +174,7 @@ namespace Route4MeSDK.DataTypes
             {
                 try
                 {
-                    if (value == null || value.GetType() == typeof(Array))
+                    if (value == null || value is Array || value is JArray)
                     {
                         _address_custom_data = null;
                     }
@@ -183,8 +183,7 @@ namespace Route4MeSDK.DataTypes
                         if (value.GetType() == typeof(JObject))
                             _address_custom_data = ((JObject) value).ToObject<Dictionary<string, string>>();
                         else if (value.GetType() == typeof(Dictionary<string, string>))
-                            if (value == null || value.GetType() != typeof(Array))
-                                _address_custom_data = value;
+                            _address_custom_data = value;
                     }
                 }
                 catch (Exception ex)
