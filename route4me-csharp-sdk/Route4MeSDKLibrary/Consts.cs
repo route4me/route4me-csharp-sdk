@@ -13,6 +13,7 @@
         public const string MainHost = "https://api.route4me.com";
 
         public const string ApiHost = MainHost + "/api.v4/optimization_problem.php";
+        public const string TimePrediction = MainHost + "/api.v4/predict-optimization-time.php";
         public const string ShowRouteHost = MainHost + "/route4me.php";
         public const string RouteHost = MainHost + "/api.v4/route.php";
         public const string SetGpsHost = MainHost + "/track/set.php";
