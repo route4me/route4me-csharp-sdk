@@ -171,11 +171,27 @@ namespace Route4MeSDK
         /// <returns>Array of the optimization problems</returns>
         public DataObject[] GetOptimizations(OptimizationParameters queryParameters, out string errorString)
         {
+            return GetOptimizations(queryParameters, out _, out errorString);
+        }
+
+        /// <summary>
+        ///     Gets a page of optimization problems and the API's total record count.
+        /// </summary>
+        /// <param name="queryParameters">Query parameters including offset and limit.</param>
+        /// <param name="totalRecords">
+        ///     The API's totalRecords value, or zero when the response is unavailable or omits the count.
+        /// </param>
+        /// <param name="errorString">Returned error string when the request fails.</param>
+        /// <returns>The page of optimization problems, or null when the request fails.</returns>
+        public DataObject[] GetOptimizations(OptimizationParameters queryParameters, out int totalRecords,
+            out string errorString)
+        {
             var dataObjectOptimizations = GetJsonObjectFromAPI<DataObjectOptimizations>(queryParameters,
                 R4MEInfrastructureSettings.ApiHost,
                 HttpMethodType.Get,
                 out errorString);
 
+            totalRecords = dataObjectOptimizations?.TotalRecords ?? 0;
             return dataObjectOptimizations != null ? dataObjectOptimizations.Optimizations : null;
         }
 
