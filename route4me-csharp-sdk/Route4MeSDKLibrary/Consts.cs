@@ -200,6 +200,7 @@
         #region Address Book Contacts
 
         public const string ContactHost = MainHost + "/address-book";
+        public const string AddressBookGroups = ContactHost + "/groups";
 
         public const string ContactsGetAll = ContactHost + "/addresses/index/all";
         public const string ContactsGetAllPaginated = ContactHost + "/addresses/index/pagination";
