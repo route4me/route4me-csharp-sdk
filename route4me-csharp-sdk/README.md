@@ -902,6 +902,18 @@ if (error == null && users != null)
 
 Explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. Each supplied 32-character hexadecimal facility ID is sent as a separate `facility_ids` value. An empty facility ID array omits the filter. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Validation, request and parsing failures return null and set `error`. An empty response array remains empty. JSON null or an empty response returns null without an error.
 
+### Delete a V5 route note
+
+`Route4MeManagerV5.DeleteNote` sends the [published bodyless DELETE](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/delete_note.sh). Use a note created in a test account when trying this example.
+
+```csharp
+var result = route4MeV5.DeleteNote(testNoteId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("The API returned a note deletion result.");
+```
+
+The response keeps the status, returned note ID and any additional fields.
+
 ### Read a V5 route note
 
 `Route4MeManagerV5.GetNote` uses the [published V5 note request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_note.sh) to read one note by its numeric ID. The response keeps the full note, including any additional fields.
