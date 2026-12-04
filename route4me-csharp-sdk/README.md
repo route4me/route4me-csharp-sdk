@@ -351,6 +351,21 @@ if (suggestions != null)
 
 The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coordinates, bounding boxes, nullable fields, and additional response fields. An empty JSON array remains an empty array. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### Read driver review settings for the authenticated member
+
+`Route4MeManagerV5.GetDriverReviewSettingsByMember` sends the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember.sh). The API key identifies the account member; the method takes no member ID and sends no request body.
+
+```csharp
+var settings = route4MeV5.GetDriverReviewSettingsByMember(out var error);
+if (error == null && settings != null)
+{
+    Console.WriteLine((string)settings["question"]);
+    Console.WriteLine((string)settings["logo_path"]);
+}
+```
+
+The returned `JObject` preserves the complete [bare settings response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember_RESPONSE.json), including additional fields and date-like strings. Request failures or invalid JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
 ### List V5 address book groups
 
 `Route4MeManagerV5.GetAddressBookGroups` reads the [V5 group listing](https://integrate.route4me.com/reference/list-groups), retaining its `results` envelope. Group metadata is typed, and `Filter` is a `Newtonsoft.Json.Linq.JObject` containing the complete nested rules, including additional fields and nullable values.
