@@ -120,6 +120,7 @@
         public const string RoutesDatatableConfig = MainHost + "/routes/datatable/config";
         public const string RoutesDatatableConfigFallback = MainHost + "/routes/fallback/datatable/config";
         public const string RouteCustomDataBulk = MainHost + "/routes/custom-data/bulk";
+        public const string RouteScheduleCopies = MainHost + "/recurring-routes/scheduled-routes/get-copies";
         public const string RouteStatus = MainHost + "/route-status/{routeId}";
         public const string RouteStatusHistory = RouteStatus + "/history";
         public const string RouteStatusRollback = RouteStatus + "/rollback";
