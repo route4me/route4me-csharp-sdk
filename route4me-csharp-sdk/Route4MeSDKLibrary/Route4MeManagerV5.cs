@@ -1163,6 +1163,40 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Lists V5 team users with optional search, driver and optimization filters.</summary>
+        /// <param name="parameters">Optional scalar filters. Null leaves all filters unset.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>Complete member JSON rows, or null on failure or an empty/null response.</returns>
+        public JObject[] ListTeamMembers(TeamMemberListParameters parameters, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
+                if (parameters.DriversOnly.HasValue)
+                    request.ParametersCollection.Add("drivers_only", parameters.DriversOnly.Value ? "true" : "false");
+                if (parameters.OptimizationProblemId != null)
+                    request.ParametersCollection.Add("optimization_problem_id", parameters.OptimizationProblemId);
+            }
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.TeamUsers,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Retrieve a team member by the parameter UserId
         /// </summary>
@@ -1490,6 +1524,76 @@ namespace Route4MeSDK
             var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
             if (json == null) return null;
 
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Customer Writes
+
+        /// <summary>Creates a V5 customer from the supplied JSON fields.</summary>
+        /// <param name="customer">The customer body, including string name and integer accountable_person_id.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The complete created customer object, or null on failure or an empty/null response.</returns>
+        public JObject CreateCustomer(JObject customer, out ResultResponse resultResponse)
+        {
+            if (customer == null || customer["name"]?.Type != JTokenType.String ||
+                customer["accountable_person_id"]?.Type != JTokenType.Integer)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A customer body with a string name and integer accountable_person_id is required.", nameof(customer)));
+                return null;
+            }
+
+            return SendCustomerWriteRequest(customer, R4MEInfrastructureSettingsV5.Customers,
+                HttpMethodType.Post, out resultResponse);
+        }
+
+        /// <summary>Updates a V5 customer using only the supplied JSON fields.</summary>
+        /// <param name="customerId">The existing customer's 32-character hexadecimal ID.</param>
+        /// <param name="customer">The update body. Omitted properties are not added.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The complete updated customer object, or null on failure or an empty/null response.</returns>
+        public JObject UpdateCustomer(string customerId, JObject customer, out ResultResponse resultResponse)
+        {
+            if (customerId == null || customerId.Length != 32 || !Guid.TryParseExact(customerId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal customer ID is required.", nameof(customerId)));
+                return null;
+            }
+            if (customer == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(customer)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Customers + "/" + Uri.EscapeDataString(customerId);
+            return SendCustomerWriteRequest(customer, endpoint, HttpMethodType.Put, out resultResponse);
+        }
+
+        private JObject SendCustomerWriteRequest(JObject customer, string endpoint, HttpMethodType method,
+            out ResultResponse resultResponse)
+        {
+            string json;
+            using (var content = new StringContent(customer.DeepClone().ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, method,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
             try
             {
                 return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
@@ -2952,7 +3056,7 @@ namespace Route4MeSDK
 
             var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.Facilities, HttpMethodType.Get,
                 out resultResponse);
-            return ReadFacilityResponse(json, ref resultResponse);
+            return ReadFacilityResponse<JObject>(json, ref resultResponse);
         }
 
         /// <summary>Gets a facility by its 32-character hexadecimal ID.</summary>
@@ -2961,6 +3065,58 @@ namespace Route4MeSDK
         /// <returns>The complete facility JSON object, or null on failure, JSON null or an empty response.</returns>
         public JObject GetFacility(string facilityId, out ResultResponse resultResponse)
         {
+            var endpoint = GetFacilityEndpoint(facilityId, out resultResponse);
+            if (endpoint == null) return null;
+
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            return ReadFacilityResponse<JObject>(json, ref resultResponse);
+        }
+
+        /// <summary>Updates a facility by its 32-character hexadecimal ID.</summary>
+        /// <param name="facilityId">The facility ID returned by the API.</param>
+        /// <param name="facility">The facility update payload, including all fields required by the API.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete updated facility JSON object, or null on failure or an empty/null response.</returns>
+        public JObject UpdateFacility(string facilityId, JObject facility, out ResultResponse resultResponse)
+        {
+            var endpoint = GetFacilityEndpoint(facilityId, out resultResponse);
+            if (endpoint == null) return null;
+            if (facility == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(facility)));
+                return null;
+            }
+
+            string json;
+            using (var content = new StringContent(facility.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Put,
+                    content, true, out resultResponse);
+            }
+            return ReadFacilityResponse<JObject>(json, ref resultResponse);
+        }
+
+        /// <summary>Deletes a facility by its 32-character hexadecimal ID.</summary>
+        /// <param name="facilityId">The facility ID returned by the API.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete facility rows returned by the API, or null on failure or an empty/null response.</returns>
+        public JObject[] DeleteFacility(string facilityId, out ResultResponse resultResponse)
+        {
+            var endpoint = GetFacilityEndpoint(facilityId, out resultResponse);
+            if (endpoint == null) return null;
+
+            string json;
+            // A zero-length content prevents the shared transport from serializing a parameter object.
+            using (var content = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Delete,
+                    content, true, out resultResponse);
+            }
+            return ReadFacilityResponse<JObject[]>(json, ref resultResponse);
+        }
+
+        private static string GetFacilityEndpoint(string facilityId, out ResultResponse resultResponse)
+        {
             if (facilityId == null || facilityId.Length != 32 || !Guid.TryParseExact(facilityId, "N", out _))
             {
                 resultResponse = BuildErrorResponse(new ArgumentException(
@@ -2968,18 +3124,17 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var endpoint = R4MEInfrastructureSettingsV5.Facilities + "/" + Uri.EscapeDataString(facilityId);
-            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
-            return ReadFacilityResponse(json, ref resultResponse);
+            resultResponse = null;
+            return R4MEInfrastructureSettingsV5.Facilities + "/" + Uri.EscapeDataString(facilityId);
         }
 
-        private static JObject ReadFacilityResponse(string json, ref ResultResponse resultResponse)
+        private static T ReadFacilityResponse<T>(string json, ref ResultResponse resultResponse) where T : class
         {
             if (json == null) return null;
 
             try
             {
-                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                return JsonConvert.DeserializeObject<T>(json, new JsonSerializerSettings
                 {
                     DateParseHandling = DateParseHandling.None,
                     FloatParseHandling = FloatParseHandling.Decimal
