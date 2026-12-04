@@ -2164,6 +2164,36 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Notes
+
+        /// <summary>Gets a V5 route note by its numeric ID.</summary>
+        /// <param name="noteId">The numeric ID of the note.</param>
+        /// <param name="resultResponse">The error response when the request fails or the JSON is invalid.</param>
+        /// <returns>The complete note response, including any attachment or custom fields.</returns>
+        public JObject GetNote(long noteId, out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.Notes + "/" + noteId.ToString(CultureInfo.InvariantCulture);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Custom Note Types
 
         /// <summary>Creates a custom note type through the V5 API.</summary>
