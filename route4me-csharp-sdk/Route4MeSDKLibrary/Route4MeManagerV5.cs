@@ -3878,6 +3878,60 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region POD Workflow Listing
+
+        /// <summary>Retrieves one page of proof-of-delivery workflows.</summary>
+        /// <param name="options">Optional paging, search and sorting fields. Null uses the server defaults.</param>
+        /// <param name="resultResponse">The error response when a sort pair, request or JSON is invalid.</param>
+        /// <returns>The complete object, including data, next_page_cursor and total_items_count when present.</returns>
+        public JObject GetPodWorkflows(PodWorkflowListOptions options, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options?.PerPage != null)
+                parameters.ParametersCollection.Add("per_page", options.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.Cursor != null)
+                parameters.ParametersCollection.Add("cursor", options.Cursor);
+            if (options?.SearchQuery != null)
+                parameters.ParametersCollection.Add("search_query", options.SearchQuery);
+            if (options?.OrderBy != null)
+            {
+                for (var index = 0; index < options.OrderBy.Length; index++)
+                {
+                    var pair = options.OrderBy[index];
+                    if (pair == null || pair.Length != 2 || pair[0] == null || pair[1] == null)
+                    {
+                        resultResponse = BuildErrorResponse(new ArgumentException(
+                            "Each sort order must contain a field and direction.", nameof(options)));
+                        return null;
+                    }
+
+                    var prefix = "order_by[" + index.ToString(CultureInfo.InvariantCulture) + "]";
+                    parameters.ParametersCollection.Add(prefix + "[0]", pair[0]);
+                    parameters.ParametersCollection.Add(prefix + "[1]", pair[1]);
+                }
+            }
+
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.PodWorkflows,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region POD Workflow Lookup
 
         /// <summary>Retrieves a proof-of-delivery workflow by its returned workflow GUID.</summary>
