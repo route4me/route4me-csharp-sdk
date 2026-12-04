@@ -603,6 +603,22 @@ if (error == null && connections != null)
 
 Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
 
+### Read vehicle locations from the legacy telematics gateway
+
+`Route4MeManager.GetTelematicsGatewayVehicleLocations` calls the [official gateway request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/Telematics%20Calls/get_telematics_vehicles_locations.bat): `GET https://production-api-telematics.route4me.com/api/connections/{connectionToken}/vehicles/locations`. Supply the separate gateway `apiToken` and `connectionToken` from your secure application configuration. This request uses only `api_token` authentication; it does not send the manager's Route4Me API key.
+
+```csharp
+var locations = route4Me.GetTelematicsGatewayVehicleLocations(apiToken, connectionToken, out var error);
+if (string.IsNullOrEmpty(error) && locations != null)
+    Console.WriteLine($"Gateway location rows returned: {locations.Length}");
+else
+    Console.WriteLine("Gateway locations were not returned.");
+```
+
+The complete `JObject[]` retains the [published response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/Telematics%20Calls/get_telematics_vehicles_locations_RESPONSE.json), including the mixed field names `vehicle_id`, `EventDateTime`, `Speed`, `Latitude`, `Longitude`, and nested `custom_data`. Empty arrays stay empty; empty or JSON-null responses return null with an empty error string. Failures return null and a description that omits credentials, request URLs and response bodies. The example prints only the returned row count.
+
+This is the legacy gateway connection read. The production V5 `ListTelematicsConnections` and `GetVehicleLocations` operations keep their existing hosts, authentication and response models. Normal HTTPS certificate validation remains enabled.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
