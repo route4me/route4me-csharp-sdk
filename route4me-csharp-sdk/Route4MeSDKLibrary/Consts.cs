@@ -135,6 +135,7 @@
         public const string PlannedRouteStatus = MainHost + "/route-status/planned";
 
         public const string RecurringSchedules = MainHost + "/recurring-routes/schedules";
+        public const string RecurringMasterRoutes = MainHost + "/recurring-routes/master-routes";
         public const string ScheduledRouteCopyStatus = MainHost + "/recurring-routes/scheduled-routes/is-copy";
 
         public const string TeamUsers = MainHost + "/team/users";
