@@ -648,6 +648,105 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Address Book Selected Area Deletion
+
+        /// <summary>Queues deletion of address book contacts matching selected areas.</summary>
+        /// <param name="filter">The filter object, containing a nonempty selected_areas array.
+        /// Optional query and bounding_box values are sent unchanged.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The HTTP acknowledgment, including the unmodified Location header and response body.
+        /// A 202 response acknowledges a queued job, not completed deletion. Location is never requested by this method.</returns>
+        public AddressBookAreaDeletionResponse DeleteAddressBookContactsByAreas(JObject filter,
+            out ResultResponse resultResponse)
+        {
+            if (!(filter?["selected_areas"] is JArray areas) || areas.Count == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonempty selected_areas array is required.", nameof(filter)));
+                return null;
+            }
+
+            var body = new JObject { ["filter"] = filter.DeepClone() }.ToString(Formatting.None);
+            // Match the synchronous manager's worker boundary and exception/error handling.
+            var response = Task.Run(() =>
+            {
+                var value = DeleteAddressBookContactsByAreasCore(body, out var error);
+                return Tuple.Create(value, error);
+            }).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private AddressBookAreaDeletionResponse DeleteAddressBookContactsByAreasCore(string body,
+            out ResultResponse resultResponse)
+        {
+            resultResponse = null;
+            try
+            {
+                var query = new GenericParameters().Serialize(_mApiKey);
+                var uri = new Uri(R4MEInfrastructureSettingsV5.ContactsDeleteByAreas + query);
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                {
+                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    // Keep the existing DELETE client's timeout and full-response buffering.
+                    var responseTask = holder.HttpClient.SendAsync(request);
+                    responseTask.Wait();
+                    using (var response = responseTask.Result)
+                    {
+                        var bodyTask = response.Content?.ReadAsStringAsync();
+                        bodyTask?.Wait();
+                        var responseBody = bodyTask?.Result ?? string.Empty;
+
+                        if (response.IsSuccessStatusCode)
+                        {
+                            // TryGetValues formats parsed URI headers and can normalize their text.
+                            var location = response.Headers.Location?.OriginalString;
+                            if (location == null && response.Headers.TryGetValues("Location", out var locations))
+                                foreach (var value in locations)
+                                {
+                                    location = value;
+                                    break;
+                                }
+                            return new AddressBookAreaDeletionResponse(response.StatusCode, location, responseBody);
+                        }
+
+                        // Preserve the existing mutation transport's structured StreamContent errors
+                        // and raw-body fallback keys, without changing the shared transport.
+                        var isStreamContent = response.Content?.GetType() == typeof(StreamContent);
+                        if (isStreamContent)
+                        {
+                            try
+                            {
+                                using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(responseBody)))
+                                    resultResponse = stream.ReadObject<ResultResponse>();
+                            }
+                            catch
+                            {
+                                resultResponse = null;
+                            }
+                        }
+                        if (resultResponse?.Messages == null || resultResponse.Messages.Count == 0)
+                            resultResponse = new ResultResponse
+                            {
+                                Status = false,
+                                Messages = new Dictionary<string, string[]>
+                                {
+                                    { isStreamContent ? "Response" : "ErrorMessageContent", new[] { responseBody } }
+                                }
+                            };
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+            }
+            return null;
+        }
+
+        #endregion
+
         #region Member Configuration Settings
 
         /// <summary>Gets member configuration settings using this client's API key.</summary>
