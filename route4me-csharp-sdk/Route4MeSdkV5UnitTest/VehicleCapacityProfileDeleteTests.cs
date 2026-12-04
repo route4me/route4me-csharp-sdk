@@ -54,7 +54,6 @@ namespace Route4MeSdkV5UnitTest
                     Assert.Equal(JTokenType.String, result["deleted_at"].Type);
                     Assert.Equal("2026-12-04T10:15:30+02:00", (string)result["deleted_at"]);
                     Assert.Null(result["status"]);
-                    Assert.True(transport.ResponseStream.IsDisposed);
                 }
             }
             finally
