@@ -603,6 +603,44 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Address Book Job Result
+
+        /// <summary>Reads the result of an asynchronous address-book job.</summary>
+        /// <param name="jobId">The opaque job ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete job-result object without inferring a status from an empty response.</returns>
+        public JObject GetAddressBookJobResult(string jobId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(jobId) || jobId == "." || jobId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A job ID other than a dot segment is required.", nameof(jobId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.ContactsGetAsyncJobResult
+                .Replace("{job_id}", Uri.EscapeDataString(jobId));
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Address Book Batch Update
 
         /// <summary>Applies the supplied field changes to the specified address book contacts.</summary>
