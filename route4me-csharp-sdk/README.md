@@ -574,6 +574,25 @@ if (locationType != null)
 
 Replace the sample ID with the 32-character hexadecimal ID of an existing location type. The method returns the existing `LocationTypeResponse` model, including parent/child flags and root member ID. Invalid IDs are rejected before sending a request; request and parsing failures return `null` and set `error`.
 
+### Update an address book location type
+
+`Route4MeManagerV5.UpdateLocationType` sends the [documented update request](https://integrate.route4me.com/reference/update-location-type), `PUT /modules/api/v5.0/address-book/locations/types/{location_type_id}`.
+
+```csharp
+var locationType = route4MeV5.UpdateLocationType("0123456789ABCDEF0123456789ABCDEF",
+    new Route4MeSDK.QueryTypes.V5.LocationTypeCreateRequest
+    {
+        Name = "Warehouse",
+        Description = "Dispatch location",
+        IsParentType = true,
+        IsChildType = false
+    }, out var error);
+if (locationType != null)
+    Console.WriteLine(locationType.Name);
+```
+
+Replace the sample ID with the 32-character hexadecimal ID of the location type you intend to update. Creation and update accept the same request fields, so both use `LocationTypeCreateRequest`: supply the required name (up to 128 characters) and both flags. Both `true` and `false` are sent. A null description omits the field; an empty description is sent as an empty string (maximum length 255). The existing `LocationTypeResponse` is returned, and validation, request or parsing failures set `error`.
+
 ### Delete an address book location type
 
 `Route4MeManagerV5.DeleteLocationType` uses the [documented deletion endpoint](https://integrate.route4me.com/reference/delete-location-type): `DELETE /modules/api/v5.0/address-book/locations/types/{location_type_id}` with an empty request body.
