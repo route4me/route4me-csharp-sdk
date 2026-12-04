@@ -515,6 +515,18 @@ if (locationType != null)
 
 Replace the sample ID with the 32-character hexadecimal ID of an existing location type. The method returns the existing `LocationTypeResponse` model, including parent/child flags and root member ID. Invalid IDs are rejected before sending a request; request and parsing failures return `null` and set `error`.
 
+### Delete an address book location type
+
+`Route4MeManagerV5.DeleteLocationType` uses the [documented deletion endpoint](https://integrate.route4me.com/reference/delete-location-type): `DELETE /modules/api/v5.0/address-book/locations/types/{location_type_id}` with an empty request body.
+
+```csharp
+var result = route4MeV5.DeleteLocationType("0123456789ABCDEF0123456789ABCDEF", out var error);
+if (result != null)
+    Console.WriteLine($"Deletion status: {result.status}");
+```
+
+Replace the sample ID with a location type you intend to delete. The method requires a 32-character hexadecimal ID and preserves the API's true or false `status`. Invalid IDs and request/parsing failures return `null` and set `error`.
+
 ### Read V5 order custom fields
 
 `Route4MeManagerV5.GetOrderCustomUserFields` returns the field definitions in the V5 `data` envelope. Each row includes the API's names, labels, type, and type information. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/order-custom-user-fields.json).
@@ -575,6 +587,18 @@ if (profile != null)
 ```
 
 Replace the sample ID with an existing profile ID, passed without URL escaping. The returned `JObject` retains the complete response: the documented bare resource or an existing `data` envelope, including nested settings and additional fields. Date-like strings remain strings. The method does not unwrap the response. Missing IDs, dot-segment IDs, request failures and invalid JSON return `null` and set `error`; a JSON `null` or empty response returns `null` without an error.
+
+### Delete an optimization profile by ID
+
+`Route4MeManagerV5.DeleteOptimizationProfile` sends the [documented DELETE request](https://integrate.route4me.com/reference/delete-optimization-profile) with no payload. Call it only with the ID of a profile you intend to delete; pass the ID without URL escaping.
+
+```csharp
+var result = route4MeV5.DeleteOptimizationProfile(profileIdToDelete, out var error);
+if (error == null && result != null)
+    Console.WriteLine($"Deleted: {result.status}");
+```
+
+The method returns the existing `StatusResponse` type, including a `false` status returned by the API. Invalid or dot-segment IDs, request failures and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
 ### Read barcode scans for a route destination
 

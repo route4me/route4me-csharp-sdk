@@ -700,6 +700,29 @@ namespace Route4MeSDK
 
         #region Address Book Location Types
 
+        /// <summary>Deletes an address book location type by its 32-character hexadecimal ID.</summary>
+        /// <param name="locationTypeId">The ID of the location type to delete.</param>
+        /// <param name="resultResponse">The error response when the ID is invalid or the request fails.</param>
+        /// <returns>The deletion status, or null when the request fails.</returns>
+        public StatusResponse DeleteLocationType(string locationTypeId, out ResultResponse resultResponse)
+        {
+            if (locationTypeId == null || locationTypeId.Length != 32 ||
+                !Guid.TryParseExact(locationTypeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal location type ID is required.", nameof(locationTypeId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.LocationTypes + "/" + Uri.EscapeDataString(locationTypeId);
+            // Explicit empty content keeps the generic DELETE helper from serializing a JSON body.
+            using (var content = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                return GetJsonObjectFromAPI<StatusResponse>(new GenericParameters(), endpoint,
+                    HttpMethodType.Delete, content, false, out resultResponse, parseWithNewtonJson: true);
+            }
+        }
+
         /// <summary>Gets an address book location type by its 32-character hexadecimal ID.</summary>
         /// <param name="locationTypeId">The location type ID returned by the API.</param>
         /// <param name="resultResponse">The error response when the ID is invalid or the request fails.</param>
@@ -1897,6 +1920,30 @@ namespace Route4MeSDK
                 resultResponse = BuildErrorResponse(exception);
                 return null;
             }
+        }
+
+        #endregion
+
+        #region Optimization Profile Deletion
+
+        /// <summary>Deletes an optimization profile by ID.</summary>
+        /// <param name="optimizationProfileId">The unescaped ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID is invalid or the request fails.</param>
+        /// <returns>The API's typed status response, or null on failure or a JSON null response.</returns>
+        public StatusResponse DeleteOptimizationProfile(string optimizationProfileId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(optimizationProfileId) || optimizationProfileId == "." || optimizationProfileId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "An optimization profile ID other than a dot segment is required.", nameof(optimizationProfileId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.OptimizationProfiles + "/" + Uri.EscapeDataString(optimizationProfileId);
+            // Supply zero bytes so the generic DELETE path does not serialize a parameter object.
+            using (var content = new ByteArrayContent(Array.Empty<byte>()))
+                return GetJsonObjectFromAPI<StatusResponse>(new GenericParameters(), endpoint,
+                    HttpMethodType.Delete, content, out resultResponse);
         }
 
         #endregion
