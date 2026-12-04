@@ -277,6 +277,22 @@ Replace the IDs with existing contacts from your account. The lookup sends `addr
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The lookup does not modify contacts. These examples do not use the legacy temporary-upload or save-geocoded workflow.
 
+### Upload file bytes through the legacy API
+
+`Route4MeManager.UploadFile` sends the [published multipart POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file.sh) to `https://api.route4me.com/actions/upload/upload.php`. The query contains only `api_key` and `format=json`; the body contains one file part named `strFilename`.
+
+Use a test account and test file bytes for this upload operation:
+
+```csharp
+var upload = route4Me.UploadFile(testFileBytes, "test-addresses.csv", out var error);
+if (string.IsNullOrEmpty(error) && upload?["status"]?.Type == Newtonsoft.Json.Linq.JTokenType.Boolean)
+    Console.WriteLine($"Upload status: {(bool)upload["status"]}");
+```
+
+Supply a nonempty byte array and a file basename without directory separators, quotes or line breaks; blank and dot-segment names are rejected. The SDK does not read a local file, copy the byte array or modify its contents. Keep the array unchanged until the call returns. The upload uses the established five-minute POST deadline and disposes its request content and response.
+
+The complete `JObject` preserves the [published upload response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file_response_sample.txt): `status`, `upload_id`, `type`, `uploaded_url`, `encodings`, `default_map` and any additional fields. Date-like strings remain strings. A returned `status: false` remains a response value. Empty or JSON-null responses return null with an empty error string; input, request and parsing failures return null with a fixed error description. File preview, file geocoding and V5 team-file upload are separate operations.
+
 ### Preview a legacy uploaded file
 
 `Route4MeManager.GetFilePreview` reads an existing legacy upload using the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/preview_file.sh) to `/actions/upload/csv-xls-preview.php`. It sends the manager's API key, the case-sensitive `strUploadID` query field, and `format=json`. Supply the ID returned by the legacy file upload endpoint:
@@ -288,6 +304,18 @@ if (string.IsNullOrEmpty(error) && preview?["sample_csv_data"] is Newtonsoft.Jso
 ```
 
 The complete `JObject` preserves the [published preview response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/preview_file_response_sample.json): `csv_header`, `sample_csv_data`, `sample_parsed_data`, `address_count` and any additional fields. Date-like strings remain strings. JSON null or an empty body returns null with an empty error string; failures return null with a fixed error description. This method does not read a local file or submit an upload or geocoding request.
+
+### Geocode a legacy uploaded file
+
+`Route4MeManager.GeocodeUploadedFile` sends the [published bodyless POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file_geocoding.sh) to `/actions/upload/csv-xls-geocode.php`, with only the manager's `api_key` and the case-sensitive `strUploadID` query field. Supply an existing upload from a test account that you intend to geocode:
+
+```csharp
+var result = route4Me.GeocodeUploadedFile(testUploadId, out var error);
+if (string.IsNullOrEmpty(error) && result != null)
+    Console.WriteLine("The geocoding response was returned.");
+```
+
+The full `JObject` preserves the [published response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/UseCase/PlanningRoute50000Vehicles/upload_file_geocoding_RESPONSE.json), including `optimization_problem_id`, `address_count`, `status` and additional fields. Date-like strings, false values and nulls retain their meanings. The method uses the established five-minute POST timeout, adds no `format` parameter and reads no local file. It does not send multipart data, supply column mappings, poll or save the returned addresses. Empty or JSON-null responses return null with an empty error string; request or parsing failures return null with a fixed error description.
 
 ### Run the legacy save-geocoded address example
 
