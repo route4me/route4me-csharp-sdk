@@ -549,6 +549,34 @@ Set `routeId` to an existing route ID and supply dates as `YYYY-MM-DD`. Date str
 
 Empty or JSON-null responses return null. Invalid route IDs, request failures and malformed JSON set `error`.
 
+### Create a recurring master route
+
+`Route4MeManagerV5.CreateRecurringMasterRoute` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/create_master_route.sh) to `/modules/api/v5.0/recurring-routes/master-routes`. Use an existing route and associated member and vehicle from a test account, with recurrence settings you intend to create:
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["route_id"] = testRouteId,
+    ["route_name"] = "Test recurring route",
+    ["member_id"] = testMemberId,
+    ["vehicle_id"] = testVehicleId,
+    ["name"] = "Test recurrence",
+    ["schedule_blacklist"] = new Newtonsoft.Json.Linq.JArray(),
+    ["schedule"] = testScheduleJson,
+    ["timezone"] = "America/New_York",
+    ["advance_interval"] = testAdvanceInterval,
+    ["advance_schedule_interval_days"] = testAdvanceScheduleIntervalDays,
+    ["sync"] = false
+};
+var result = route4MeV5.CreateRecurringMasterRoute(request, out var error);
+if (error == null && result != null)
+    Console.WriteLine("The API returned a recurring master-route creation response.");
+```
+
+`testScheduleJson` is a JSON **string**, as shown in the [published request body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/create_master_route_data.json). The method sends the caller's object unchanged, including explicit false, zero, null, omitted fields and the supplied schedule representation; the API validates individual fields. The full response retains the [published `status` and `data` object](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/CreateMasterRouteResponse.cs), nested schedule data and additional fields. Empty or JSON-null responses return null, while input, request and JSON errors set `error`. No polling or other API operation follows the POST.
+
+The separate `/modules/api/v5.0/routes/master-route` operation accepts route parameters and addresses; this recurring-route method does not call that endpoint.
+
 ### List V5 route schedule assignments
 
 `Route4MeManagerV5.GetRouteSchedulesList` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules` request from the [current official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/list_route_schedules.sh), using only the manager's API key:
