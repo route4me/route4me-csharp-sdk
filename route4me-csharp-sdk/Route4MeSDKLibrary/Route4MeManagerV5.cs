@@ -2858,6 +2858,53 @@ namespace Route4MeSDK
 
         #region Route Destinations
 
+        /// <summary>Marks one route destination as visited using the published V5 PUT request.</summary>
+        /// <param name="routeId">The route ID, retained as a JSON string.</param>
+        /// <param name="routeDestinationId">The destination ID, retained as a JSON integer.</param>
+        /// <param name="latitude">The visit latitude, retained as a decimal JSON number.</param>
+        /// <param name="longitude">The visit longitude, retained as a decimal JSON number.</param>
+        /// <param name="resultResponse">The error response when validation, the request or parsing fails.</param>
+        /// <returns>The complete updated destination object, or null on failure or an empty/null response.</returns>
+        public JObject MarkRouteDestinationVisited(string routeId, long routeDestinationId,
+            decimal latitude, decimal longitude, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A route ID is required.", nameof(routeId)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["route_id"] = routeId,
+                ["route_destination_id"] = routeDestinationId,
+                ["is_visited"] = true,
+                ["lat"] = latitude,
+                ["lng"] = longitude
+            };
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.RouteDestinations,
+                    HttpMethodType.Put, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Gets a V5 route destination by its numeric ID.</summary>
         /// <param name="id">The integer route destination ID.</param>
         /// <param name="resultResponse">The error response when the request fails.</param>
