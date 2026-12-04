@@ -148,6 +148,8 @@
 
         #region Telematics Platform
 
+        public const string TelematicsConnections = MainHost + "/telematics/connections";
+
         public const string StagingHost = "https://virtserver.swaggerhub.com/Route4Me/telematics-gateway/1.0.0";
 
         public const string TelematicsConnection = StagingHost + "/connections";
