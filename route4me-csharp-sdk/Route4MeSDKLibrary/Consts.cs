@@ -139,6 +139,7 @@
         public const string DriverReview = MainHost + "/driver-reviews";
 
         public const string AccountProfile = MainHost + "/profile-api";
+        public const string AuthHistoryApiConfiguration = MainHost + "/auth-history/apiconf";
         public const string MemberConfigurationSettings = MainHost + "/member-configuration-settings";
         public const string Facilities = MainHost + "/facilities";
         public const string Customers = MainHost + "/customers";
