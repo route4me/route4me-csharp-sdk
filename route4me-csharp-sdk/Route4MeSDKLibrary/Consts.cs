@@ -231,6 +231,7 @@
 
         #endregion
 
+        public const string Notes = MainHost + "/notes";
         public const string CustomNoteTypes = MainHost + "/custom-note-type";
         public const string PodWorkflows = MainHost + "/workflows";
 
