@@ -99,6 +99,7 @@
         public const string OptimizationProfiles = MainHost + "/optimization-profiles";
 
         public const string Routes = MainHost + "/routes";
+        public const string RouteDirections = Routes + "/{routeId}/directions";
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
         public const string RoutesDuplicate = MainHost + "/routes/duplicate";
         public const string RoutesMerge = MainHost + "/routes/merge";
@@ -122,6 +123,7 @@
         public const string DriverReview = MainHost + "/driver-reviews";
 
         public const string AccountProfile = MainHost + "/profile-api";
+        public const string MemberConfigurationSettings = MainHost + "/member-configuration-settings";
         public const string Facilities = MainHost + "/facilities";
         public const string Customers = MainHost + "/customers";
 
