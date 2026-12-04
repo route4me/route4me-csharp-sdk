@@ -935,6 +935,24 @@ if (error == null && note != null)
     Console.WriteLine("The route note was returned.");
 ```
 
+### Create a V5 note on a route
+
+Use `Route4MeManagerV5.CreateNote` with a route and destination from your test account. It sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/create_note.sh) to `/modules/api/v5.0/notes`:
+
+```csharp
+var fields = new Newtonsoft.Json.Linq.JObject
+{
+    ["route_id"] = testRouteId,
+    ["address_id"] = testDestinationId,
+    ["strNoteContents"] = "Test account delivery note"
+};
+var createdNote = route4MeV5.CreateNote(fields, out var error);
+if (error == null && createdNote?["note_id"] != null)
+    Console.WriteLine("The API returned the created route note.");
+```
+
+The [published add-to-route example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/Notes/add_notes_to_route_data.json) shows additional JSON fields that callers can supply. The SDK sends the supplied object directly and returns the complete note, including the note ID, destination and additional fields. An empty or JSON-null response returns null. A null request, HTTP failure or invalid response sets `error`.
+
 ### Read driver review settings by tracking number
 
 `Route4MeManagerV5.GetDriverReviewSettingsByTrackingNumber` uses the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings.sh). It sends the tracking number with the manager's API key and returns the complete response, including the `data` object.
@@ -1064,6 +1082,34 @@ if (error == null && page?["data"] is Newtonsoft.Json.Linq.JArray notes)
 Supply the unescaped destination ID as a string. The [published SDK method](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/NotesManagerV5.cs#L488) supports numeric and hexadecimal IDs; this method preserves the supplied string and encodes it as one path segment. Null, blank and dot-segment IDs are rejected. Optional `page` and `perPage` values must be at least one; pass null to leave either unset. The method requests one page and does not follow pagination automatically.
 
 The complete `JObject` retains `data`, `total`, `current_page`, `last_page`, `per_page` and additional fields. Date-like strings remain strings, and nulls retain their meaning. Empty or JSON-null responses return null without an error; request or parsing failures return null and populate `error`. Existing route-level listing and single-note lookup remain available separately.
+\n### Create and update proof-of-delivery workflows
+
+These operations change workflow configuration. Use a test account and test workflow when trying these examples. `CreatePodWorkflow` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/create_pod_workflow.sh) to `/modules/api/v5.0/workflows`:
+
+```csharp
+var workflow = new Newtonsoft.Json.Linq.JObject
+{
+    ["workflow_id"] = testWorkflowId,
+    ["is_enabled"] = false,
+    ["is_default"] = false,
+    ["title"] = "Test delivery workflow",
+    ["done_actions"] = new Newtonsoft.Json.Linq.JArray(),
+    ["failed_actions"] = new Newtonsoft.Json.Linq.JArray()
+};
+var created = route4MeV5.CreatePodWorkflow(workflow, out var createError);
+if (createError == null && created?["data"] is Newtonsoft.Json.Linq.JObject)
+    Console.WriteLine("Workflow creation response received.");
+```
+
+For an existing test workflow, `UpdatePodWorkflow` sends the [published JSON PUT](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/update_pod_workflow.sh) to `/modules/api/v5.0/workflows/{workflow_guid}`. Pass the intended workflow object and its returned `workflow_guid`, which is distinct from the payload's `workflow_id`:
+
+```csharp
+var updated = route4MeV5.UpdatePodWorkflow(testWorkflowGuid, workflow, out var updateError);
+if (updateError == null && updated?["data"] is Newtonsoft.Json.Linq.JObject)
+    Console.WriteLine("Workflow update response received.");
+```
+
+Both methods preserve the supplied JSON fields, nested actions, explicit false values, nulls and omissions without modifying the caller's object. The API validates workflow fields; the SDK requires a non-null object. Update requires a nonempty, non-dot workflow GUID and encodes it as one path segment. Both return the complete [published `data` envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/PodWorkflows/PodWorkflowResponse.cs), including additional fields. Date-like strings remain strings. Empty or JSON-null responses return null without inventing a success result; request or parsing failures populate the error output.
 
 ### List a page of proof-of-delivery workflows
 
