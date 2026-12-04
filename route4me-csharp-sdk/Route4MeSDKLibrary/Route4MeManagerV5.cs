@@ -3773,6 +3773,34 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Exports a member's tracking history in JSON format.</summary>
+        /// <param name="memberId">The member ID, formatted as an invariant integer.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete JSON export, including all data rows and additional fields.</returns>
+        public JObject ExportMemberTrackingHistory(long memberId, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("format", "json");
+            parameters.ParametersCollection.Add("member_id", memberId.ToString(CultureInfo.InvariantCulture));
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.MemberTrackingHistoryExport,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Get the vehicle profiles, with optional pagination.
         /// </summary>

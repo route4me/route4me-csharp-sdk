@@ -151,6 +151,7 @@
         #region Vehicles
 
         public const string Vehicles = MainHost + "/vehicles";
+        public const string MemberTrackingHistoryExport = MainHost + "/tracking-history/export";
 
         public const string VehicleTemporary = MainHost + "/vehicles/assign";
 
