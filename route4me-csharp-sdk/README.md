@@ -848,6 +848,20 @@ if (error == null && result != null)
 
 The method returns the existing `StatusResponse` type, including a `false` status returned by the API. Invalid or dot-segment IDs, request failures and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
+### Save optimization profile entities
+
+`Route4MeManagerV5.SaveOptimizationProfileEntities` accepts an array of `JObject` entity records and sends [POST /modules/api/v5.0/optimization-profiles/save-entities](https://integrate.route4me.com/reference/update-optimization-profiles). Prepare the intended records in `entitiesToSave` using the documented `guid`, profile `id` and `parts` fields. Each part can include `guid`, `config` and `data` objects:
+
+```csharp
+var saved = route4MeV5.SaveOptimizationProfileEntities(entitiesToSave, out var error);
+if (error == null && saved?.Items != null)
+    Console.WriteLine($"Returned entities: {saved.Items.Length}");
+```
+
+The method wraps the records in an `items` array and leaves the caller's objects and their ownership unchanged. Order, duplicates, nested JSON, explicit null/false/zero values and additional fields are preserved. A null array returns an error before sending a request; empty arrays and individual records are passed to the API for validation.
+
+The result uses `OptimizationProfileEntitiesResponse.Items`, retaining the complete returned entity rows and their parts. Date-like strings remain strings. Empty arrays, missing or null `items`, and null rows retain their meanings. Request or parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error.
+
 ### Delete optimization profile entities
 
 `Route4MeManagerV5.DeleteOptimizationProfileEntities` sends [POST /modules/api/v5.0/optimization-profiles/delete-entities](https://integrate.route4me.com/reference/delete-optimization-profiles). Supply the UUID strings of the profiles intended for deletion:
