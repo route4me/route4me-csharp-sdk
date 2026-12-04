@@ -658,6 +658,32 @@ if (facilities?["data"] is Newtonsoft.Json.Linq.JArray rows)
         Console.WriteLine(facility["facility_alias"]);
 ```
 
+### Temporarily assign a vehicle to a member
+
+`Route4MeManagerV5.AssignVehicleToMember` sends the [current assignment request](https://integrate.route4me.com/reference/create-temporary-vehicle.md) to `POST /modules/api/v5.0/vehicles/assign`. This changes the vehicle's member assignment. Use a test account with an existing test vehicle and member, and choose the intended expiration time in Unix seconds:
+
+```csharp
+var assignment = new VehicleAssignmentRequest
+{
+    VehicleId = vehicleId,
+    AssignedMemberId = memberId,
+    ExpiresAt = expiresAtUnixSeconds,
+    ForceAssignment = false
+};
+var response = route4MeV5.AssignVehicleToMember(assignment, out var error);
+if (error == null)
+{
+    var rows = response as Newtonsoft.Json.Linq.JArray;
+    if (response is Newtonsoft.Json.Linq.JObject envelope)
+        rows = envelope["data"] as Newtonsoft.Json.Linq.JArray;
+    if (rows != null) Console.WriteLine($"Assignment rows returned: {rows.Count}");
+}
+```
+
+`VehicleAssignmentRequest` is in `Route4MeSDK.QueryTypes.V5`. The vehicle ID must contain 32 hexadecimal characters, and both numeric fields are required and nonnegative. Optional `VehicleLicensePlate`, `AcceptingNewTasks` and `ForceAssignment` are omitted when null; explicit false values and an empty plate are preserved. The API validates the assignment's account-specific values and optional plate constraints.
+
+The complete `JToken` retains the current `{data:[...]}` response and the bare array in the [older published vehicle schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/vehicles.json), including multiple rows, nulls and extra fields. Date-like strings remain strings. JSON null is a null-valued token; an empty body returns a null reference. Errors return null and set `error`. The existing `CreateTemporaryVehicle` method and its string-valued request model remain available with their existing behavior.
+
 ### Search vehicles by location
 
 `SearchVehiclesByLocation(VehicleSearchParameters, out ResultResponse)` sends the [documented POST /modules/api/v5.0/vehicles/search](https://integrate.route4me.com/reference/search-vehicle) request with `vehicle_ids`, `lat` and `lng` in its JSON body. The [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/search_vehicles.sh) uses the same endpoint and fields. The method returns complete `JObject[]` rows containing `vehicle`, `vehicleLocation`, `distance` and additional fields; date-like strings remain strings.
