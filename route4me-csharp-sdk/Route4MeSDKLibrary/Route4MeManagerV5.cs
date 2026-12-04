@@ -3878,6 +3878,68 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region POD Workflow Creation and Update
+
+        /// <summary>Creates a proof-of-delivery workflow from the supplied JSON object.</summary>
+        /// <param name="workflow">The workflow fields, sent without adding or removing values.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including the data envelope when supplied.</returns>
+        public JObject CreatePodWorkflow(JObject workflow, out ResultResponse resultResponse)
+        {
+            return SendPodWorkflow(workflow, R4MEInfrastructureSettingsV5.PodWorkflows,
+                HttpMethodType.Post, out resultResponse);
+        }
+
+        /// <summary>Updates a proof-of-delivery workflow identified by its returned workflow GUID.</summary>
+        /// <param name="workflowGuid">A nonempty workflow GUID, encoded as one path segment.</param>
+        /// <param name="workflow">The workflow fields, sent without adding or removing values.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including the data envelope when supplied.</returns>
+        public JObject UpdatePodWorkflow(string workflowGuid, JObject workflow, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(workflowGuid) || workflowGuid == "." || workflowGuid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A workflow GUID other than a dot segment is required.", nameof(workflowGuid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.PodWorkflows + "/" + Uri.EscapeDataString(workflowGuid);
+            return SendPodWorkflow(workflow, endpoint, HttpMethodType.Put, out resultResponse);
+        }
+
+        private JObject SendPodWorkflow(JObject workflow, string endpoint, HttpMethodType method,
+            out ResultResponse resultResponse)
+        {
+            if (workflow == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(workflow)));
+                return null;
+            }
+
+            string json;
+            using (var content = new StringContent(workflow.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, method, content, true,
+                    out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region POD Workflow Listing
 
         /// <summary>Retrieves one page of proof-of-delivery workflows.</summary>
