@@ -808,6 +808,19 @@ string history = route4Me.GetDeviceLocationHistoryRaw(parameters, out string err
 
 The result preserves the response text, including whitespace and line endings. An empty response is an empty string; an HTTP or transport failure returns `null` and sets `error`. Omitting `Format` leaves the API's default in effect. For a typed JSON response, continue using `GetDeviceLocationHistory` with `Format = "json"`.
 
+### Read legacy order updates
+
+`Route4MeManager.GetOrdersUpdates` sends a bodyless `GET /api.v4/orders/changes.php` with the manager's API key and `last_known_ts`, as shown in the [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Orders/get_orders_updates.sh).
+
+```csharp
+long lastKnownTimestamp = 1767225600; // Replace with the last known Unix timestamp in seconds.
+var updates = route4Me.GetOrdersUpdates(lastKnownTimestamp, out var error);
+if (string.IsNullOrEmpty(error) && updates?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Order updates returned: {rows.Count}");
+```
+
+The full response is retained, including the [published `data` rows](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/OrdersUpdatesResponse.cs) with `order_id`, `updated_timestamp` and `EXT_FIELD_custom_data`. String timestamps stay strings, and additional or nested custom data is preserved. The 64-bit input is formatted independently of culture and sent without local range restrictions; the API validates it. Request and parsing failures return null with an error. An empty response or JSON null returns null with an empty error string.
+
 ### Run the legacy activity feed examples
 
 The `Route4MeSDKTest` console project includes `GetActivityFeed` and `GetAnalytics` examples under `Examples/Activities`. Both SDK methods retrieve activity entries from `GET /api.v4/activity_feed.php`; `GetAnalytics` uses the same response type. The existing `GetActivities` example uses `/api/get_activities.php`.
