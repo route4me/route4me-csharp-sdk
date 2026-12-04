@@ -180,6 +180,26 @@ if (page?.Results != null)
 
 Unset properties are omitted; a null request sends `{}`. Empty arrays, explicit false/zero filter values and nested geographic filters retain their JSON shapes. The request object is not changed. The result uses the same `AddressBookContactsPage` as GET pagination, retaining contact JSON rows and page metadata. Request or parsing failures return `null` and set `error`.
 
+### Search selected legacy address-book fields by routing status
+
+`Route4MeManager.SearchAddressBookLocationsByDisplay` sends the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/Addressbook_search_with_display.sh) to `/api.v4/address_book.php` with selected fields and an explicit `all`, `routed` or `unrouted` display filter.
+
+```csharp
+var search = new Route4MeSDK.QueryTypes.AddressBookParameters
+{
+    Query = "Example",
+    Fields = "first_name,address_email",
+    Display = "routed",
+    Offset = 0,
+    Limit = 10
+};
+var result = route4Me.SearchAddressBookLocationsByDisplay(search, out var error);
+if (string.IsNullOrEmpty(error) && result?["results"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Search returned {rows.Count} rows.");
+```
+
+Supply a comma-separated list of fields. Null search text, offset and limit leave those options unset. The complete JSON object retains the selected-field rows, field names, total and additional values. An empty or JSON-null response returns null. If you want full contact records, use `GetAddressBookContacts` with the `Display` parameter.
+
 ### Update one V5 address book contact
 
 `Route4MeManagerV5.UpdateAddressBookContactById` sends the [documented contact write payload](https://integrate.route4me.com/reference/update-address) to the contact's ID path. Include the required address and coordinates, even when changing another field.
