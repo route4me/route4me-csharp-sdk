@@ -1653,6 +1653,17 @@ if (error == null && acknowledgment?.StatusCode == System.Net.HttpStatusCode.Acc
 
 Supply a nonempty `long[]`. ID order, duplicates and numeric values are sent unchanged for server validation. This method sends only `ids`, leaving filename and format selection to the service. HTTP 202 means the job was queued. `AddressBookExportResponse` retains the actual `StatusCode`, original `Location` (or null) and unparsed `RawBody`, including empty bodies. For a queued HTTP 202 response, the method does not request its Location, poll for completion or download a file. The shared client's existing HTTP redirect behavior is unchanged. Missing IDs or request failures return null and set `error`.
 
+To supply an export filename explicitly, use the overload below with contacts from your test account. It follows the JSON body used by the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/export_addresses_by_ids_data.json) and [PHP exporter](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/AddressBook/AddressBook.php):
+
+```csharp
+var acknowledgment = route4MeV5.ExportAddressBookContactsByIds(
+    contactIdsInTestAccount, "example-addresses.csv", out var error);
+if (error == null && acknowledgment?.StatusCode == System.Net.HttpStatusCode.Accepted)
+    Console.WriteLine("The export was queued.");
+```
+
+The filename is sent unchanged beside `ids` in the JSON body; it is not a local file path used by the SDK. No extension or filename query parameter is added. The original overload continues to send only `ids`. Both overloads retain the actual HTTP status, original `Location` and raw body, and do not request the `Location` returned in a queued HTTP 202 acknowledgment.
+
 ### Queue address book updates within selected areas
 
 `UpdateAddressBookContactsByAreas` sends [PUT /modules/api/v5.0/address-book/addresses/update-by-areas](https://integrate.route4me.com/reference/update-addresses-selected-areas) with a JSON `filter` and `data` object. Use this example only with a test account whose contacts inside the selected area are intended for the supplied update:
