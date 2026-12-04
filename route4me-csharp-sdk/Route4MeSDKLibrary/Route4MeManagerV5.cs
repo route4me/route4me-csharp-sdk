@@ -2164,6 +2164,36 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Notes
+
+        /// <summary>Gets a V5 route note by its numeric ID.</summary>
+        /// <param name="noteId">The numeric ID of the note.</param>
+        /// <param name="resultResponse">The error response when the request fails or the JSON is invalid.</param>
+        /// <returns>The complete note response, including any attachment or custom fields.</returns>
+        public JObject GetNote(long noteId, out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.Notes + "/" + noteId.ToString(CultureInfo.InvariantCulture);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Custom Note Types
 
         /// <summary>Creates a custom note type through the V5 API.</summary>
@@ -2418,6 +2448,51 @@ namespace Route4MeSDK
         #endregion
 
         #region Routes
+
+        /// <summary>Inserts breaks into existing routes using the supplied break types and thresholds.</summary>
+        /// <param name="request">Required route IDs, break definitions and replacement choice.</param>
+        /// <param name="resultResponse">The error response when required fields are missing or the request fails.</param>
+        /// <returns>The API status, or null when the request fails or the response is null.</returns>
+        public StatusResponse InsertRouteBreaks(RouteBreaksRequest request, out ResultResponse resultResponse)
+        {
+            if (request == null || request.RouteIds == null || request.Breaks == null ||
+                !request.ReplaceExistingBreaks.HasValue)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "The request must contain route IDs, breaks and a replacement choice.", nameof(request)));
+                return null;
+            }
+
+            var breaks = new JArray();
+            foreach (var definition in request.Breaks)
+            {
+                if (definition == null || definition.Type == null || !definition.Duration.HasValue ||
+                    definition.Parameters == null)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Each break must contain a type, duration and parameters.", nameof(request)));
+                    return null;
+                }
+
+                breaks.Add(new JObject
+                {
+                    ["type"] = definition.Type,
+                    ["duration"] = definition.Duration.Value,
+                    ["params"] = new JArray(definition.Parameters)
+                });
+            }
+
+            var body = new JObject
+            {
+                ["route_id"] = new JArray(request.RouteIds),
+                ["breaks"] = breaks,
+                ["replace_existing_breaks"] = request.ReplaceExistingBreaks.Value
+            };
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                return GetJsonObjectFromAPI<StatusResponse>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.RouteBreaks, HttpMethodType.Post, content,
+                    false, out resultResponse, parseWithNewtonJson: true);
+        }
 
         /// <summary>
         ///     Returns the distinct custom data keys used by routes in the authenticated member's organization.
