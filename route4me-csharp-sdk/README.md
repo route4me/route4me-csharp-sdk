@@ -275,6 +275,17 @@ if (destination != null)
 
 The result is a `Newtonsoft.Json.Linq.JObject` with the API's field names and values, including nested fields, explicit nulls, and date-like strings. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### Retrieve a V5 customer by ID
+
+`GetCustomerById` sends `GET /modules/api/v5.0/customers/{customer_id}` with the SDK's API key. Pass the 32-character hexadecimal ID returned by Route4Me. The method returns the complete customer JSON object. [Customer API reference](https://integrate.route4me.com/reference/get-customer).
+
+```csharp
+var customerId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with an existing customer ID.
+var customer = route4MeV5.GetCustomerById(customerId, out var error);
+if (customer != null)
+    Console.WriteLine(customer["name"]);
+```
+
 ### Predict optimization duration
 
 `GetOptimizationPrediction` posts the existing `OptimizationParameters` to `/api.v4/predict-optimization-time.php`, as used by the [official C# SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L230) and [Java SDK](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/predict/optimization/time/PredictOptimizationTimeManager.java#L28). Supply the route parameters and addresses you want to evaluate.
