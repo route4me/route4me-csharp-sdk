@@ -3033,6 +3033,34 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Listing
+
+        /// <summary>Gets the V5 list of route schedule assignments without filters or pagination parameters.</summary>
+        /// <param name="resultResponse">The error response when the request or JSON is invalid.</param>
+        /// <returns>The complete response object, including data rows and additional server fields.</returns>
+        public JObject GetRouteSchedulesList(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.RecurringRouteSchedules, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Recurring Schedule Lookup
 
         /// <summary>Gets a recurring schedule by its schedule UID.</summary>
@@ -3187,6 +3215,34 @@ namespace Route4MeSDK
                 vehicleCapacityProfileId.ToString(CultureInfo.InvariantCulture);
             var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
                 out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Vehicle Capacity Profile Listing
+
+        /// <summary>Lists vehicle capacity profiles using the API's default page and filters.</summary>
+        /// <param name="resultResponse">The error response when the request or response JSON is invalid.</param>
+        /// <returns>The complete collection object, including data, links and meta without following pagination links.</returns>
+        public JObject ListVehicleCapacityProfiles(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.VehicleCapacityProfiles, HttpMethodType.Get, out resultResponse);
             if (json == null) return null;
 
             try
