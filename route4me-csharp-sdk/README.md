@@ -941,6 +941,22 @@ if (error == null && upload != null)
 
 The response retains processing status, tags and any additional fields supplied by the server.
 
+### Update a V5 team user with JSON
+
+`Route4MeManagerV5.PatchTeamMember` sends the [published JSON PATCH](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/TeamManagement/update_team_user.sh) to `/modules/api/v5.0/team/users/{user_id}`. Use an existing member in an account reserved for testing:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["member_first_name"] = "Test member"
+};
+var result = route4MeV5.PatchTeamMember(testMemberId, changes, out var error);
+if (error == null && result != null)
+    Console.WriteLine("The API returned a team user update response.");
+```
+
+The ID is a `long`, and the API validates its allowed range. Supply only the fields to change; the method preserves omitted fields, explicit false, zero, null and nested JSON without modifying the caller's object. The [current reference](https://integrate.route4me.com/reference/update-user) describes a bare member object, while an [older published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/team-management.json) describes an array. The returned `JToken` retains the actual JSON shape and additional fields, with date-like strings unchanged. Empty responses return null; JSON null remains a JSON-null token. Invalid input, request failures and malformed JSON return null and set `error`. Avoid printing the member payload or returned account details.
+
 ### Filter V5 team users
 
 `Route4MeManagerV5.ListTeamMembers` sends `GET /modules/api/v5.0/team/users` with optional `query`, `drivers_only`, `optimization_problem_id` and `facility_ids` filters. [Team-user list reference](https://integrate.route4me.com/reference/list-users).

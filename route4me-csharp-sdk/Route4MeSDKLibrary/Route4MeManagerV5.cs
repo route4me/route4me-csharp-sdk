@@ -1904,6 +1904,46 @@ namespace Route4MeSDK
             return response;
         }
 
+        /// <summary>Updates a team user with the published application/json PATCH request.</summary>
+        /// <param name="userId">The numeric user ID. The API validates its allowed range.</param>
+        /// <param name="changes">The JSON fields to send unchanged. The API validates individual fields.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON response is invalid.</param>
+        /// <returns>The complete JSON response, retaining object, array and JSON-null values.
+        /// Returns null on failure or an empty response.</returns>
+        public JToken PatchTeamMember(long userId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var request = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                request.ParametersCollection.Add("api_key", _mApiKey);
+            var endpoint = R4MEInfrastructureSettingsV5.TeamUsers + "/" +
+                userId.ToString(CultureInfo.InvariantCulture);
+            string json;
+            using (var content = new StringContent(changes.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(request, endpoint, HttpMethodType.Patch,
+                    content, true, out resultResponse, patchMediaType: "application/json", useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Add an array of skills to the driver.
         /// </summary>
@@ -5917,14 +5957,15 @@ namespace Route4MeSDK
             bool parseWithNewtonJson = false,
             string[] mandatoryFields = null,
             string additionalQuery = null,
-            string patchMediaType = "application/json-patch+json")
+            string patchMediaType = "application/json-patch+json",
+            bool useParameterApiKey = false)
             where T : class
         {
             var response = Task.Run(() =>
             {
                 var value = GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
                     httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields, additionalQuery,
-                    patchMediaType);
+                    patchMediaType, useParameterApiKey);
                 return Tuple.Create(value, error);
             }).GetAwaiter().GetResult();
             resultResponse = response.Item2;
@@ -5940,13 +5981,14 @@ namespace Route4MeSDK
             bool parseWithNewtonJson,
             string[] mandatoryFields,
             string additionalQuery,
-            string patchMediaType)
+            string patchMediaType,
+            bool useParameterApiKey)
             where T : class
         {
             var result = default(T);
             resultResponse = default;
 
-            var parametersURI = optimizationParameters.Serialize(_mApiKey);
+            var parametersURI = optimizationParameters.Serialize(useParameterApiKey ? null : _mApiKey);
             if (!string.IsNullOrEmpty(additionalQuery))
                 parametersURI += (parametersURI.Length > 1 ? "&" : string.Empty) + additionalQuery;
             var uri = new Uri($"{url}{parametersURI}");
