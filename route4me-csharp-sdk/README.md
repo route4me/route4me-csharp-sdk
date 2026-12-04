@@ -834,6 +834,19 @@ if (string.IsNullOrEmpty(error) && users != null)
 
 An empty array is returned as an empty page. JSON null or an empty response body returns null. A failed request or malformed response returns null with an error.
 
+### Upload a V5 team file
+
+`Route4MeManagerV5.UploadTeamFile` sends the file bytes and tag in a multipart request. Use a test account, a test workbook and the tag for that upload in this [published Excel upload example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/UploadFIles/upload_excel_file.bat).
+
+```csharp
+var upload = route4MeV5.UploadTeamFile(
+    File.ReadAllBytes(testWorkbookPath), Path.GetFileName(testWorkbookPath), uploadTag, out var error);
+if (error == null && upload != null)
+    Console.WriteLine("The API returned the team file upload record.");
+```
+
+The response retains processing status, tags and any additional fields supplied by the server.
+
 ### Filter V5 team users
 
 `Route4MeManagerV5.ListTeamMembers` sends `GET /modules/api/v5.0/team/users` with optional `query`, `drivers_only`, `optimization_problem_id` and `facility_ids` filters. [Team-user list reference](https://integrate.route4me.com/reference/list-users).
