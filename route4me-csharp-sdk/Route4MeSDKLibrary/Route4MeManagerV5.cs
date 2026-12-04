@@ -2516,9 +2516,9 @@ namespace Route4MeSDK
             }
 
             var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
-            var body = (JObject)changes.DeepClone();
+            var payload = changes.ToString(Formatting.None);
             string json;
-            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            using (var content = new StringContent(payload, Encoding.UTF8, "application/json"))
             {
                 json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Put,
                     content, true, out resultResponse);
