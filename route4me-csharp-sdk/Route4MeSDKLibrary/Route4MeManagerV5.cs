@@ -1541,6 +1541,25 @@ namespace Route4MeSDK
                 parseWithNewtonJson: true);
         }
 
+        /// <summary>Sets the specified routes to planned status.</summary>
+        /// <param name="routeIds">Route IDs to include in the JSON body. The array is not modified.</param>
+        /// <param name="resultResponse">The error response when the array is null or the request fails.</param>
+        /// <returns>The status collection, or null on failure or a JSON null response.</returns>
+        public PlannedRouteStatusResponse SetPlannedRouteStatus(string[] routeIds, out ResultResponse resultResponse)
+        {
+            if (routeIds == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(routeIds)));
+                return null;
+            }
+
+            var body = new JObject { ["route_ids"] = new JArray(routeIds) };
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                return GetJsonObjectFromAPI<PlannedRouteStatusResponse>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.PlannedRouteStatus, HttpMethodType.Post, content,
+                    false, out resultResponse, parseWithNewtonJson: true);
+        }
+
         /// <summary>Gets the current status of a route.</summary>
         /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
         /// <param name="resultResponse">The error response when the request fails.</param>
@@ -2584,6 +2603,27 @@ namespace Route4MeSDK
 
         #region Facilities
 
+        /// <summary>Lists facilities with optional search and pagination.</summary>
+        /// <param name="options">Optional search text, page number and page size.</param>
+        /// <param name="resultResponse">The error response when the request fails or JSON is invalid.</param>
+        /// <returns>The complete facility collection, including its pagination information.</returns>
+        public JObject GetFacilities(FacilityListOptions options, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (options != null)
+            {
+                if (options.SearchQuery != null) request.ParametersCollection.Add("search_query", options.SearchQuery);
+                if (options.Page.HasValue)
+                    request.ParametersCollection.Add("page", options.Page.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.PerPage.HasValue)
+                    request.ParametersCollection.Add("per_page", options.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.Facilities, HttpMethodType.Get,
+                out resultResponse);
+            return ReadFacilityResponse(json, ref resultResponse);
+        }
+
         /// <summary>Gets a facility by its 32-character hexadecimal ID.</summary>
         /// <param name="facilityId">The facility ID returned by the API.</param>
         /// <param name="resultResponse">The error response when the ID is invalid, the request fails or JSON is invalid.</param>
@@ -2599,6 +2639,11 @@ namespace Route4MeSDK
 
             var endpoint = R4MEInfrastructureSettingsV5.Facilities + "/" + Uri.EscapeDataString(facilityId);
             var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            return ReadFacilityResponse(json, ref resultResponse);
+        }
+
+        private static JObject ReadFacilityResponse(string json, ref ResultResponse resultResponse)
+        {
             if (json == null) return null;
 
             try
@@ -2619,6 +2664,50 @@ namespace Route4MeSDK
         #endregion
 
         #region Teleamtics Platform
+
+        /// <summary>Lists a page of connections from the production V5 telematics API.</summary>
+        /// <param name="parameters">Optional page settings. Null leaves pagination defaults to the API.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>Complete connection JSON rows, or null on failure or an empty/null response.</returns>
+        public JObject[] ListTelematicsConnections(TelematicsConnectionListParameters parameters, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if (parameters.Page.HasValue && parameters.Page.Value < 1)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(parameters), "Page must be at least 1."));
+                    return null;
+                }
+                if (parameters.PerPage.HasValue && (parameters.PerPage.Value < 1 || parameters.PerPage.Value > 100))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(parameters), "PerPage must be between 1 and 100."));
+                    return null;
+                }
+                if (parameters.Page.HasValue)
+                    request.ParametersCollection.Add("page", parameters.Page.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.PerPage.HasValue)
+                    request.ParametersCollection.Add("per_page", parameters.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.TelematicsConnections,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
 
         #region Connection
 

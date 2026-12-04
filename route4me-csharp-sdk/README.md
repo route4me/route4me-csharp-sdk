@@ -246,6 +246,20 @@ if (status != null)
 
 The [response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json) includes the optimization ID, nullable coordinates, and nullable 64-bit Unix epoch times. `Status` remains a string so additional server statuses can be read. Supply the unescaped route ID; the method encodes it as one path segment. Request failures return `null` and set `error`.
 
+### Set routes to planned status
+
+`Route4MeManagerV5.SetPlannedRouteStatus` sends the [published POST request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteStatus/set_planned_route_status.sh) with a JSON `route_ids` array. Call it with routes whose status you intend to change:
+
+```csharp
+var result = route4MeV5.SetPlannedRouteStatus(routeIdsToMarkPlanned, out var error);
+if (error == null && result?.Data != null)
+    foreach (var status in result.Data)
+        if (status != null)
+            Console.WriteLine($"{status.RouteId}: {status.Status}");
+```
+
+The `string[]` input is left unchanged. The returned `PlannedRouteStatusResponse.Data` contains the existing `RouteStatusResponse` model, including nullable coordinates and 64-bit Unix timestamps. A null input array returns an error before sending a request; empty arrays and individual ID values are sent for API validation. HTTP, transport and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
@@ -321,6 +335,22 @@ For retrieval or deletion, replace `42` with the ID of a test vehicle profile. T
 
 The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
 
+### List facilities
+
+`Route4MeManagerV5.GetFacilities` accepts search text, a page number, and a page size. The returned object includes `data`, `total`, `meta`, and `links` when supplied by the server. [API reference](https://integrate.route4me.com/reference/list-facilities).
+
+```csharp
+var facilities = route4MeV5.GetFacilities(new Route4MeSDK.QueryTypes.V5.FacilityListOptions
+{
+    SearchQuery = "Warehouse",
+    Page = 1,
+    PerPage = 25
+}, out var error);
+if (facilities?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    foreach (var facility in rows)
+        Console.WriteLine(facility["facility_alias"]);
+```
+
 ### Retrieve a facility by ID
 
 `Route4MeManagerV5.GetFacility` uses the [documented facility lookup](https://integrate.route4me.com/reference/get-facility) at `GET /modules/api/v5.0/facilities/{facility_id}`.
@@ -332,6 +362,21 @@ if (facility != null)
 ```
 
 Replace the sample ID with an existing facility's 32-character hexadecimal ID. The returned `JObject` retains the complete facility resource, including the coordinate string, integer status, facility-type relations, custom data and additional fields. Date-like strings remain strings. Invalid IDs, request failures and malformed or non-object JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
+### List production V5 telematics connections
+
+`Route4MeManagerV5.ListTelematicsConnections` uses the [documented production list endpoint](https://integrate.route4me.com/reference/list-telematics-connections), `GET /modules/api/v5.0/telematics/connections`, with optional pagination query values and no body.
+
+```csharp
+var connections = route4MeV5.ListTelematicsConnections(
+    new Route4MeSDK.QueryTypes.V5.TelematicsConnectionListParameters { Page = 1, PerPage = 25 }, out var error);
+if (error == null && connections != null)
+    foreach (var connection in connections)
+        if (connection != null)
+            Console.WriteLine($"{connection["id"]}: {connection["name"]}");
+```
+
+Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
 
 ### Autocomplete an address
 

@@ -114,6 +114,7 @@
         public const string RouteCustomDataBulk = MainHost + "/routes/custom-data/bulk";
         public const string RouteStatus = MainHost + "/route-status/{routeId}";
         public const string RouteStatusHistory = RouteStatus + "/history";
+        public const string PlannedRouteStatus = MainHost + "/route-status/planned";
 
         public const string TeamUsers = MainHost + "/team/users";
 
@@ -148,6 +149,8 @@
         #endregion
 
         #region Telematics Platform
+
+        public const string TelematicsConnections = MainHost + "/telematics/connections";
 
         public const string StagingHost = "https://virtserver.swaggerhub.com/Route4Me/telematics-gateway/1.0.0";
 
