@@ -1762,6 +1762,36 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Retrieves the complete V5 team member JSON object by its numeric ID.</summary>
+        /// <param name="userId">The member ID. The API validates its allowed range.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete member object, retaining boolean and numeric response variants.</returns>
+        public JObject GetTeamMemberByIdRaw(long userId, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+            var endpoint = R4MEInfrastructureSettingsV5.TeamUsers + "/" +
+                userId.ToString(CultureInfo.InvariantCulture);
+            var json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Get,
+                null, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Retrieve a team member by the parameter UserId
         /// </summary>
