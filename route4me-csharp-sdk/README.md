@@ -1278,6 +1278,18 @@ if (error == null && deletedCapacityProfile != null)
 
 The method returns the complete `JObject` supplied by the API, including capacity limits, units, timestamps and additional fields. It preserves both the currently documented bare resource and a returned `data` envelope without unwrapping either, and does not manufacture a boolean status. Date-like strings and decimal precision are retained. Request or JSON parsing failures return null and set `error`; an empty body or JSON null returns null without inferring that deletion succeeded. The API validates the integer ID. Existing vehicle-profile operations and sample runner defaults are unchanged.
 
+### Queue an address book export by contact IDs
+
+`Route4MeManagerV5.ExportAddressBookContactsByIds` sends `POST /modules/api/v5.0/address-book/addresses/export` with JSON `{ "ids": [...] }`, using the [published Node operation](https://github.com/route4me/route4me-nodejs-sdk/blob/c36b7e77a67168ad5d75a146567631833bcef875/src/resources/address-book-v5.js#L827) and [official export schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/address-book.json). Select the existing contact IDs you intend to export from your test account:
+
+```csharp
+var acknowledgment = route4MeV5.ExportAddressBookContactsByIds(contactIdsInTestAccount, out var error);
+if (error == null && acknowledgment?.StatusCode == System.Net.HttpStatusCode.Accepted)
+    Console.WriteLine($"Export queued for {contactIdsInTestAccount.Length} supplied IDs.");
+```
+
+Supply a nonempty `long[]`. ID order, duplicates and numeric values are sent unchanged for server validation. This method sends only `ids`, leaving filename and format selection to the service. HTTP 202 means the job was queued. `AddressBookExportResponse` retains the actual `StatusCode`, original `Location` (or null) and unparsed `RawBody`, including empty bodies. It sends one export request and never follows the returned location, polls for completion or downloads a file. Missing IDs or request failures return null and set `error`.
+
 ### Queue address book updates within selected areas
 
 `UpdateAddressBookContactsByAreas` sends [PUT /modules/api/v5.0/address-book/addresses/update-by-areas](https://integrate.route4me.com/reference/update-addresses-selected-areas) with a JSON `filter` and `data` object. Use this example only with a test account whose contacts inside the selected area are intended for the supplied update:
