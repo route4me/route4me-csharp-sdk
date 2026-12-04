@@ -993,6 +993,44 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Order History
+
+        /// <summary>Gets the V5 history of an order, preserving the complete response object.</summary>
+        /// <param name="options">Optional identifiers. Null omits all identifiers; the API validates their combination.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetOrderHistory(OrderHistoryOptions options, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options != null)
+            {
+                if (options.OrderId.HasValue)
+                    parameters.ParametersCollection.Add("order_id", options.OrderId.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.OrderUuid != null) parameters.ParametersCollection.Add("order_uuid", options.OrderUuid);
+                if (options.TrackingNumber != null) parameters.ParametersCollection.Add("tracking_number", options.TrackingNumber);
+            }
+
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.OrdersHistory,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Order Custom User Fields
 
         /// <summary>Returns the order custom user fields defined for the account.</summary>
