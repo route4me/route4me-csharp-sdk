@@ -417,6 +417,39 @@ namespace Route4MeSDK
             return response;
         }
 
+        /// <summary>Finds address book contacts by ID while retaining the complete JSON response.</summary>
+        /// <param name="contactIds">Numeric contact IDs in the requested order. Null omits the optional field; an empty array remains empty.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete response object, including mixed schedule blacklist dates and ranges.</returns>
+        public JObject GetAddressBookContactsByIdsRaw(long[] contactIds, out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (contactIds != null) body["address_ids"] = new JArray(contactIds);
+            var request = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                request.ParametersCollection.Add("api_key", _mApiKey);
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.ContactsFind,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Add an address book contact to database.
         /// </summary>
