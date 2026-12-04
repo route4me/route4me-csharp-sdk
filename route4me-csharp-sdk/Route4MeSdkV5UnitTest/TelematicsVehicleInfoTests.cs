@@ -136,7 +136,7 @@ namespace Route4MeSdkV5UnitTest
         [InlineData("[]")]
         [InlineData("42")]
         [InlineData("false")]
-        [InlineData("{\"token\":\"" + ApiToken + "\",\"vehicle\":\"" + VehicleId + "\"")]
+        [InlineData("{\"token\":\"" + ApiToken + "\",\"vehicle\":\"" + VehicleId + "\",\"broken\":]}")]
         public void InvalidJsonNeverExposesResponseValues(string payload)
         {
             using (var transport = new InfoTransport(payload))
