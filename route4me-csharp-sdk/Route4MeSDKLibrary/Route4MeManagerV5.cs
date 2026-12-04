@@ -3600,6 +3600,42 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Vehicle Capacity Profile Deletion
+
+        /// <summary>Deletes a vehicle capacity profile by its integer ID.</summary>
+        /// <param name="vehicleCapacityProfileId">The capacity profile ID, validated by the API.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete returned capacity profile JSON, without inferring a status or reshaping an envelope.</returns>
+        public JObject DeleteVehicleCapacityProfile(long vehicleCapacityProfileId, out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.VehicleCapacityProfiles + "/" +
+                vehicleCapacityProfileId.ToString(CultureInfo.InvariantCulture);
+            string json;
+            // Explicit empty content prevents the shared DELETE transport from inventing a JSON body.
+            using (var content = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Delete,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Facilities
 
         /// <summary>Lists facilities with optional search and pagination.</summary>

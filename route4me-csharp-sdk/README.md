@@ -1051,6 +1051,18 @@ Replace the route ID, destination ID, barcode and coordinates with test data fro
 
 The example records the current UTC instant in both Unix-second timestamp fields and formats `scanned_at` as `yyyy-MM-dd HH:mm:ss`. It reports a true or false save status, an absent response, or request errors. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The runner's default selection remains unchanged until you select this example.
 
+### Delete a V5 vehicle capacity profile
+
+`DeleteVehicleCapacityProfile` sends the [documented DELETE /modules/api/v5.0/vehicle-capacity-profiles/{id}](https://integrate.route4me.com/reference/delete-vehicle-capacity-profile) request without a JSON body. Use an existing test-account client and replace `42` with the capacity profile intended for deletion:
+
+```csharp
+var deletedCapacityProfile = route4MeV5.DeleteVehicleCapacityProfile(42L, out var error);
+if (error == null && deletedCapacityProfile != null)
+    Console.WriteLine("Capacity profile response received.");
+```
+
+The method returns the complete `JObject` supplied by the API, including capacity limits, units, timestamps and additional fields. It preserves both the currently documented bare resource and a returned `data` envelope without unwrapping either, and does not manufacture a boolean status. Date-like strings and decimal precision are retained. Request or JSON parsing failures return null and set `error`; an empty body or JSON null returns null without inferring that deletion succeeded. The API validates the integer ID. Existing vehicle-profile operations and sample runner defaults are unchanged.
+
 ### Queue address book updates within selected areas
 
 `UpdateAddressBookContactsByAreas` sends [PUT /modules/api/v5.0/address-book/addresses/update-by-areas](https://integrate.route4me.com/reference/update-addresses-selected-areas) with a JSON `filter` and `data` object. Use this example only with a test account whose contacts inside the selected area are intended for the supplied update:
