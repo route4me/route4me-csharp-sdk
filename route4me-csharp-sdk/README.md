@@ -978,6 +978,26 @@ Supply existing IDs from your account and a route date as `YYYY-MM-DD`. Values a
 
 The returned `JObject` retains the [published response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleCopiesResponse.cs): `parent_route_id` and `scheduled_routes` rows containing `schedule_uid`, `child_route_id` and `route_date`, plus any additional fields. Empty arrays, nulls and date strings keep their meanings. Empty or JSON-null responses return null; request and parsing failures set `error`.
 
+### List a page of proof-of-delivery workflows
+
+`Route4MeManagerV5.GetPodWorkflows` makes one bodyless GET to `/modules/api/v5.0/workflows`, matching the [official list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/list_pod_workflows.sh):
+
+```csharp
+var options = new Route4MeSDK.QueryTypes.V5.PodWorkflowListOptions
+{
+    PerPage = 10,
+    SearchQuery = "Example delivery",
+    OrderBy = new[] { new[] { "title", "asc" } }
+};
+var page = route4MeV5.GetPodWorkflows(options, out var error);
+if (error == null && page?["data"] is Newtonsoft.Json.Linq.JArray workflows)
+    Console.WriteLine($"Workflows returned: {workflows.Count}");
+```
+
+The optional query fields are `per_page`, `cursor`, `search_query` and indexed `order_by` field/direction pairs, as published by the [PHP list method](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/PodWorkflows/PodWorkflows.php#L65) and [Node request](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/proof-of-delivery-workflow.js#L82). Pass null options to omit them and use server defaults. Explicit empty cursor/search values and supplied integer page sizes remain intact; sorting pairs preserve their order.
+
+The full `JObject` retains `data`, `next_page_cursor`, `total_items_count`, nested actions and additional fields. Date-like strings remain strings. To request another page, explicitly pass the returned cursor as `Cursor`; this method never fetches it automatically. Empty or JSON-null responses return null without an error; request or JSON failures populate `error`. This read does not change workflows.
+
 ### Read a proof-of-delivery workflow
 
 `Route4MeManagerV5.GetPodWorkflow` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/get_pod_workflow.sh) to `/modules/api/v5.0/workflows/{workflow_guid}`. Supply the returned `workflow_guid`, which is distinct from the workflow's `workflow_id` field. The nonempty GUID is encoded as one path segment; dot segments are rejected.
