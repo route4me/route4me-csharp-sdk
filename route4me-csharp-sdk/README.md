@@ -164,6 +164,19 @@ Replace the IDs with existing contacts from your account. The lookup sends `addr
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The lookup does not modify contacts. These examples do not use the legacy temporary-upload or save-geocoded workflow.
 
+### Run the legacy save-geocoded address example
+
+`Route4MeExamples.SaveGeocodedAddressesToDatabase` calls the existing legacy SDK method with an already available temporary optimization ID containing geocoded addresses. The [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/save_geocoded_addresses.sh) sends `POST /api/address_book/save_geocoded.php` with the API key in the query and a JSON string `optimization_problem_id` in the body, matching this SDK method.
+
+Use a test account and a temporary set of addresses you intend to save. Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Route4MeSDKTest/Program.cs` and replace the empty string with that temporary ID:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.SaveGeocodedAddressesToDatabase);
+object[] executeParams = { "" };
+```
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`. Missing IDs and the all-zero placeholder from the cURL fixture cause the example to return without a request. It does not upload or geocode addresses, discover a temporary ID, or retry a save. Its output reports the existing method's true/false result or request failure without printing the ID, addresses, credentials or raw error text. A false result, including an absent response, does not confirm a save. The SDK request, API behavior and runner's default selection are unchanged.
+
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
 
@@ -437,6 +450,20 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 ```
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
+
+### Retrieve a V5 vehicle capacity profile
+
+`GetVehicleCapacityProfileById` uses the [documented GET /modules/api/v5.0/vehicle-capacity-profiles/{id}](https://integrate.route4me.com/reference/get-vehicle-capacity-profile) endpoint with this client's API key. Replace `42` with an existing capacity profile ID:
+
+```csharp
+var capacityProfile = route4MeV5.GetVehicleCapacityProfileById(42L, out var error);
+if (error == null && capacityProfile != null)
+    Console.WriteLine("Capacity profile received.");
+```
+
+The returned `JObject` preserves the full response, including nullable capacity limits, units, timestamps and additional fields. The current reference describes a bare resource; a `data` envelope returned by the service is also retained as received. Date-like strings stay strings, and decimal values retain their precision. The integer ID is formatted independently of the caller's culture; the API validates its value. Request failures and malformed or non-object JSON return null and set `error`; an empty response or JSON null returns null without an error.
+
+Capacity profiles describe volume, weight, item and revenue limits. The existing `GetVehicleProfileById` method and vehicle-profile models continue to use the separate `/vehicle-profiles` resource.
 
 ### List, create, retrieve, update or delete V5 vehicle profiles
 
