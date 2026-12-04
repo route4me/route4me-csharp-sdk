@@ -3628,13 +3628,33 @@ namespace Route4MeSDK
         public VehicleOrderResponse ExecuteVehicleOrder(VehicleOrderParameters vehOrderParams,
             out ResultResponse resultResponse)
         {
-            var result = GetJsonObjectFromAPI<VehicleOrderResponse>(
+            var result = GetJsonObjectFromAPI<VehicleOrderWireResponse>(
                 vehOrderParams,
                 R4MEInfrastructureSettingsV5.VehicleExecuteOrder,
                 HttpMethodType.Post,
                 out resultResponse);
 
-            return result;
+            return result == null ? null : new VehicleOrderResponse
+            {
+                VehicleId = result.VehicleId ?? result.LegacyVehicleId,
+                OrderId = result.OrderId ?? result.LegacyOrderId
+            };
+        }
+
+        [DataContract]
+        private sealed class VehicleOrderWireResponse
+        {
+            [DataMember(Name = "vehicle_id")]
+            public string VehicleId { get; set; }
+
+            [DataMember(Name = "order_id")]
+            public int? OrderId { get; set; }
+
+            [DataMember(Name = "VehicleId")]
+            public string LegacyVehicleId { get; set; }
+
+            [DataMember(Name = "OrderId")]
+            public int? LegacyOrderId { get; set; }
         }
 
         /// <summary>
