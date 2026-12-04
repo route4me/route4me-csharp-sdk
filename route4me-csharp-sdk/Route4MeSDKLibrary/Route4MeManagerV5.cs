@@ -1653,6 +1653,57 @@ namespace Route4MeSDK
             return urlTemplate.Replace("{routeId}", Uri.EscapeDataString(routeId));
         }
 
+        /// <summary>Gets a page of directions from the V5 route directions endpoint.</summary>
+        /// <param name="routeId">The route's 32-character hexadecimal ID.</param>
+        /// <param name="parameters">Optional cursor and page limit. Null uses the service defaults.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The direction rows and cursor, or null on failure or an empty/null response.</returns>
+        public RouteDirectionsResponse GetRouteDirections(string routeId, RouteDirectionsParameters parameters,
+            out ResultResponse resultResponse)
+        {
+            if (routeId == null || routeId.Length != 32 || !Guid.TryParseExact(routeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal route ID is required.", nameof(routeId)));
+                return null;
+            }
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if (parameters.Cursor.HasValue && parameters.Cursor.Value < 0)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(parameters), "Cursor must be at least 0."));
+                    return null;
+                }
+                if (parameters.Limit.HasValue && (parameters.Limit.Value < 1 || parameters.Limit.Value > 300))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(parameters), "Limit must be between 1 and 300."));
+                    return null;
+                }
+                if (parameters.Cursor.HasValue)
+                    request.ParametersCollection.Add("cursor", parameters.Cursor.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.Limit.HasValue)
+                    request.ParametersCollection.Add("limit", parameters.Limit.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RouteDirections.Replace("{routeId}", Uri.EscapeDataString(routeId));
+            var json = GetStringResponseFromAPI(request, endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<RouteDirectionsResponse>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out ResultResponse resultResponse)
         {
             var result = GetJsonObjectFromAPI<DataObjectRoute[]>(routeParameters,
