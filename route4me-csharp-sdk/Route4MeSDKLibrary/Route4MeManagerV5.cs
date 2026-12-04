@@ -767,6 +767,24 @@ namespace Route4MeSDK
 
         #region Address Book Queued Requests
 
+        /// <summary>Sends the general V5 address-book export request with the supplied options.</summary>
+        /// <param name="addressIds">The IDs to send, or null to omit the IDs property.</param>
+        /// <param name="filename">The filename to send, or null to omit the filename property.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The actual HTTP status, original Location header and raw body.</returns>
+        public AddressBookExportResponse ExportAddressBookContacts(long[] addressIds, string filename,
+            out ResultResponse resultResponse)
+        {
+            var options = new JObject();
+            if (addressIds != null)
+                options.Add("ids", new JArray(addressIds));
+            if (filename != null)
+                options.Add("filename", filename);
+
+            return QueueAddressBookExport(options.ToString(Formatting.None),
+                R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
+        }
+
         /// <summary>Queues an export of the specified address book contact IDs.</summary>
         /// <param name="addressIds">A nonempty array of contact IDs. Values, order and duplicates are retained.</param>
         /// <param name="resultResponse">The error response when the input or request fails.</param>
@@ -782,8 +800,7 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var body = new JObject { ["ids"] = new JArray(addressIds) }.ToString(Formatting.None);
-            return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
+            return ExportAddressBookContacts(addressIds, null, out resultResponse);
         }
 
         /// <summary>Queues an export of the specified address book contact IDs using an explicit filename.</summary>
@@ -807,12 +824,7 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var body = new JObject
-            {
-                ["ids"] = new JArray(addressIds),
-                ["filename"] = filename
-            }.ToString(Formatting.None);
-            return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
+            return ExportAddressBookContacts(addressIds, filename, out resultResponse);
         }
 
         /// <summary>Queues an address book export for contacts matching selected areas.</summary>
