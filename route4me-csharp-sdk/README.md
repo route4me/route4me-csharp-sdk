@@ -893,6 +893,35 @@ Replace the route ID, destination ID, barcode and coordinates with test data fro
 
 The example records the current UTC instant in both Unix-second timestamp fields and formats `scanned_at` as `yyyy-MM-dd HH:mm:ss`. It reports a true or false save status, an absent response, or request errors. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The runner's default selection remains unchanged until you select this example.
 
+### Queue address book deletion within selected areas
+
+`DeleteAddressBookContactsByAreas` sends [DELETE /modules/api/v5.0/address-book/addresses/delete-by-areas](https://integrate.route4me.com/reference/delete-addresses-selected-areas). Use this example only with a test account whose contacts inside the selected area are intended for deletion:
+
+```csharp
+using System.Net;
+using Newtonsoft.Json.Linq;
+
+var filter = new JObject
+{
+    ["selected_areas"] = new JArray(new JObject
+    {
+        ["type"] = "circle",
+        ["value"] = new JObject
+        {
+            ["center"] = new JObject { ["lat"] = 40.7191558m, ["lng"] = -74.0011966m },
+            ["distance"] = 1000
+        }
+    })
+};
+var acknowledgment = route4MeV5.DeleteAddressBookContactsByAreas(filter, out var error);
+if (error == null && acknowledgment?.StatusCode == HttpStatusCode.Accepted)
+    Console.WriteLine("Deletion was queued.");
+```
+
+The filter requires a nonempty `selected_areas` array. Circle, polygon and rectangle area values, and optional `query` and `bounding_box` filters, are sent unchanged inside the request's `filter` property; the caller's object is not modified. The API validates area geometry and other filter values.
+
+HTTP 202 acknowledges queuing, not completed deletion. `AddressBookAreaDeletionResponse` retains the actual `StatusCode`, the returned `Location` header (or null when absent), and the decoded `RawBody` without JSON parsing or whitespace normalization. This method sends one deletion request and does not poll or request the returned location. It does not infer a job ID, completion status or deletion count from the body. Request failures return null and set `error`; a missing location or empty body in a successful response does not trigger another deletion request. Existing SDK transport and sample runner defaults are unchanged.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
