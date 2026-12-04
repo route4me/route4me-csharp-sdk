@@ -2535,6 +2535,48 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Deletion
+
+        /// <summary>Deletes the schedule assignment for the specified route.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete returned status object and metadata, without inferring success from an empty response.</returns>
+        public JObject DeleteRouteSchedule(string routeId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
+            string json;
+            // Explicit empty content prevents the shared DELETE helper from serializing a JSON body.
+            using (var content = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Delete,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Lookup
 
         /// <summary>Gets the recurring schedule assignment for a route.</summary>
