@@ -864,6 +864,16 @@ if (error == null && users != null)
 
 Explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. Each supplied 32-character hexadecimal facility ID is sent as a separate `facility_ids` value. An empty facility ID array omits the filter. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Validation, request and parsing failures return null and set `error`. An empty response array remains empty. JSON null or an empty response returns null without an error.
 
+### Read driver review settings by tracking number
+
+`Route4MeManagerV5.GetDriverReviewSettingsByTrackingNumber` uses the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings.sh). It sends the tracking number with the manager's API key and returns the complete response, including the `data` object.
+
+```csharp
+var settings = route4MeV5.GetDriverReviewSettingsByTrackingNumber(trackingNumber, out var error);
+if (error == null && settings?["data"] != null)
+    Console.WriteLine("Driver review settings were returned.");
+```
+
 ### Read driver review settings for the authenticated member
 
 `Route4MeManagerV5.GetDriverReviewSettingsByMember` sends the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember.sh). The API key identifies the account member; the method takes no member ID and sends no request body.
@@ -1297,6 +1307,19 @@ object[] executeParams = { 0L, new DateTime(2026, 11, 28), new DateTime(2026, 11
 ```
 
 Replace `0L` with a numeric ID from your test account and use dates with track data. The example prints the number of returned points.
+
+### Run the vehicle license-plate lookup example
+
+`Route4MeManagerV5.GetVehicleByLicensePlate` uses the [published V5 lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/Vehicles/get_vehicle_by_license_plate.bat), `GET /modules/api/v5.0/vehicles/license` with `vehicle_license_plate`. The [official vehicle schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/vehicles.json) returns a bare vehicle; the SDK also accepts the existing `data.vehicle` envelope. Both shapes populate the unchanged `VehicleResponse.Data.Vehicle` model using the SDK's DataContract serializer. The existing model exposes its reduced vehicle fields; additional server fields, including `profile`, are not added to that public model.
+
+Configure the runner's existing `actualApiKey` setting in `Route4MeSDKTest/appsettings.json`. Replace the placeholder below with a plate from your test account, then set these variables in `Route4MeSDKTest/Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetVehicleByLicensePlate);
+object[] executeParams = new object[] { "REPLACE_WITH_LICENSE_PLATE" };
+```
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The guarded example only reports whether a vehicle was returned. It does not print the plate, vehicle details or errors containing request values. Existing lookup validation, query controls and wrapped-response behavior remain unchanged.
 
 ### Run the latest vehicle locations example
 
