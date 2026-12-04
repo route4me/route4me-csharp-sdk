@@ -18,6 +18,7 @@
         public const string RouteHost = MainHost + "/api.v4/route.php";
         public const string SetGpsHost = MainHost + "/track/set.php";
         public const string GetUsersHost = MainHost + "/api.v4/user.php";
+        public const string ViewMemberUsers = MainHost + "/api/member/view_users.php";
         public const string UserAuthentication = MainHost + "/actions/authenticate.php";
         public const string ValidateSession = MainHost + "/datafeed/session/validate_session.php";
         public const string UserRegistration = MainHost + "/actions/register_action.php";
@@ -128,6 +129,7 @@
         public const string PlannedRouteStatus = MainHost + "/route-status/planned";
 
         public const string RecurringSchedules = MainHost + "/recurring-routes/schedules";
+        public const string ScheduledRouteCopyStatus = MainHost + "/recurring-routes/scheduled-routes/is-copy";
 
         public const string TeamUsers = MainHost + "/team/users";
 

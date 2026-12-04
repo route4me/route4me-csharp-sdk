@@ -3189,6 +3189,44 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Scheduled Route Copy Status
+
+        /// <summary>Reads whether a scheduled route was copied without changing its schedule.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete JSON value, preserving both boolean and status-object responses.</returns>
+        /// <remarks>JSON null is retained as a null-valued token. An empty response returns null.</remarks>
+        public JToken GetScheduledRouteCopyStatus(string routeId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.ScheduledRouteCopyStatus + "/" + Uri.EscapeDataString(routeId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Avoidance Zones
 
         /// <summary>Retrieve V5 avoidance zones, optionally restricted to an area.</summary>
