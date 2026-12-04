@@ -260,6 +260,19 @@ if (error == null && result?.Data != null)
 
 The `string[]` input is left unchanged. The returned `PlannedRouteStatusResponse.Data` contains the existing `RouteStatusResponse` model, including nullable coordinates and 64-bit Unix timestamps. A null input array returns an error before sending a request; empty arrays and individual ID values are sent for API validation. HTTP, transport and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
+### Read a page of V5 route directions
+
+`Route4MeManagerV5.GetRouteDirections` uses the [documented V5 directions endpoint](https://integrate.route4me.com/reference/list-route-directions), `GET /modules/api/v5.0/routes/{route_id}/directions`:
+
+```csharp
+var page = route4MeV5.GetRouteDirections(routeId,
+    new Route4MeSDK.QueryTypes.V5.RouteDirectionsParameters { Cursor = 0, Limit = 100 }, out var error);
+if (error == null && page != null)
+    Console.WriteLine($"Rows: {page.Data?.Length ?? 0}; cursor: {page.Cursor}");
+```
+
+Supply an existing route's 32-character hexadecimal ID. Pass null parameters or leave a property null to use service defaults. An explicit cursor must be at least zero, and the limit must be from 1 through 300. `RouteDirectionsResponse` exposes the nullable 64-bit cursor and complete `JObject` rows, retaining direction text, destination identifiers, coordinates, status strings, depot flags and additional fields. Date-like strings remain strings. This method returns one page without fetching more pages; the example prints only the row count and cursor. The existing V4 `GetRoute` directions flag keeps its current behavior.
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
