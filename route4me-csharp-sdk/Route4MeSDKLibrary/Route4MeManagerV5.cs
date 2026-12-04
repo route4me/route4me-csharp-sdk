@@ -4208,13 +4208,72 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var result = GetJsonObjectFromAPI<VehicleResponse>(
+            var json = GetStringResponseFromAPI(
                 vehicleParams,
                 R4MEInfrastructureSettingsV5.VehicleLicense,
                 HttpMethodType.Get,
                 out resultResponse);
 
-            return result;
+            if (json == null) return null;
+            try
+            {
+                var bytes = Encoding.UTF8.GetBytes(json);
+                using (var stream = new MemoryStream(bytes))
+                {
+                    // Keep the original serializer and wrapped response semantics.
+                    var result = stream.ReadObject<VehicleResponse>();
+                    if (result == null || result.Data != null || !HasBareVehicleLicenseFields(bytes))
+                        return result;
+
+                    stream.Position = 0;
+                    result.Data = new DataVehicle { Vehicle = stream.ReadObject<VehicleReduced>() };
+                    return result;
+                }
+            }
+            catch (Exception exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        private static bool HasBareVehicleLicenseFields(byte[] json)
+        {
+            // Use the same JSON reader and quotas as DataContractJsonSerializer.
+            // Inspect names only: values still reach the typed reader unchanged.
+            using (var reader = System.Runtime.Serialization.Json.JsonReaderWriterFactory.CreateJsonReader(
+                json, System.Xml.XmlDictionaryReaderQuotas.Max))
+            {
+                reader.MoveToContent();
+                if (reader.GetAttribute("type") != "object") return false;
+                reader.ReadStartElement();
+                var hasVehicleField = false;
+                while (reader.MoveToContent() == System.Xml.XmlNodeType.Element)
+                {
+                    // An explicit legacy envelope, including data:null, takes precedence.
+                    if (reader.LocalName == "data") return false;
+                    switch (reader.LocalName)
+                    {
+                        case "vehicle_id":
+                        case "vehicle_alias":
+                        case "vehicle_vin":
+                        case "vehicle_license_plate":
+                        case "vehicle_make":
+                        case "vehicle_model_year":
+                        case "vehicle_model":
+                        case "vehicle_year_acquired":
+                        case "vehicle_cost_new":
+                        case "purchased_new":
+                        case "license_start_date":
+                        case "license_end_date":
+                        case "is_operational":
+                            hasVehicleField = true;
+                            break;
+                    }
+                    reader.Skip();
+                }
+                return hasVehicleField;
+            }
         }
 
         /// <summary>Searches the specified vehicles by location and retains each complete response row.</summary>
