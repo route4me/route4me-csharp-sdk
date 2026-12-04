@@ -1541,6 +1541,76 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Customer Writes
+
+        /// <summary>Creates a V5 customer from the supplied JSON fields.</summary>
+        /// <param name="customer">The customer body, including string name and integer accountable_person_id.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The complete created customer object, or null on failure or an empty/null response.</returns>
+        public JObject CreateCustomer(JObject customer, out ResultResponse resultResponse)
+        {
+            if (customer == null || customer["name"]?.Type != JTokenType.String ||
+                customer["accountable_person_id"]?.Type != JTokenType.Integer)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A customer body with a string name and integer accountable_person_id is required.", nameof(customer)));
+                return null;
+            }
+
+            return SendCustomerWriteRequest(customer, R4MEInfrastructureSettingsV5.Customers,
+                HttpMethodType.Post, out resultResponse);
+        }
+
+        /// <summary>Updates a V5 customer using only the supplied JSON fields.</summary>
+        /// <param name="customerId">The existing customer's 32-character hexadecimal ID.</param>
+        /// <param name="customer">The update body. Omitted properties are not added.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The complete updated customer object, or null on failure or an empty/null response.</returns>
+        public JObject UpdateCustomer(string customerId, JObject customer, out ResultResponse resultResponse)
+        {
+            if (customerId == null || customerId.Length != 32 || !Guid.TryParseExact(customerId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal customer ID is required.", nameof(customerId)));
+                return null;
+            }
+            if (customer == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(customer)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Customers + "/" + Uri.EscapeDataString(customerId);
+            return SendCustomerWriteRequest(customer, endpoint, HttpMethodType.Put, out resultResponse);
+        }
+
+        private JObject SendCustomerWriteRequest(JObject customer, string endpoint, HttpMethodType method,
+            out ResultResponse resultResponse)
+        {
+            string json;
+            using (var content = new StringContent(customer.DeepClone().ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, method,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Custom Note Types
 
         /// <summary>Retrieves all custom note types using the V5 API.</summary>

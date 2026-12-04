@@ -320,6 +320,37 @@ if (destination != null)
 
 The result is a `Newtonsoft.Json.Linq.JObject` with the API's field names and values, including nested fields, explicit nulls, and date-like strings. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### Create and update V5 customers
+
+`CreateCustomer` sends the [customer creation request](https://integrate.route4me.com/reference/create-customer), `POST /modules/api/v5.0/customers`. Supply the required string `name` and integer `accountable_person_id`:
+
+```csharp
+var customer = new Newtonsoft.Json.Linq.JObject
+{
+    ["name"] = "Delivery customer",
+    ["accountable_person_id"] = accountablePersonId,
+    ["status"] = 1
+};
+var created = route4MeV5.CreateCustomer(customer, out var error);
+if (error == null && created != null)
+    Console.WriteLine("Customer created.");
+```
+
+Use an existing member's ID for `accountablePersonId`. Each successful creation adds a new customer. The [update request](https://integrate.route4me.com/reference/update-customer) uses `PUT /modules/api/v5.0/customers/{customer_id}` and accepts partial fields:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["external_id"] = Newtonsoft.Json.Linq.JValue.CreateNull(),
+    ["status"] = 0
+};
+var updated = route4MeV5.UpdateCustomer(customerId, changes, out var error);
+if (error == null && updated != null)
+    Console.WriteLine("Customer updated.");
+```
+
+Set `customerId` to the existing customer's 32-character hexadecimal ID. Update does not require the creation fields; an empty object is passed to the API for validation. Both methods leave the caller's JSON unchanged and preserve explicit null, zero, false and nested values. Customer `status` is an integer (`0` or `1`). The returned `JObject` retains the complete customer resource, including contacts, contracts, facility details and additional fields; date-like strings remain strings. Validation, request or parsing failures return null and set `error`; an empty response or JSON null returns null without an error.
+
 ### Retrieve a V5 customer by ID
 
 `GetCustomerById` sends `GET /modules/api/v5.0/customers/{customer_id}` with the SDK's API key. Pass the 32-character hexadecimal ID returned by Route4Me. The method returns the complete customer JSON object. [Customer API reference](https://integrate.route4me.com/reference/get-customer).
