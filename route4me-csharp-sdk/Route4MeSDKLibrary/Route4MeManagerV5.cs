@@ -2318,6 +2318,59 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Destination Note Listing
+
+        /// <summary>Gets one page of V5 notes associated with a route destination.</summary>
+        /// <param name="routeDestinationId">The nonempty numeric or hexadecimal destination ID as a string.</param>
+        /// <param name="page">An optional page number of at least one. Null leaves it unset.</param>
+        /// <param name="perPage">An optional page size of at least one. Null leaves it unset.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete note collection and pagination metadata. No additional pages are requested.</returns>
+        public JObject GetNotesByDestination(string routeDestinationId, int? page, int? perPage,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeDestinationId) ||
+                routeDestinationId == "." || routeDestinationId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A destination ID other than a dot segment is required.", nameof(routeDestinationId)));
+                return null;
+            }
+            if ((page.HasValue && page.Value < 1) || (perPage.HasValue && perPage.Value < 1))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(
+                    page.HasValue && page.Value < 1 ? nameof(page) : nameof(perPage),
+                    "Page and per-page values must be at least one when supplied."));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (page.HasValue)
+                parameters.ParametersCollection.Add("page", page.Value.ToString(CultureInfo.InvariantCulture));
+            if (perPage.HasValue)
+                parameters.ParametersCollection.Add("per_page", perPage.Value.ToString(CultureInfo.InvariantCulture));
+            var endpoint = R4MEInfrastructureSettingsV5.Notes + "/destination/" +
+                Uri.EscapeDataString(routeDestinationId);
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Custom Note Types
 
         /// <summary>Creates a custom note type through the V5 API.</summary>
