@@ -161,6 +161,18 @@ if (updated != null)
 
 Replace the ID, address and coordinates with the intended contact's values. Missing `address_1`, `cached_lat` or `cached_lng` properties are rejected locally; the API validates their values. Caller JSON is unchanged, including explicit false, zero, null and nested fields. The result is the complete contact JSON object, including facilities and additional fields. Failures return `null` and set `error`.
 
+### Read an asynchronous address-book job result
+
+`Route4MeManagerV5.GetAddressBookJobResult` sends the [official result request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/get_address_job_result.sh): bodyless `GET /modules/api/v5.0/address-book/addresses/job-tracker/result/{job_id}` with the manager's API key. Supply the unescaped job ID from the operation that created the job:
+
+```csharp
+var result = route4MeV5.GetAddressBookJobResult(jobId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Address-book job result received.");
+```
+
+The full `JObject` preserves the published `status` value and any additional result fields. False remains false; empty or JSON-null responses return null without an inferred status. Blank or dot-segment IDs, request failures and parsing failures set `error`. The method makes one result request and does not poll job status or follow a job-status workflow.
+
 ### Run the V5 address book examples
 
 The examples in `Route4MeSDKTest/Examples/API5/AddressBookContact` use the existing V5 methods. Set `actualApiKey` in that project's local `appsettings.json`, then select one method in `Route4MeSDKTest/Program.cs`:
