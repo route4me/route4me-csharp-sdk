@@ -3718,8 +3718,10 @@ namespace Route4MeSDK
             try
             {
                 var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
                 parameters.ParametersCollection.Add("format", "json");
-                var uri = new Uri(R4MEInfrastructureSettings.FileUpload + parameters.Serialize(_mApiKey));
+                var uri = new Uri(R4MEInfrastructureSettings.FileUpload + parameters.Serialize());
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 using (var body = new MultipartFormDataContent())
                 using (var file = new ByteArrayContent(contents))
