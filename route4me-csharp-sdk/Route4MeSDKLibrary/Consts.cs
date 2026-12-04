@@ -109,6 +109,7 @@
         public const string RoutesPaginate = MainHost + "/routes/paginate";
         public const string RoutesFallbackPaginate = MainHost + "/routes/fallback/paginate";
         public const string RoutesFallbackDatatable = MainHost + "/routes/fallback/datatable";
+        public const string RecurringRouteSchedules = MainHost + "/recurring-routes/route-schedules";
         public const string RoutesFallback = MainHost + "/routes/fallback";
         public const string RoutesReindexCallback = MainHost + "/routes/reindex-callback";
         public const string RoutesDatatable = MainHost + "/routes/datatable";

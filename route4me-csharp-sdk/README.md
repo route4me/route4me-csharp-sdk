@@ -354,6 +354,20 @@ var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5
 
 For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
 
+### Read a route's recurring schedule assignment
+
+`Route4MeManagerV5.GetRouteSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule.sh), using the manager's API key:
+
+```csharp
+var routeSchedule = route4MeV5.GetRouteSchedule(routeId, out var error);
+if (error == null && routeSchedule != null)
+    Console.WriteLine("Route schedule response received.");
+```
+
+Set `routeId` to an existing route ID from your account. The complete `JObject` retains the [documented `data` envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleResponse.cs): route ID and name, assigned schedule UID, member ID, vehicle ID and the nested schedule definition. `GetSchedule` instead looks up a schedule definition by its UID. This method preserves nulls, date strings and additional fields without unwrapping either the assignment or nested schedule.
+
+Empty or JSON-null responses return null. Invalid IDs, request failures and malformed JSON set `error`. This read does not assign or modify a schedule and does not change other route methods or sample runner defaults.
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
