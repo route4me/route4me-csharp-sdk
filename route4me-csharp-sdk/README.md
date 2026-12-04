@@ -49,6 +49,23 @@ if (error == null && settings != null)
 
 The full response is returned as a `JObject`. Current documentation uses `status` while the published cURL response uses `result`; both remain separate wire fields, with the `data` rows and additional values preserved. Request and parsing failures return `null` and set `error`; JSON `null` or an empty response returns `null` without an error. The example deliberately avoids logging returned settings or values.
 
+### List or update V4 member configuration settings
+
+`Route4MeManager.GetConfigurationData(null, out var error)` lists all settings using `GET /api.v4/configuration-settings.php`. Pass `MemberConfigurationParameters` with a `ConfigKey` to read one setting. Check the response's `Result` and read its `Data` for the returned entries.
+
+`Route4MeManager.UpdateConfigurationKey` sends `ConfigKey` and `ConfigValue` as JSON using `PUT /api.v4/configuration-settings.php`. The response contains the result and the number of affected entries. [Published Go SDK operations](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/users/users.go#L172-L180).
+
+```csharp
+var update = new Route4MeSDK.QueryTypes.MemberConfigurationParameters
+{
+    ConfigKey = "EXAMPLE_SETTING", // Replace with an existing setting in a test account.
+    ConfigValue = "example"
+};
+var result = route4Me.UpdateConfigurationKey(update, out var error);
+if (string.IsNullOrEmpty(error) && result?.Result == "OK")
+    Console.WriteLine($"Updated settings: {result.Affected}");
+```
+
 ### HTTP client compatibility
 
 The package includes `netstandard2.0` and `netcoreapp3.1` assemblies with the same public API. NuGet selects the latter for .NET Core 3.1 and .NET 5 or later; .NET Framework and earlier compatible runtimes continue to use the .NET Standard assembly.
