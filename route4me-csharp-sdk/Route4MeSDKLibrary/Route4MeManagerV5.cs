@@ -1049,6 +1049,34 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Auth History API Configuration
+
+        /// <summary>Gets the V5 API capabilities and preferences using this client's API key.</summary>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete configuration object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetAuthHistoryApiConfiguration(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.AuthHistoryApiConfiguration, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Account Profile
 
         /// <summary>
