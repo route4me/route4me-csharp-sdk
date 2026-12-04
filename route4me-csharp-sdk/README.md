@@ -368,6 +368,18 @@ Set `routeId` to an existing route ID and supply dates as `YYYY-MM-DD`. Date str
 
 Empty or JSON-null responses return null. Invalid route IDs, request failures and malformed JSON set `error`.
 
+### List V5 route schedule assignments
+
+`Route4MeManagerV5.GetRouteSchedulesList` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules` request from the [current official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/list_route_schedules.sh), using only the manager's API key:
+
+```csharp
+var schedules = route4MeV5.GetRouteSchedulesList(out var error);
+if (error == null && schedules?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Route schedule assignments returned: {rows.Count}");
+```
+
+The complete `JObject` retains the [published `data` envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleList.cs). Each assignment can include `member_id`, `schedule_uid`, `route_id` and `vehicle_id`; additional fields, nulls and date strings remain intact. This method supplies no filter or pagination parameters and makes one request. Empty arrays remain empty, while empty or JSON-null responses return null. Request and parsing failures set `error`.
+
 ### Read a route's recurring schedule assignment
 
 `Route4MeManagerV5.GetRouteSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule.sh), using the manager's API key:
