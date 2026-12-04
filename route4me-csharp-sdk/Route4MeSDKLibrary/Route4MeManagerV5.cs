@@ -2173,8 +2173,34 @@ namespace Route4MeSDK
         public JObject GetNote(long noteId, out ResultResponse resultResponse)
         {
             var endpoint = R4MEInfrastructureSettingsV5.Notes + "/" + noteId.ToString(CultureInfo.InvariantCulture);
-            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint,
-                HttpMethodType.Get, out resultResponse);
+            return ReadRouteNoteResponse(endpoint, HttpMethodType.Get, null, out resultResponse);
+        }
+
+        /// <summary>Deletes a V5 route note by its ID.</summary>
+        /// <param name="noteId">The numeric or opaque note ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or response is invalid.</param>
+        /// <returns>The complete deletion result, including any status and note ID fields.</returns>
+        public JObject DeleteNote(string noteId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(noteId) || noteId == "." || noteId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A note ID other than a dot segment is required.", nameof(noteId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Notes + "/" + Uri.EscapeDataString(noteId);
+            using (var empty = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                return ReadRouteNoteResponse(endpoint, HttpMethodType.Delete, empty, out resultResponse);
+            }
+        }
+
+        private JObject ReadRouteNoteResponse(string endpoint, HttpMethodType method, HttpContent content,
+            out ResultResponse resultResponse)
+        {
+            var json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, method, content,
+                true, out resultResponse);
             if (json == null) return null;
 
             try
