@@ -2252,6 +2252,42 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Driver Review Listing
+
+        /// <summary>Lists driver reviews while retaining the complete pagination and response fields.</summary>
+        /// <param name="options">Optional page size, page number and date window. Null uses the API defaults.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete JSON object, including data, simple_pagination and total.</returns>
+        public JObject ListDriverReviews(DriverReviewListOptions options, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options?.Page != null)
+                parameters.ParametersCollection.Add("page", options.Page.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.PerPage != null)
+                parameters.ParametersCollection.Add("per_page", options.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.Start != null) parameters.ParametersCollection.Add("start", options.Start);
+            if (options?.End != null) parameters.ParametersCollection.Add("end", options.End);
+
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.DriverReview,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Driver Review
 
         /// <summary>Gets driver review settings for the member authenticated by the API key.</summary>
