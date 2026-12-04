@@ -783,10 +783,29 @@ namespace Route4MeSDK
             }
 
             var body = new JObject { ["ids"] = new JArray(addressIds) }.ToString(Formatting.None);
+            return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
+        }
+
+        /// <summary>Queues an address book export for contacts matching selected areas.</summary>
+        /// <param name="filter">The filter object, including a nonempty selected_areas array.</param>
+        /// <param name="resultResponse">The error response when the input or request fails.</param>
+        /// <returns>The HTTP acknowledgment. An HTTP 202 response retains the original status-checker location.</returns>
+        public AddressBookExportResponse ExportAddressBookContactsByAreas(JObject filter,
+            out ResultResponse resultResponse)
+        {
+            if (!ValidateAddressBookSelectedAreas(filter, out resultResponse)) return null;
+
+            var body = new JObject { ["filter"] = filter.DeepClone() }.ToString(Formatting.None);
+            return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExportByAreas, out resultResponse);
+        }
+
+        private AddressBookExportResponse QueueAddressBookExport(string body, string endpoint,
+            out ResultResponse resultResponse)
+        {
             var response = Task.Run(() =>
             {
                 var value = SendAddressBookQueuedRequestCore<AddressBookExportResponse>(body,
-                    R4MEInfrastructureSettingsV5.ContactsExport, HttpMethod.Post,
+                    endpoint, HttpMethod.Post,
                     (status, location, rawBody) => new AddressBookExportResponse(status, location, rawBody),
                     out var error);
                 return Tuple.Create(value, error);
