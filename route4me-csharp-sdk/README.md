@@ -902,6 +902,16 @@ if (error == null && users != null)
 
 Explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. Each supplied 32-character hexadecimal facility ID is sent as a separate `facility_ids` value. An empty facility ID array omits the filter. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Validation, request and parsing failures return null and set `error`. An empty response array remains empty. JSON null or an empty response returns null without an error.
 
+### Read a V5 route note
+
+`Route4MeManagerV5.GetNote` uses the [published V5 note request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_note.sh) to read one note by its numeric ID. The response keeps the full note, including any additional fields.
+
+```csharp
+var note = route4MeV5.GetNote(noteId, out var error);
+if (error == null && note != null)
+    Console.WriteLine("The route note was returned.");
+```
+
 ### Read driver review settings by tracking number
 
 `Route4MeManagerV5.GetDriverReviewSettingsByTrackingNumber` uses the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings.sh). It sends the tracking number with the manager's API key and returns the complete response, including the `data` object.
@@ -1657,6 +1667,42 @@ if (error == null && result != null)
 ```
 
 Supply the unescaped route ID. The complete `JToken` retains the response without deriving a status: the [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json) describes a boolean, while the [published PHP operation](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/RecurringRoutes/Schedules.php#L428) reads an object's `status` field. Both forms, additional object fields and false values remain intact. Date-like strings remain strings. JSON null is a null-valued token; an empty response is a null reference. Invalid IDs, request failures and malformed JSON set `error`. The method uses only the cURL endpoint above and does not create copies or change a schedule.
+
+### Insert breaks into a test route
+
+`Route4MeManagerV5.InsertRouteBreaks` sends the required route IDs, break definitions and replacement choice to `POST /modules/api/v5.0/route-breaks`. This changes existing routes; use an API key and route belonging to a test account. The following example inserts a 900-second break after seven locations and retains existing breaks:
+
+```csharp
+var manager = new Route4MeManagerV5(testAccountApiKey);
+var request = new Route4MeSDK.QueryTypes.V5.RouteBreaksRequest
+{
+    RouteIds = new[] { "existing-test-route-id" },
+    Breaks = new[]
+    {
+        new Route4MeSDK.QueryTypes.V5.RouteBreakDefinition
+        {
+            Type = "certain_number_of_locations",
+            Duration = 900,
+            Parameters = new long[] { 7 }
+        }
+    },
+    ReplaceExistingBreaks = false
+};
+var result = manager.InsertRouteBreaks(request, out var error);
+Console.WriteLine(error == null && result != null && result.status
+    ? "Route breaks inserted." : "Route breaks were not confirmed.");
+```
+
+For each of the four modes, use the corresponding `Type` and `Parameters` below in the same request. `Duration` is in seconds. For multiple routes, supply the corresponding thresholds in route order.
+
+| Example | `Type` | `Parameters` |
+| --- | --- | --- |
+| After seven locations | `certain_number_of_locations` | `new long[] { 7 }` |
+| After 30 minutes of travel | `certain_number_of_travel_time` | `new long[] { 1800 }` |
+| After one hour of service | `certain_number_of_service_time` | `new long[] { 3600 }` |
+| After one hour of total elapsed time | `certain_number_of_total_elapsed_time` | `new long[] { 3600 }` |
+
+The method preserves the supplied arrays and integer values and leaves value validation to the API. `ReplaceExistingBreaks` is required: both `false` and `true` are sent explicitly. The returned `status` preserves the API's boolean result.
 
 ### Run the route datatable configuration examples
 
