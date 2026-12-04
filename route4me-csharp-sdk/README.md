@@ -1038,6 +1038,36 @@ Replace the route ID, destination ID, barcode and coordinates with test data fro
 
 The example records the current UTC instant in both Unix-second timestamp fields and formats `scanned_at` as `yyyy-MM-dd HH:mm:ss`. It reports a true or false save status, an absent response, or request errors. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The runner's default selection remains unchanged until you select this example.
 
+### Queue address book updates within selected areas
+
+`UpdateAddressBookContactsByAreas` sends [PUT /modules/api/v5.0/address-book/addresses/update-by-areas](https://integrate.route4me.com/reference/update-addresses-selected-areas) with a JSON `filter` and `data` object. Use this example only with a test account whose contacts inside the selected area are intended for the supplied update:
+
+```csharp
+using System.Net;
+using Newtonsoft.Json.Linq;
+
+var filter = new JObject
+{
+    ["selected_areas"] = new JArray(new JObject
+    {
+        ["type"] = "circle",
+        ["value"] = new JObject
+        {
+            ["center"] = new JObject { ["lat"] = 40.7191558m, ["lng"] = -74.0011966m },
+            ["distance"] = 1000
+        }
+    })
+};
+var changes = new JObject { ["first_name"] = "Updated example" };
+var acknowledgment = route4MeV5.UpdateAddressBookContactsByAreas(filter, changes, out var error);
+if (error == null && acknowledgment?.StatusCode == HttpStatusCode.Accepted)
+    Console.WriteLine($"Queued update fields: {changes.Count}");
+```
+
+The printed count is the number of supplied update fields. HTTP 202 means the job was queued. `AddressBookAreaUpdateResponse` retains the actual `StatusCode`, exact `Location` header (or null when absent) and decoded `RawBody` without JSON parsing or whitespace normalization. The method does not poll or request that location, and does not infer job completion or an affected-contact count.
+
+A nonempty `selected_areas` array and a non-null changes object are required. An empty changes object is sent for API validation. Optional `query` and `bounding_box` filters, nested arrays, date strings, explicit nulls, false and zero values are preserved; omitted fields remain omitted. Both caller objects retain their values and ownership. The API validates the supplied field values and geometry. Request failures return null and set `error`; a successful empty body or missing location remains an acknowledgment. Existing selected-area deletion behavior and sample runner defaults are unchanged.
+
 ### Queue address book deletion within selected areas
 
 `DeleteAddressBookContactsByAreas` sends [DELETE /modules/api/v5.0/address-book/addresses/delete-by-areas](https://integrate.route4me.com/reference/delete-addresses-selected-areas). Use this example only with a test account whose contacts inside the selected area are intended for deletion:

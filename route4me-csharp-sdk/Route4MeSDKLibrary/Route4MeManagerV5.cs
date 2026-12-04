@@ -648,7 +648,7 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Address Book Selected Area Deletion
+        #region Address Book Selected Area Requests
 
         /// <summary>Queues deletion of address book contacts matching selected areas.</summary>
         /// <param name="filter">The filter object, containing a nonempty selected_areas array.
@@ -659,37 +659,74 @@ namespace Route4MeSDK
         public AddressBookAreaDeletionResponse DeleteAddressBookContactsByAreas(JObject filter,
             out ResultResponse resultResponse)
         {
-            if (!(filter?["selected_areas"] is JArray areas) || areas.Count == 0)
-            {
-                resultResponse = BuildErrorResponse(new ArgumentException(
-                    "A nonempty selected_areas array is required.", nameof(filter)));
-                return null;
-            }
+            if (!ValidateAddressBookSelectedAreas(filter, out resultResponse)) return null;
 
             var body = new JObject { ["filter"] = filter.DeepClone() }.ToString(Formatting.None);
             // Match the synchronous manager's worker boundary and exception/error handling.
             var response = Task.Run(() =>
             {
-                var value = DeleteAddressBookContactsByAreasCore(body, out var error);
+                var value = SendAddressBookSelectedAreaRequestCore<AddressBookAreaDeletionResponse>(body,
+                    R4MEInfrastructureSettingsV5.ContactsDeleteByAreas, HttpMethod.Delete,
+                    (status, location, rawBody) => new AddressBookAreaDeletionResponse(status, location, rawBody),
+                    out var error);
                 return Tuple.Create(value, error);
             }).GetAwaiter().GetResult();
             resultResponse = response.Item2;
             return response.Item1;
         }
 
-        private AddressBookAreaDeletionResponse DeleteAddressBookContactsByAreasCore(string body,
+        /// <summary>Queues field updates for address book contacts matching selected areas.</summary>
+        /// <param name="filter">The filter object, containing a nonempty selected_areas array.</param>
+        /// <param name="data">The fields to update. Omitted fields stay omitted and explicit JSON nulls are retained.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The HTTP acknowledgment with its original Location and raw body.
+        /// HTTP 202 means the job was queued. The method does not request the returned location.</returns>
+        public AddressBookAreaUpdateResponse UpdateAddressBookContactsByAreas(JObject filter, JObject data,
             out ResultResponse resultResponse)
+        {
+            if (!ValidateAddressBookSelectedAreas(filter, out resultResponse)) return null;
+            if (data == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(data)));
+                return null;
+            }
+
+            var body = new JObject { ["filter"] = filter.DeepClone(), ["data"] = data.DeepClone() }
+                .ToString(Formatting.None);
+            var response = Task.Run(() =>
+            {
+                var value = SendAddressBookSelectedAreaRequestCore<AddressBookAreaUpdateResponse>(body,
+                    R4MEInfrastructureSettingsV5.ContactsUpdateByAreas, HttpMethod.Put,
+                    (status, location, rawBody) => new AddressBookAreaUpdateResponse(status, location, rawBody),
+                    out var error);
+                return Tuple.Create(value, error);
+            }).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private static bool ValidateAddressBookSelectedAreas(JObject filter, out ResultResponse resultResponse)
+        {
+            resultResponse = null;
+            if (filter?["selected_areas"] is JArray areas && areas.Count > 0) return true;
+            resultResponse = BuildErrorResponse(new ArgumentException(
+                "A nonempty selected_areas array is required.", nameof(filter)));
+            return false;
+        }
+
+        private T SendAddressBookSelectedAreaRequestCore<T>(string body, string endpoint, HttpMethod method,
+            Func<HttpStatusCode, string, string, T> createResponse, out ResultResponse resultResponse) where T : class
         {
             resultResponse = null;
             try
             {
                 var query = new GenericParameters().Serialize(_mApiKey);
-                var uri = new Uri(R4MEInfrastructureSettingsV5.ContactsDeleteByAreas + query);
+                var uri = new Uri(endpoint + query);
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                using (var request = new HttpRequestMessage(method, new Uri(uri.PathAndQuery, UriKind.Relative)))
                 {
                     request.Content = new StringContent(body, Encoding.UTF8, "application/json");
-                    // Keep the existing DELETE client's timeout and full-response buffering.
+                    // Keep the existing client's timeout and full-response buffering for PUT and DELETE.
                     var responseTask = holder.HttpClient.SendAsync(request);
                     responseTask.Wait();
                     using (var response = responseTask.Result)
@@ -708,7 +745,7 @@ namespace Route4MeSDK
                                     location = value;
                                     break;
                                 }
-                            return new AddressBookAreaDeletionResponse(response.StatusCode, location, responseBody);
+                            return createResponse(response.StatusCode, location, responseBody);
                         }
 
                         // Preserve the existing mutation transport's structured StreamContent errors
