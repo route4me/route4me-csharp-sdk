@@ -786,6 +786,35 @@ namespace Route4MeSDK
             return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
         }
 
+        /// <summary>Queues an export of the specified address book contact IDs using an explicit filename.</summary>
+        /// <param name="addressIds">A nonempty array of contact IDs. Values, order and duplicates are retained.</param>
+        /// <param name="filename">The non-null filename, sent in the JSON body without trimming or adding an extension.</param>
+        /// <param name="resultResponse">The error response when the input or request fails.</param>
+        /// <returns>The actual HTTP status, original Location header and raw body.
+        /// HTTP 202 acknowledges queuing only. The method does not request that acknowledgment's Location.</returns>
+        public AddressBookExportResponse ExportAddressBookContactsByIds(long[] addressIds, string filename,
+            out ResultResponse resultResponse)
+        {
+            if (addressIds == null || addressIds.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonempty array of address IDs is required.", nameof(addressIds)));
+                return null;
+            }
+            if (filename == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(filename)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["ids"] = new JArray(addressIds),
+                ["filename"] = filename
+            }.ToString(Formatting.None);
+            return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
+        }
+
         /// <summary>Queues an address book export for contacts matching selected areas.</summary>
         /// <param name="filter">The filter object, including a nonempty selected_areas array.</param>
         /// <param name="resultResponse">The error response when the input or request fails.</param>
