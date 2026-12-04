@@ -796,6 +796,35 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Updates an address book location type by its 32-character hexadecimal ID.</summary>
+        /// <param name="locationTypeId">The ID of the location type to update.</param>
+        /// <param name="request">The name, optional description and required parent/child flags.</param>
+        /// <param name="resultResponse">The error response when the ID, request or response is invalid.</param>
+        /// <returns>The updated location type, or null when the request fails.</returns>
+        public LocationTypeResponse UpdateLocationType(string locationTypeId, LocationTypeCreateRequest request,
+            out ResultResponse resultResponse)
+        {
+            if (locationTypeId == null || locationTypeId.Length != 32 ||
+                !Guid.TryParseExact(locationTypeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal location type ID is required.", nameof(locationTypeId)));
+                return null;
+            }
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.LocationTypes + "/" + Uri.EscapeDataString(locationTypeId);
+            using (var content = new StringContent(R4MeUtils.SerializeObjectToJson(request), Encoding.UTF8, "application/json"))
+            {
+                return GetJsonObjectFromAPI<LocationTypeResponse>(new GenericParameters(), endpoint,
+                    HttpMethodType.Put, content, false, out resultResponse, parseWithNewtonJson: true);
+            }
+        }
+
         /// <summary>Gets the server-selected page of unfiltered address book location types.</summary>
         /// <param name="resultResponse">The error response when the request fails.</param>
         /// <returns>The location types and their pagination metadata and links, or null when the request fails.</returns>
@@ -1023,6 +1052,44 @@ namespace Route4MeSDK
                 result.Remove(edit.Item1, edit.Item2).Insert(edit.Item1, edit.Item3);
             }
             return result.ToString();
+        }
+
+        #endregion
+
+        #region Order History
+
+        /// <summary>Gets the V5 history of an order, preserving the complete response object.</summary>
+        /// <param name="options">Optional identifiers. Null omits all identifiers; the API validates their combination.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetOrderHistory(OrderHistoryOptions options, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options != null)
+            {
+                if (options.OrderId.HasValue)
+                    parameters.ParametersCollection.Add("order_id", options.OrderId.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.OrderUuid != null) parameters.ParametersCollection.Add("order_uuid", options.OrderUuid);
+                if (options.TrackingNumber != null) parameters.ParametersCollection.Add("tracking_number", options.TrackingNumber);
+            }
+
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.OrdersHistory,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         #endregion
@@ -1352,6 +1419,42 @@ namespace Route4MeSDK
                 out resultResponse);
 
             return response;
+        }
+
+        #endregion
+
+        #region Customers
+
+        /// <summary>Gets a V5 customer by its 32-character hexadecimal ID.</summary>
+        /// <param name="customerId">The customer ID returned by the API.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete customer JSON object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetCustomerById(string customerId, out ResultResponse resultResponse)
+        {
+            if (customerId == null || customerId.Length != 32 || !Guid.TryParseExact(customerId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal customer ID is required.", nameof(customerId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Customers + "/" + Uri.EscapeDataString(customerId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         #endregion
