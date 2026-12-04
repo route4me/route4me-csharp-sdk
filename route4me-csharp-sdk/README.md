@@ -575,6 +575,24 @@ if (page?.Results != null)
 
 All filters are optional. `Team = null` omits the filter; explicit `false` and `true` are sent unchanged. Numeric filters use decimals to accommodate the contract's `number` types and are formatted independently of the caller's culture. Results retain each activity as a `Newtonsoft.Json.Linq.JObject`, including numeric IDs, nullable destination/note IDs, nested member information and additional fields. HTTP, transport and JSON parsing failures return `null` and set `error`.
 
+### List a page of V5 customers
+
+`Route4MeManagerV5.ListCustomers` sends the documented page controls as JSON to [POST /modules/api/v5.0/customers/list](https://integrate.route4me.com/reference/list-customers).
+
+```csharp
+var customers = route4MeV5.ListCustomers(
+    new Route4MeSDK.QueryTypes.V5.CustomerListParameters { Page = 1, PerPage = 25 },
+    out var error);
+if (error == null && customers?.Items != null)
+    foreach (var customer in customers.Items)
+        if (customer != null)
+            Console.WriteLine($"{customer["customer_id"]}: {customer["name"]}");
+```
+
+`Page` starts at 1 and `PerPage` accepts 1 through 500. Unset controls are omitted; a null request sends `{}` and leaves defaults to the service. This method retrieves one page and exposes only those two request controls.
+
+`Items` retains complete customer JSON rows, including contacts, addresses, contracts, additional fields and date-like strings. Numeric customer statuses retain their original values. Empty arrays, missing or null `items`, and null rows retain their meanings. Invalid page controls or request/parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error.
+
 ### Run the latest vehicle locations example
 
 The example in `Route4MeSDKTest/Examples/API5/Vehicles/GetVehicleLocations.cs` calls `Route4MeManagerV5.GetVehicleLocations` and prints each vehicle's ID, coordinates and activity timestamp in Unix seconds. It handles an empty response and reports request errors.
