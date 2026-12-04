@@ -134,6 +134,7 @@
         public const string ScheduledRouteCopyStatus = MainHost + "/recurring-routes/scheduled-routes/is-copy";
 
         public const string TeamUsers = MainHost + "/team/users";
+        public const string TeamFiles = MainHost + "/team/files";
 
         public const string TeamUsersBulkCreate = MainHost + "/team/bulk-insert";
 
@@ -232,6 +233,7 @@
         #endregion
 
         public const string CustomNoteTypes = MainHost + "/custom-note-type";
+        public const string PodWorkflows = MainHost + "/workflows";
 
         #region Address Book Contacts
 

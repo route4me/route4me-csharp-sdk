@@ -658,6 +658,32 @@ if (facilities?["data"] is Newtonsoft.Json.Linq.JArray rows)
         Console.WriteLine(facility["facility_alias"]);
 ```
 
+### Temporarily assign a vehicle to a member
+
+`Route4MeManagerV5.AssignVehicleToMember` sends the [current assignment request](https://integrate.route4me.com/reference/create-temporary-vehicle.md) to `POST /modules/api/v5.0/vehicles/assign`. This changes the vehicle's member assignment. Use a test account with an existing test vehicle and member, and choose the intended expiration time in Unix seconds:
+
+```csharp
+var assignment = new VehicleAssignmentRequest
+{
+    VehicleId = vehicleId,
+    AssignedMemberId = memberId,
+    ExpiresAt = expiresAtUnixSeconds,
+    ForceAssignment = false
+};
+var response = route4MeV5.AssignVehicleToMember(assignment, out var error);
+if (error == null)
+{
+    var rows = response as Newtonsoft.Json.Linq.JArray;
+    if (response is Newtonsoft.Json.Linq.JObject envelope)
+        rows = envelope["data"] as Newtonsoft.Json.Linq.JArray;
+    if (rows != null) Console.WriteLine($"Assignment rows returned: {rows.Count}");
+}
+```
+
+`VehicleAssignmentRequest` is in `Route4MeSDK.QueryTypes.V5`. The vehicle ID must contain 32 hexadecimal characters, and both numeric fields are required and nonnegative. Optional `VehicleLicensePlate`, `AcceptingNewTasks` and `ForceAssignment` are omitted when null; explicit false values and an empty plate are preserved. The API validates the assignment's account-specific values and optional plate constraints.
+
+The complete `JToken` retains the current `{data:[...]}` response and the bare array in the [older published vehicle schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/vehicles.json), including multiple rows, nulls and extra fields. Date-like strings remain strings. JSON null is a null-valued token; an empty body returns a null reference. Errors return null and set `error`. The existing `CreateTemporaryVehicle` method and its string-valued request model remain available with their existing behavior.
+
 ### Search vehicles by location
 
 `SearchVehiclesByLocation(VehicleSearchParameters, out ResultResponse)` sends the [documented POST /modules/api/v5.0/vehicles/search](https://integrate.route4me.com/reference/search-vehicle) request with `vehicle_ids`, `lat` and `lng` in its JSON body. The [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/search_vehicles.sh) uses the same endpoint and fields. The method returns complete `JObject[]` rows containing `vehicle`, `vehicleLocation`, `distance` and additional fields; date-like strings remain strings.
@@ -834,6 +860,19 @@ if (string.IsNullOrEmpty(error) && users != null)
 
 An empty array is returned as an empty page. JSON null or an empty response body returns null. A failed request or malformed response returns null with an error.
 
+### Upload a V5 team file
+
+`Route4MeManagerV5.UploadTeamFile` sends the file bytes and tag in a multipart request. Use a test account, a test workbook and the tag for that upload in this [published Excel upload example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/UploadFIles/upload_excel_file.bat).
+
+```csharp
+var upload = route4MeV5.UploadTeamFile(
+    File.ReadAllBytes(testWorkbookPath), Path.GetFileName(testWorkbookPath), uploadTag, out var error);
+if (error == null && upload != null)
+    Console.WriteLine("The API returned the team file upload record.");
+```
+
+The response retains processing status, tags and any additional fields supplied by the server.
+
 ### Filter V5 team users
 
 `Route4MeManagerV5.ListTeamMembers` sends `GET /modules/api/v5.0/team/users` with optional `query`, `drivers_only`, `optimization_problem_id` and `facility_ids` filters. [Team-user list reference](https://integrate.route4me.com/reference/list-users).
@@ -850,6 +889,16 @@ if (error == null && users != null)
 ```
 
 Explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. Each supplied 32-character hexadecimal facility ID is sent as a separate `facility_ids` value. An empty facility ID array omits the filter. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Validation, request and parsing failures return null and set `error`. An empty response array remains empty. JSON null or an empty response returns null without an error.
+
+### Read driver review settings by tracking number
+
+`Route4MeManagerV5.GetDriverReviewSettingsByTrackingNumber` uses the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings.sh). It sends the tracking number with the manager's API key and returns the complete response, including the `data` object.
+
+```csharp
+var settings = route4MeV5.GetDriverReviewSettingsByTrackingNumber(trackingNumber, out var error);
+if (error == null && settings?["data"] != null)
+    Console.WriteLine("Driver review settings were returned.");
+```
 
 ### Read driver review settings for the authenticated member
 
@@ -911,6 +960,18 @@ if (error == null && copies != null)
 Supply existing IDs from your account and a route date as `YYYY-MM-DD`. Values are sent unchanged in the JSON body; null fields are omitted, while empty strings remain for server validation. The manager's API key is sent in the query. This read does not create copies or alter a schedule.
 
 The returned `JObject` retains the [published response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleCopiesResponse.cs): `parent_route_id` and `scheduled_routes` rows containing `schedule_uid`, `child_route_id` and `route_date`, plus any additional fields. Empty arrays, nulls and date strings keep their meanings. Empty or JSON-null responses return null; request and parsing failures set `error`.
+
+### Read a proof-of-delivery workflow
+
+`Route4MeManagerV5.GetPodWorkflow` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/get_pod_workflow.sh) to `/modules/api/v5.0/workflows/{workflow_guid}`. Supply the returned `workflow_guid`, which is distinct from the workflow's `workflow_id` field. The nonempty GUID is encoded as one path segment; dot segments are rejected.
+
+```csharp
+var workflow = route4MeV5.GetPodWorkflow(workflowGuid, out var error);
+if (error == null && workflow?["data"] is Newtonsoft.Json.Linq.JObject data)
+    Console.WriteLine($"Workflow fields returned: {data.Count}");
+```
+
+The full `JObject` retains the [`data` envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/PodWorkflows/PodWorkflowResponse.cs), nested action arrays, nulls and additional fields. Date-like strings remain strings. JSON null or an empty response returns null without an error; request or JSON errors return null and populate `error`. This read does not change the workflow.
 
 ### Read a recurring schedule by UID
 
