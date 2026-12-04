@@ -2299,6 +2299,51 @@ namespace Route4MeSDK
 
         #region Routes
 
+        /// <summary>Inserts breaks into existing routes using the supplied break types and thresholds.</summary>
+        /// <param name="request">Required route IDs, break definitions and replacement choice.</param>
+        /// <param name="resultResponse">The error response when required fields are missing or the request fails.</param>
+        /// <returns>The API status, or null when the request fails or the response is null.</returns>
+        public StatusResponse InsertRouteBreaks(RouteBreaksRequest request, out ResultResponse resultResponse)
+        {
+            if (request == null || request.RouteIds == null || request.Breaks == null ||
+                !request.ReplaceExistingBreaks.HasValue)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "The request must contain route IDs, breaks and a replacement choice.", nameof(request)));
+                return null;
+            }
+
+            var breaks = new JArray();
+            foreach (var definition in request.Breaks)
+            {
+                if (definition == null || definition.Type == null || !definition.Duration.HasValue ||
+                    definition.Parameters == null)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Each break must contain a type, duration and parameters.", nameof(request)));
+                    return null;
+                }
+
+                breaks.Add(new JObject
+                {
+                    ["type"] = definition.Type,
+                    ["duration"] = definition.Duration.Value,
+                    ["params"] = new JArray(definition.Parameters)
+                });
+            }
+
+            var body = new JObject
+            {
+                ["route_id"] = new JArray(request.RouteIds),
+                ["breaks"] = breaks,
+                ["replace_existing_breaks"] = request.ReplaceExistingBreaks.Value
+            };
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                return GetJsonObjectFromAPI<StatusResponse>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.RouteBreaks, HttpMethodType.Post, content,
+                    false, out resultResponse, parseWithNewtonJson: true);
+        }
+
         /// <summary>
         ///     Returns the distinct custom data keys used by routes in the authenticated member's organization.
         /// </summary>

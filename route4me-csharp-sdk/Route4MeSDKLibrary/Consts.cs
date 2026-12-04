@@ -109,6 +109,7 @@
         public const string OptimizationProfilesSaveEntities = OptimizationProfiles + "/save-entities";
 
         public const string Routes = MainHost + "/routes";
+        public const string RouteBreaks = MainHost + "/route-breaks";
         public const string RouteDirections = Routes + "/{routeId}/directions";
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
         public const string RoutesDuplicate = MainHost + "/routes/duplicate";
