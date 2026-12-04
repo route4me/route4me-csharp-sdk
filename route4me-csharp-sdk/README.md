@@ -1313,6 +1313,18 @@ The filter requires a nonempty `selected_areas` array. Circle, polygon and recta
 
 HTTP 202 acknowledges queuing, not completed deletion. `AddressBookAreaDeletionResponse` retains the actual `StatusCode`, the returned `Location` header (or null when absent), and the decoded `RawBody` without JSON parsing or whitespace normalization. This method sends one deletion request and does not poll or request the returned location. It does not infer a job ID, completion status or deletion count from the body. Request failures return null and set `error`; a missing location or empty body in a successful response does not trigger another deletion request. Existing SDK transport and sample runner defaults are unchanged.
 
+### Check whether a scheduled route was copied
+
+`Route4MeManagerV5.GetScheduledRouteCopyStatus` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/is_scheduled_route_copy.sh) to `/modules/api/v5.0/recurring-routes/scheduled-routes/is-copy/{routeId}`, with the manager's API key and `Accept: application/json`:
+
+```csharp
+var result = route4MeV5.GetScheduledRouteCopyStatus(routeId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Scheduled route copy response received.");
+```
+
+Supply the unescaped route ID. The complete `JToken` retains the response without deriving a status: the [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json) describes a boolean, while the [published PHP operation](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/RecurringRoutes/Schedules.php#L428) reads an object's `status` field. Both forms, additional object fields and false values remain intact. Date-like strings remain strings. JSON null is a null-valued token; an empty response is a null reference. Invalid IDs, request failures and malformed JSON set `error`. The method uses only the cURL endpoint above and does not create copies or change a schedule.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
