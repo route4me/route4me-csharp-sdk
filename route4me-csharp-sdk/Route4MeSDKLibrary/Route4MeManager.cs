@@ -4374,6 +4374,24 @@ namespace Route4MeSDK
                 "Legacy telematics gateway returned invalid location JSON.", out errorString);
         }
 
+        /// <summary>Lists connection accounts from the legacy telematics gateway.</summary>
+        /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
+        /// <param name="errorString">An empty string on success; otherwise a credential-free error description.</param>
+        /// <returns>The complete connection rows, including nullable attributes and additional metadata.</returns>
+        public JObject[] ListTelematicsGatewayConnections(string apiToken, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(apiToken))
+            {
+                errorString = "A telematics gateway API token is required.";
+                return null;
+            }
+
+            return GetTelematicsGatewayJson<JObject[]>(
+                () => new Uri(R4MEInfrastructureSettings.TelematicsGatewayConnections +
+                    "?api_token=" + Uri.EscapeDataString(apiToken)),
+                "Legacy telematics gateway returned invalid connection inventory JSON.", out errorString);
+        }
+
         /// <summary>Reads connection errors from the legacy telematics gateway.</summary>
         /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
         /// <param name="page">The requested page, or null to use the gateway default.</param>
@@ -4449,6 +4467,24 @@ namespace Route4MeSDK
                 // Exception messages and response bodies may contain either credential or the request URI.
                 return Tuple.Create<T, string>(null, "Legacy telematics gateway request failed.");
             }
+        }
+
+        /// <summary>Lists vehicle information from the legacy telematics gateway.</summary>
+        /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
+        /// <param name="errorString">An empty string on success; otherwise a credential-free error description.</param>
+        /// <returns>The complete vehicle rows, preserving their field names, value types and additional data.</returns>
+        public JObject[] ListTelematicsGatewayVehicles(string apiToken, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(apiToken))
+            {
+                errorString = "A telematics gateway API token is required.";
+                return null;
+            }
+
+            return GetTelematicsGatewayJson<JObject[]>(
+                () => new Uri(R4MEInfrastructureSettings.TelematicsGatewayVehicles +
+                    "?api_token=" + Uri.EscapeDataString(apiToken)),
+                "Legacy telematics gateway returned invalid vehicle inventory JSON.", out errorString);
         }
 
         /// <summary>

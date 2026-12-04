@@ -71,6 +71,7 @@
 
         public const string CustomNoteType = MainHost + "/api.v4/note_custom_types.php";
 
+        public const string TelematicsGatewayVehicles = "https://production-api-telematics.route4me.com/api/info/vehicles";
         public const string TelematicsVendorsHost = "https://telematics.route4me.com/api/vendors.php";
         public const string TelematicsRegisterHost = MainHost + "/api.v4/telematics/register.php";
         public const string TelematicsConnection = MainHost + "/api.v4/telematics/connections.php";
