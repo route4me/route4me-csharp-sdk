@@ -254,6 +254,7 @@
         public const string AddressBarcodes = MainHost + "/address-barcodes";
         public const string OrderCustomUserFields = MainHost + "/order-custom-user-fields";
         public const string OrdersHistory = MainHost + "/orders/history";
+        public const string OrdersArchive = MainHost + "/orders/archive";
         public const string AvoidanceZones = MainHost + "/avoidance";
 
         #endregion
