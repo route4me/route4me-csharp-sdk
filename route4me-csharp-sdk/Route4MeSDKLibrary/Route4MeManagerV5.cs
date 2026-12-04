@@ -820,6 +820,39 @@ namespace Route4MeSDK
             return response.Item1;
         }
 
+        /// <summary>Requests an address book export using territory IDs and a filename.</summary>
+        /// <param name="territoryIds">The territory ID strings, retained in their supplied order.</param>
+        /// <param name="filename">The supplied filename, without trimming or adding an extension.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The actual successful HTTP status, optional original Location and raw body.
+        /// The method does not infer job completion or request the returned location.</returns>
+        public AddressBookExportResponse ExportAddressBookContactsByAreaIds(string[] territoryIds, string filename,
+            out ResultResponse resultResponse)
+        {
+            if (territoryIds == null || filename == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(
+                    territoryIds == null ? nameof(territoryIds) : nameof(filename)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["territory_ids"] = new JArray(territoryIds),
+                ["filename"] = filename
+            }.ToString(Formatting.None);
+            var response = Task.Run(() =>
+            {
+                var value = SendAddressBookQueuedRequestCore<AddressBookExportResponse>(body,
+                    R4MEInfrastructureSettingsV5.ContactsExportByAreaIds, HttpMethod.Post,
+                    (status, location, rawBody) => new AddressBookExportResponse(status, location, rawBody),
+                    out var error);
+                return Tuple.Create(value, error);
+            }).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
         /// <summary>Queues field updates for address book contacts matching selected areas.</summary>
         /// <param name="filter">The filter object, containing a nonempty selected_areas array.</param>
         /// <param name="data">The fields to update. Omitted fields stay omitted and explicit JSON nulls are retained.</param>
