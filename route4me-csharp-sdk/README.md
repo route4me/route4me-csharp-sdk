@@ -285,6 +285,18 @@ if (string.IsNullOrEmpty(error) && preview?["sample_csv_data"] is Newtonsoft.Jso
 
 The complete `JObject` preserves the [published preview response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/preview_file_response_sample.json): `csv_header`, `sample_csv_data`, `sample_parsed_data`, `address_count` and any additional fields. Date-like strings remain strings. JSON null or an empty body returns null with an empty error string; failures return null with a fixed error description. This method does not read a local file or submit an upload or geocoding request.
 
+### Geocode a legacy uploaded file
+
+`Route4MeManager.GeocodeUploadedFile` sends the [published bodyless POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file_geocoding.sh) to `/actions/upload/csv-xls-geocode.php`, with only the manager's `api_key` and the case-sensitive `strUploadID` query field. Supply an existing upload from a test account that you intend to geocode:
+
+```csharp
+var result = route4Me.GeocodeUploadedFile(testUploadId, out var error);
+if (string.IsNullOrEmpty(error) && result != null)
+    Console.WriteLine("The geocoding response was returned.");
+```
+
+The full `JObject` preserves the [published response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/UseCase/PlanningRoute50000Vehicles/upload_file_geocoding_RESPONSE.json), including `optimization_problem_id`, `address_count`, `status` and additional fields. Date-like strings, false values and nulls retain their meanings. The method uses the established five-minute POST timeout, adds no `format` parameter and reads no local file. It does not send multipart data, supply column mappings, poll or save the returned addresses. Empty or JSON-null responses return null with an empty error string; request or parsing failures return null with a fixed error description.
+
 ### Run the legacy save-geocoded address example
 
 `Route4MeExamples.SaveGeocodedAddressesToDatabase` calls the existing legacy SDK method with an already available temporary optimization ID containing geocoded addresses. The [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/save_geocoded_addresses.sh) sends `POST /api/address_book/save_geocoded.php` with the API key in the query and a JSON string `optimization_problem_id` in the body, matching this SDK method.
