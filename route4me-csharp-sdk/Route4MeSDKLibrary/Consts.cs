@@ -144,6 +144,7 @@
         public const string VehicleLocation = MainHost + "/vehicles/location";
 
         public const string VehicleProfiles = MainHost + "/vehicle-profiles";
+        public const string VehicleCapacityProfiles = MainHost + "/vehicle-capacity-profiles";
 
         public const string VehicleLicense = MainHost + "/vehicles/license";
 

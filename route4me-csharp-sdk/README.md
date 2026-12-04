@@ -362,6 +362,20 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
 
+### Retrieve a V5 vehicle capacity profile
+
+`GetVehicleCapacityProfileById` uses the [documented GET /modules/api/v5.0/vehicle-capacity-profiles/{id}](https://integrate.route4me.com/reference/get-vehicle-capacity-profile) endpoint with this client's API key. Replace `42` with an existing capacity profile ID:
+
+```csharp
+var capacityProfile = route4MeV5.GetVehicleCapacityProfileById(42L, out var error);
+if (error == null && capacityProfile != null)
+    Console.WriteLine("Capacity profile received.");
+```
+
+The returned `JObject` preserves the full response, including nullable capacity limits, units, timestamps and additional fields. The current reference describes a bare resource; a `data` envelope returned by the service is also retained as received. Date-like strings stay strings, and decimal values retain their precision. The integer ID is formatted independently of the caller's culture; the API validates its value. Request failures and malformed or non-object JSON return null and set `error`; an empty response or JSON null returns null without an error.
+
+Capacity profiles describe volume, weight, item and revenue limits. The existing `GetVehicleProfileById` method and vehicle-profile models continue to use the separate `/vehicle-profiles` resource.
+
 ### List, create, retrieve or delete V5 vehicle profiles
 
 The `Route4MeSDKTest` console project includes four vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
