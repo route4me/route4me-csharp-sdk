@@ -4277,6 +4277,85 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Multipart File Geocoding
+
+        /// <summary>Sends file bytes and an upload ID through the legacy multipart geocoding endpoint.</summary>
+        /// <param name="uploadId">The existing upload ID, sent without trimming or pre-encoding.</param>
+        /// <param name="contents">The file bytes. Keep the array unchanged until the call returns.</param>
+        /// <param name="fileName">The file basename without directory separators, quotes or line breaks.</param>
+        /// <param name="statusCode">The HTTP status of the returned response, or null if no response was obtained.
+        /// The existing client redirect behavior applies.</param>
+        /// <param name="errorString">An empty string for a successful HTTP response; otherwise a fixed error description.</param>
+        /// <returns>The complete response bytes, including non-success HTTP bodies. Empty bodies remain empty arrays.
+        /// Returns null for invalid input or a transport failure. The body is not parsed or decoded.</returns>
+        public byte[] UploadFileForGeocoding(string uploadId, byte[] contents, string fileName,
+            out HttpStatusCode? statusCode, out string errorString)
+        {
+            statusCode = null;
+            if (string.IsNullOrWhiteSpace(uploadId))
+            {
+                errorString = "An upload ID is required.";
+                return null;
+            }
+            if (contents == null || contents.Length == 0)
+            {
+                errorString = "File contents are required.";
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(fileName) || fileName == "." || fileName == ".." ||
+                fileName.IndexOf('/') >= 0 || fileName.IndexOf('\\') >= 0 ||
+                fileName.IndexOf('"') >= 0 || fileName.IndexOf('\r') >= 0 || fileName.IndexOf('\n') >= 0)
+            {
+                errorString = "A file name without a path, quotes or line breaks is required.";
+                return null;
+            }
+
+            var result = Task.Run(() => UploadFileForGeocodingCore(uploadId, contents, fileName))
+                .GetAwaiter().GetResult();
+            statusCode = result.Item2;
+            errorString = result.Item3;
+            return result.Item1;
+        }
+
+        private async Task<Tuple<byte[], HttpStatusCode?, string>> UploadFileForGeocodingCore(
+            string uploadId, byte[] contents, string fileName)
+        {
+            HttpStatusCode? statusCode = null;
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                parameters.ParametersCollection.Add("strUploadID", uploadId);
+                var uri = new Uri(R4MEInfrastructureSettings.MainHost + "/actions/upload/csv-xls-geocode.php" +
+                    parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var body = new MultipartFormDataContent())
+                using (var file = new ByteArrayContent(contents))
+                {
+                    file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                    body.Add(file, "strFilename", fileName);
+                    using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, body)
+                        .ConfigureAwait(false))
+                    using (response.RequestMessage)
+                    {
+                        statusCode = response.StatusCode;
+                        var bytes = response.Content == null ? Array.Empty<byte>() :
+                            await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                        return Tuple.Create(bytes, statusCode, response.IsSuccessStatusCode
+                            ? string.Empty : "File geocoding request failed.");
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<byte[], HttpStatusCode?, string>(null, statusCode,
+                    "File geocoding request failed.");
+            }
+        }
+
+        #endregion
+
         #region Vehicles
 
         /// <summary>
