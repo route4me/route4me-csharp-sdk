@@ -320,6 +320,37 @@ if (destination != null)
 
 The result is a `Newtonsoft.Json.Linq.JObject` with the API's field names and values, including nested fields, explicit nulls, and date-like strings. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### Create and update V5 customers
+
+`CreateCustomer` sends the [customer creation request](https://integrate.route4me.com/reference/create-customer), `POST /modules/api/v5.0/customers`. Supply the required string `name` and integer `accountable_person_id`:
+
+```csharp
+var customer = new Newtonsoft.Json.Linq.JObject
+{
+    ["name"] = "Delivery customer",
+    ["accountable_person_id"] = accountablePersonId,
+    ["status"] = 1
+};
+var created = route4MeV5.CreateCustomer(customer, out var error);
+if (error == null && created != null)
+    Console.WriteLine("Customer created.");
+```
+
+Use an existing member's ID for `accountablePersonId`. Each successful creation adds a new customer. The [update request](https://integrate.route4me.com/reference/update-customer) uses `PUT /modules/api/v5.0/customers/{customer_id}` and accepts partial fields:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["external_id"] = Newtonsoft.Json.Linq.JValue.CreateNull(),
+    ["status"] = 0
+};
+var updated = route4MeV5.UpdateCustomer(customerId, changes, out var error);
+if (error == null && updated != null)
+    Console.WriteLine("Customer updated.");
+```
+
+Set `customerId` to the existing customer's 32-character hexadecimal ID. Update does not require the creation fields; an empty object is passed to the API for validation. Both methods leave the caller's JSON unchanged and preserve explicit null, zero, false and nested values. Customer `status` is an integer (`0` or `1`). The returned `JObject` retains the complete customer resource, including contacts, contracts, facility details and additional fields; date-like strings remain strings. Validation, request or parsing failures return null and set `error`; an empty response or JSON null returns null without an error.
+
 ### Retrieve a V5 customer by ID
 
 `GetCustomerById` sends `GET /modules/api/v5.0/customers/{customer_id}` with the SDK's API key. Pass the 32-character hexadecimal ID returned by Route4Me. The method returns the complete customer JSON object. [Customer API reference](https://integrate.route4me.com/reference/get-customer).
@@ -418,6 +449,35 @@ if (facility != null)
 ```
 
 Replace the sample ID with an existing facility's 32-character hexadecimal ID. The returned `JObject` retains the complete facility resource, including the coordinate string, integer status, facility-type relations, custom data and additional fields. Date-like strings remain strings. Invalid IDs, request failures and malformed or non-object JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
+### Update a V5 facility
+
+`UpdateFacility` sends the supplied JSON to `PUT /modules/api/v5.0/facilities/{facility_id}` and returns the complete updated facility as a `JObject`. Pass the existing facility ID and all required fields. An explicit JSON null in `custom_data` removes that key. [Update facility reference](https://integrate.route4me.com/reference/update-facility).
+
+```csharp
+using Newtonsoft.Json.Linq;
+
+var facilityId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with a test facility ID.
+var payload = new JObject
+{
+    ["facility_alias"] = "East warehouse",
+    ["address"] = "123 Main Street",
+    ["coordinates"] = new JObject { ["lat"] = 40.71, ["lng"] = -74.01 },
+    // Replace 123 with a facility type ID from the test account.
+    ["facility_types"] = new JArray(new JObject { ["facility_type_id"] = 123, ["is_default"] = false }),
+    ["custom_data"] = new JObject { ["obsolete_code"] = JValue.CreateNull() }
+};
+var updatedFacility = route4MeV5.UpdateFacility(facilityId, payload, out var error);
+```
+
+### Delete a V5 facility
+
+`DeleteFacility` sends `DELETE /modules/api/v5.0/facilities/{facility_id}` with an empty body. It returns the server's facility array as `JObject[]`, including an empty array when the server returns one. [Delete facility reference](https://integrate.route4me.com/reference/delete-facility).
+
+```csharp
+var facilityId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with the test facility to delete.
+var facilities = route4MeV5.DeleteFacility(facilityId, out var error);
+```
 
 ### List production V5 telematics connections
 
@@ -801,6 +861,20 @@ if (error == null && result != null)
 ```
 
 The method returns the existing `StatusResponse` type, including a `false` status returned by the API. Invalid or dot-segment IDs, request failures and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
+
+### Delete optimization profile entities
+
+`Route4MeManagerV5.DeleteOptimizationProfileEntities` sends [POST /modules/api/v5.0/optimization-profiles/delete-entities](https://integrate.route4me.com/reference/delete-optimization-profiles). Supply the UUID strings of the profiles intended for deletion:
+
+```csharp
+var deleted = route4MeV5.DeleteOptimizationProfileEntities(optimizationProfileIds, out var error);
+if (error == null && deleted?.Items != null)
+    Console.WriteLine($"Returned entities: {deleted.Items.Length}");
+```
+
+The request is `{"items":[{"id":"profile UUID"}]}`. The input array is unchanged; order, duplicates and individual values are preserved for API validation. A null array returns an error before sending a request, while an empty array sends an explicit empty `items` list.
+
+The response contains entity records, not a deletion count or status flag. `OptimizationProfileEntitiesResponse.Items` retains each complete JSON row, including `guid`, `id` and nested `parts` with `config` and `data` objects. Date-like strings and additional fields are retained. Empty arrays, missing or null `items`, and null rows retain their meanings. Request or parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error. The existing single-profile DELETE method is unchanged.
 
 ### Read barcode scans for a route destination
 
