@@ -925,6 +925,46 @@ if (error == null && result != null)
 
 The response keeps the status, returned note ID and any additional fields.
 
+### Update a V5 note and create notes in bulk
+
+Use notes and routes belonging to a test account for these write operations. `UpdateNote` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/update_note.sh) to `/modules/api/v5.0/notes/{note_id}`. Pass an unescaped numeric or opaque note ID and only the fields you want to send:
+
+```csharp
+var updated = route4MeV5.UpdateNote(testNoteId, new Newtonsoft.Json.Linq.JObject
+{
+    ["strNoteContents"] = "Updated test account note",
+    ["device_type"] = "web"
+}, out var updateError);
+if (updateError == null && updated != null)
+    Console.WriteLine("The API returned the updated note.");
+```
+
+`BulkCreateNotes` sends the [published bulk JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/bulk_create_notes.sh) to `/modules/api/v5.0/notes/bulk-create`. The [official example](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Notes/BulkCreateNotes.cs) includes both destination notes and route-level notes:
+
+```csharp
+var batch = new Newtonsoft.Json.Linq.JObject
+{
+    ["notes"] = new Newtonsoft.Json.Linq.JArray(
+        new Newtonsoft.Json.Linq.JObject
+        {
+            ["route_id"] = testRouteId,
+            ["address_id"] = testDestinationId,
+            ["strNoteContents"] = "Test account destination note"
+        },
+        new Newtonsoft.Json.Linq.JObject
+        {
+            ["route_id"] = testRouteId,
+            ["strNoteContents"] = "Test account route-level note"
+        }),
+    ["device_type"] = "web"
+};
+var result = route4MeV5.BulkCreateNotes(batch, out var bulkError);
+if (bulkError == null && result?["status"]?.Type == Newtonsoft.Json.Linq.JTokenType.Boolean)
+    Console.WriteLine($"Bulk note status: {(bool)result["status"]}");
+```
+
+The bulk request requires a nonempty `notes` array of objects, each with nonblank `route_id` and `strNoteContents` strings. A destination selector is optional; documented selectors include `address_id` and `destination_uuid`. The SDK preserves the supplied fields, array order, explicit nulls and omitted values without changing the caller's object. It returns the full update note or bulk result; bulk `status` and `async` remain separate response fields, with no polling. Empty or JSON-null responses return null; input, HTTP and JSON errors set the corresponding error result. These methods accept JSON fields and do not read or upload local files.
+
 ### Read a V5 route note
 
 `Route4MeManagerV5.GetNote` uses the [published V5 note request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_note.sh) to read one note by its numeric ID. The response keeps the full note, including any additional fields.
