@@ -2166,6 +2166,25 @@ namespace Route4MeSDK
 
         #region Route Notes
 
+        /// <summary>Creates a V5 route note using the supplied JSON fields.</summary>
+        /// <param name="note">The note object, normally including route_id and strNoteContents.</param>
+        /// <param name="resultResponse">The error response if the request or response is invalid.</param>
+        /// <returns>The complete created note object, or null for an empty or JSON-null response.</returns>
+        public JObject CreateNote(JObject note, out ResultResponse resultResponse)
+        {
+            if (note == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(note)));
+                return null;
+            }
+
+            using (var content = new StringContent(note.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                return ReadRouteNoteResponse(R4MEInfrastructureSettingsV5.Notes, HttpMethodType.Post,
+                    content, out resultResponse);
+            }
+        }
+
         /// <summary>Gets a V5 route note by its numeric ID.</summary>
         /// <param name="noteId">The numeric ID of the note.</param>
         /// <param name="resultResponse">The error response when the request fails or the JSON is invalid.</param>
