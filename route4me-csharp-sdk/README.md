@@ -1198,6 +1198,18 @@ if (error == null && customers?.Items != null)
 
 `Items` retains complete customer JSON rows, including contacts, addresses, contracts, additional fields and date-like strings. Numeric customer statuses retain their original values. Empty arrays, missing or null `items`, and null rows retain their meanings. Invalid page controls or request/parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error.
 
+### Export a member's tracking history as JSON
+
+`Route4MeManagerV5.ExportMemberTrackingHistory` follows the [published member export request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/TrackingHistory/get_member_tracking_history.bat): bodyless `GET /modules/api/v5.0/tracking-history/export` with the manager's API key, `format=json` and an integer `member_id`.
+
+```csharp
+var history = route4MeV5.ExportMemberTrackingHistory(memberId, out var error);
+if (error == null && history?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Tracking rows returned: {rows.Count}");
+```
+
+The complete `JObject` preserves the published `data` array, string coordinates, 64-bit IDs and timestamps, and additional fields. Date-like strings remain strings. The member ID is formatted independently of culture and left to the service to validate. Optional export filters remain at service defaults. Empty or JSON-null responses return null without an error; request and parsing failures return null and set `error`. The example prints only the row count.
+
 ### Read a V5 vehicle track by date
 
 `GetVehicleTrackByDate` sends `GET /modules/api/v5.0/vehicles/{id}/track` using a numeric ID. Supply either calendar date to send the corresponding `start` or `end` query value as `yyyy-MM-dd`. It retains the full track response, including coordinate strings, fractional speed and altitude, and additional fields. [Vehicle track reference](https://integrate.route4me.com/reference/get-vehicle-track).
