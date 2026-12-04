@@ -15,6 +15,24 @@ if (error == null && noteTypes != null)
 
 The V5 response model retains nullable 64-bit IDs and string value arrays. Request or parsing failures return `null` and set `error`; an empty list remains an empty array. The existing `Route4MeManager.GetAllCustomNoteTypes` and its legacy response model remain unchanged.
 
+### Read V5 member configuration settings
+
+`Route4MeManagerV5.GetMemberConfigurationSettings` uses the client's API key for the [published GET operation](https://integrate.route4me.com/reference/list-member-configuration-settings), matching the [API-key-only cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberConfigurationSettings/get_config_settings.bat).
+
+```csharp
+var settings = route4MeV5.GetMemberConfigurationSettings(
+    new Route4MeSDK.QueryTypes.V5.MemberConfigurationSettingsOptions
+    {
+        ConfigKey = "EXAMPLE_SETTING"
+    }, out var error);
+if (error == null && settings != null)
+    Console.WriteLine("Configuration settings received.");
+```
+
+`Mcs` and `ConfigKey` are optional strings; `ConfigKey` accepts up to 64 characters according to the API contract. Null filters are omitted and explicit empty strings are sent for API validation. Passing null options omits both filters. Organization-wide retrieval with `organization_api_key` is not exposed by this method.
+
+The full response is returned as a `JObject`. Current documentation uses `status` while the published cURL response uses `result`; both remain separate wire fields, with the `data` rows and additional values preserved. Request and parsing failures return `null` and set `error`; JSON `null` or an empty response returns `null` without an error. The example deliberately avoids logging returned settings or values.
+
 ### HTTP client compatibility
 
 The package includes `netstandard2.0` and `netcoreapp3.1` assemblies with the same public API. NuGet selects the latter for .NET Core 3.1 and .NET 5 or later; .NET Framework and earlier compatible runtimes continue to use the .NET Standard assembly.
