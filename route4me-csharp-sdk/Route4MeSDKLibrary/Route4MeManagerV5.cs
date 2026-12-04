@@ -4151,6 +4151,57 @@ namespace Route4MeSDK
 
         #region Optimization Profile Lists
 
+        /// <summary>Searches optimization profiles using the documented GET JSON body.</summary>
+        /// <param name="querySearch">Search text sent unchanged; null omits query_search from the body.</param>
+        /// <param name="resultResponse">The error response when the request or JSON response is invalid.</param>
+        /// <returns>The complete response object, or null on failure, an empty body or JSON null.</returns>
+        public JObject SearchOptimizationProfiles(string querySearch, out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (querySearch != null) body["query_search"] = querySearch;
+            return GetJsonObjectWithGetBody(R4MEInfrastructureSettingsV5.OptimizationProfiles, body, out resultResponse);
+        }
+
+        private JObject GetJsonObjectWithGetBody(string endpoint, JObject body, out ResultResponse resultResponse)
+        {
+            var response = Task.Run(() => GetJsonObjectWithGetBodyCoreAsync(endpoint, body)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> GetJsonObjectWithGetBodyCoreAsync(string endpoint, JObject body)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                var uri = new Uri(endpoint + parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(HttpMethod.Get, uri.PathAndQuery))
+                {
+                    request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
+                    using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                    {
+                        response.EnsureSuccessStatusCode();
+                        var json = response.Content == null ? null :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var result = json == null ? null : JsonConvert.DeserializeObject<JObject>(json,
+                            new JsonSerializerSettings
+                            {
+                                DateParseHandling = DateParseHandling.None,
+                                FloatParseHandling = FloatParseHandling.Decimal
+                            });
+                        return Tuple.Create<JObject, ResultResponse>(result, null);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null, BuildErrorResponse(exception));
+            }
+        }
+
         /// <summary>Retrieves the default optimization profile list without a request body or search filters.</summary>
         /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
         /// <returns>The items envelope with complete profile JSON rows, or null on failure or an empty/null response.</returns>
