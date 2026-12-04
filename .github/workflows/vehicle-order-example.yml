@@ -1,0 +1,61 @@
+name: Offline vehicle order example checks
+
+on:
+  pull_request:
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Vehicles/ExecuteVehicleOrder.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/VehicleOrderExampleTests.cs
+      - .github/workflows/vehicle-order-example.yml
+  push:
+    branches: [master]
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Vehicles/ExecuteVehicleOrder.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/VehicleOrderExampleTests.cs
+      - .github/workflows/vehicle-order-example.yml
+
+permissions:
+  contents: read
+
+jobs:
+  vehicle-order-example:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      EXAMPLE_PROJECT: route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      TEST_PROJECT: route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 3.1.426
+      - name: Compile the example runner
+        run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
+      - name: Verify the vehicle order request offline
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.VehicleOrderExampleTests'
+          $results = Join-Path $env:RUNNER_TEMP 'vehicle-order-example'
+          dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
+          if ($passed.Count -ne 8) { throw 'Expected eight passing vehicle order example cases.' }
+          $expected = @{
+            SendsThePublishedBodyAndReadsTheOrder = 3
+            KeepsExplicitZeroCoordinates = 1
+            ContinuesToReadLegacyResponsePropertyNames = 1
+            ReportsAnUnsuccessfulOrderRequest = 3
+          }
+          foreach ($method in $expected.Keys) {
+            $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
+            if ($cases.Count -ne $expected[$method]) { throw "Missing passing cases for $suite.$method" }
+          }
