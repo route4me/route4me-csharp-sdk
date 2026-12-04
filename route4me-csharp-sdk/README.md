@@ -1,5 +1,21 @@
 # Route4Me Route Optimization SaaS C# SDK (.net core framework)
 
+### Create a V5 custom note type
+
+`Route4MeManagerV5.CreateCustomNoteType` sends `POST /modules/api/v5.0/custom-note-type` with the manager's API key in the query and `{ "type": ..., "values": [...] }` in the JSON body, as shown by the [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/CustomNoteTypes/add_new_note_custom_type_data.json). Invoke this explicitly in a test account to add a type:
+
+```csharp
+var response = route4MeV5.CreateCustomNoteType("Delivery condition", new[] { "Intact", "Needs review" }, out var error);
+if (error != null)
+    Console.WriteLine("The request failed.");
+else if (response != null)
+    Console.WriteLine("The server returned a custom note type response.");
+```
+
+The method returns the complete JSON object. The [published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/custom-note-type.json) describes `result` and `affected`, while the [published cURL response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/CustomNoteTypes/add_new_note_custom_type_RESPONSE.json) contains `type` and `values`. These fields remain distinct; the SDK does not infer a success flag or affected count from either shape. Empty or JSON-null responses return null, and request or parsing failures set `error`.
+
+Type text and value order, duplicates, empty strings, empty arrays and nulls are sent unchanged for server validation; the caller's array is not modified. The existing V4 `AddCustomNoteType`, V5 list method and sample runner defaults are unchanged.
+
 ### List V5 custom note types
 
 `Route4MeManagerV5.GetAllCustomNoteTypes` returns the bare array described by the [V5 custom note type contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/custom-note-type.json). The request uses `GET /modules/api/v5.0/custom-note-type` with the manager's API key and no body.
@@ -291,6 +307,23 @@ if (error == null && page != null)
 
 Supply an existing route's 32-character hexadecimal ID. Pass null parameters or leave a property null to use service defaults. An explicit cursor must be at least zero, and the limit must be from 1 through 300. `RouteDirectionsResponse` exposes the nullable 64-bit cursor and complete `JObject` rows, retaining direction text, destination identifiers, coordinates, status strings, depot flags and additional fields. Date-like strings remain strings. This method returns one page without fetching more pages; the example prints only the row count and cursor. The existing V4 `GetRoute` directions flag keeps its current behavior.
 
+### Update or roll back a V5 route status
+
+`UpdateRouteStatus` posts the status, coordinates and event time to `/modules/api/v5.0/route-status/{routeId}`. `RollbackRouteStatus` requests the previous status through `GET /modules/api/v5.0/route-status/{routeId}/rollback`. Both operations return `RouteStatusResponse`. [Published route-status examples](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/RouteStatus.md).
+
+```csharp
+var routeId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with a test route ID.
+var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5.RouteStatusUpdateRequest
+{
+    Status = "started",
+    Latitude = 38.251698,
+    Longitude = -85.757308,
+    EventTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+}, out var error);
+```
+
+For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
@@ -361,6 +394,18 @@ var customer = route4MeV5.GetCustomerById(customerId, out var error);
 if (customer != null)
     Console.WriteLine(customer["name"]);
 ```
+
+### Delete a V5 customer by ID
+
+`DeleteCustomer` sends the [documented bodyless DELETE request](https://integrate.route4me.com/reference/delete-customer) to `/modules/api/v5.0/customers/{customer_id}`. Set `customerId` to the 32-character hexadecimal ID of the customer you intend to remove, then invoke this explicitly:
+
+```csharp
+var deleted = route4MeV5.DeleteCustomer(customerId, out var error);
+if (error == null && deleted?.Status == true)
+    Console.WriteLine("Customer deleted.");
+```
+
+Only HTTP 204 confirms deletion. The returned `ResultResponse` has `Status = true` and `Code = 204`; `error` is null. Invalid IDs, request failures and unexpected success statuses return null and set `error`. The method does not infer success from an empty response or retry the deletion. This example does not change the sample runner's defaults.
 
 ### Predict optimization duration
 
@@ -852,6 +897,20 @@ if (error == null && result != null)
 ```
 
 The method returns the existing `StatusResponse` type, including a `false` status returned by the API. Invalid or dot-segment IDs, request failures and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
+
+### Save optimization profile entities
+
+`Route4MeManagerV5.SaveOptimizationProfileEntities` accepts an array of `JObject` entity records and sends [POST /modules/api/v5.0/optimization-profiles/save-entities](https://integrate.route4me.com/reference/update-optimization-profiles). Prepare the intended records in `entitiesToSave` using the documented `guid`, profile `id` and `parts` fields. Each part can include `guid`, `config` and `data` objects:
+
+```csharp
+var saved = route4MeV5.SaveOptimizationProfileEntities(entitiesToSave, out var error);
+if (error == null && saved?.Items != null)
+    Console.WriteLine($"Returned entities: {saved.Items.Length}");
+```
+
+The method wraps the records in an `items` array and leaves the caller's objects and their ownership unchanged. Order, duplicates, nested JSON, explicit null/false/zero values and additional fields are preserved. A null array returns an error before sending a request; empty arrays and individual records are passed to the API for validation.
+
+The result uses `OptimizationProfileEntitiesResponse.Items`, retaining the complete returned entity rows and their parts. Date-like strings remain strings. Empty arrays, missing or null `items`, and null rows retain their meanings. Request or parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error.
 
 ### Delete optimization profile entities
 
