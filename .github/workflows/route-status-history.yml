@@ -8,6 +8,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/RouteStatusHistoryResponse.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteStatusHistoryTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteStatusTests.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Routes/RouteStatusUpdateRequest.cs
       - .github/workflows/route-status-history.yml
   push:
     branches: [master]
@@ -17,6 +18,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/RouteStatusHistoryResponse.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteStatusHistoryTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteStatusTests.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Routes/RouteStatusUpdateRequest.cs
       - .github/workflows/route-status-history.yml
 
 permissions:
@@ -62,4 +64,4 @@ jobs:
             if ($cases.Count -ne $expected[$method]) { throw "Missing passing cases for $suite.$method" }
           }
           $existing = @($passed | Where-Object { $_.testName.StartsWith("$existingSuite.") })
-          if ($existing.Count -ne 28) { throw 'Expected all 28 existing route status cases to pass.' }
+          if ($existing.Count -ne 53) { throw 'Expected all 53 route status cases to pass.' }
