@@ -648,7 +648,7 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Address Book Selected Area Deletion
+        #region Address Book Selected Area Requests
 
         /// <summary>Queues deletion of address book contacts matching selected areas.</summary>
         /// <param name="filter">The filter object, containing a nonempty selected_areas array.
@@ -659,37 +659,74 @@ namespace Route4MeSDK
         public AddressBookAreaDeletionResponse DeleteAddressBookContactsByAreas(JObject filter,
             out ResultResponse resultResponse)
         {
-            if (!(filter?["selected_areas"] is JArray areas) || areas.Count == 0)
-            {
-                resultResponse = BuildErrorResponse(new ArgumentException(
-                    "A nonempty selected_areas array is required.", nameof(filter)));
-                return null;
-            }
+            if (!ValidateAddressBookSelectedAreas(filter, out resultResponse)) return null;
 
             var body = new JObject { ["filter"] = filter.DeepClone() }.ToString(Formatting.None);
             // Match the synchronous manager's worker boundary and exception/error handling.
             var response = Task.Run(() =>
             {
-                var value = DeleteAddressBookContactsByAreasCore(body, out var error);
+                var value = SendAddressBookSelectedAreaRequestCore<AddressBookAreaDeletionResponse>(body,
+                    R4MEInfrastructureSettingsV5.ContactsDeleteByAreas, HttpMethod.Delete,
+                    (status, location, rawBody) => new AddressBookAreaDeletionResponse(status, location, rawBody),
+                    out var error);
                 return Tuple.Create(value, error);
             }).GetAwaiter().GetResult();
             resultResponse = response.Item2;
             return response.Item1;
         }
 
-        private AddressBookAreaDeletionResponse DeleteAddressBookContactsByAreasCore(string body,
+        /// <summary>Queues field updates for address book contacts matching selected areas.</summary>
+        /// <param name="filter">The filter object, containing a nonempty selected_areas array.</param>
+        /// <param name="data">The fields to update. Omitted fields stay omitted and explicit JSON nulls are retained.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The HTTP acknowledgment with its original Location and raw body.
+        /// HTTP 202 means the job was queued. The method does not request the returned location.</returns>
+        public AddressBookAreaUpdateResponse UpdateAddressBookContactsByAreas(JObject filter, JObject data,
             out ResultResponse resultResponse)
+        {
+            if (!ValidateAddressBookSelectedAreas(filter, out resultResponse)) return null;
+            if (data == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(data)));
+                return null;
+            }
+
+            var body = new JObject { ["filter"] = filter.DeepClone(), ["data"] = data.DeepClone() }
+                .ToString(Formatting.None);
+            var response = Task.Run(() =>
+            {
+                var value = SendAddressBookSelectedAreaRequestCore<AddressBookAreaUpdateResponse>(body,
+                    R4MEInfrastructureSettingsV5.ContactsUpdateByAreas, HttpMethod.Put,
+                    (status, location, rawBody) => new AddressBookAreaUpdateResponse(status, location, rawBody),
+                    out var error);
+                return Tuple.Create(value, error);
+            }).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private static bool ValidateAddressBookSelectedAreas(JObject filter, out ResultResponse resultResponse)
+        {
+            resultResponse = null;
+            if (filter?["selected_areas"] is JArray areas && areas.Count > 0) return true;
+            resultResponse = BuildErrorResponse(new ArgumentException(
+                "A nonempty selected_areas array is required.", nameof(filter)));
+            return false;
+        }
+
+        private T SendAddressBookSelectedAreaRequestCore<T>(string body, string endpoint, HttpMethod method,
+            Func<HttpStatusCode, string, string, T> createResponse, out ResultResponse resultResponse) where T : class
         {
             resultResponse = null;
             try
             {
                 var query = new GenericParameters().Serialize(_mApiKey);
-                var uri = new Uri(R4MEInfrastructureSettingsV5.ContactsDeleteByAreas + query);
+                var uri = new Uri(endpoint + query);
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                using (var request = new HttpRequestMessage(method, new Uri(uri.PathAndQuery, UriKind.Relative)))
                 {
                     request.Content = new StringContent(body, Encoding.UTF8, "application/json");
-                    // Keep the existing DELETE client's timeout and full-response buffering.
+                    // Keep the existing client's timeout and full-response buffering for PUT and DELETE.
                     var responseTask = holder.HttpClient.SendAsync(request);
                     responseTask.Wait();
                     using (var response = responseTask.Result)
@@ -708,7 +745,7 @@ namespace Route4MeSDK
                                     location = value;
                                     break;
                                 }
-                            return new AddressBookAreaDeletionResponse(response.StatusCode, location, responseBody);
+                            return createResponse(response.StatusCode, location, responseBody);
                         }
 
                         // Preserve the existing mutation transport's structured StreamContent errors
@@ -1262,13 +1299,14 @@ namespace Route4MeSDK
             return result;
         }
 
-        /// <summary>Lists V5 team users with optional search, driver and optimization filters.</summary>
-        /// <param name="parameters">Optional scalar filters. Null leaves all filters unset.</param>
-        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <summary>Lists V5 team users with optional search, driver, optimization and facility filters.</summary>
+        /// <param name="parameters">Optional filters. Null leaves all filters unset.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
         /// <returns>Complete member JSON rows, or null on failure or an empty/null response.</returns>
         public JObject[] ListTeamMembers(TeamMemberListParameters parameters, out ResultResponse resultResponse)
         {
             var request = new GenericParameters();
+            StringBuilder facilityQuery = null;
             if (parameters != null)
             {
                 if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
@@ -1276,10 +1314,23 @@ namespace Route4MeSDK
                     request.ParametersCollection.Add("drivers_only", parameters.DriversOnly.Value ? "true" : "false");
                 if (parameters.OptimizationProblemId != null)
                     request.ParametersCollection.Add("optimization_problem_id", parameters.OptimizationProblemId);
+                foreach (var facilityId in parameters.FacilityIds ?? Array.Empty<string>())
+                {
+                    if (facilityId == null || facilityId.Length != 32 || !Guid.TryParseExact(facilityId, "N", out _))
+                    {
+                        resultResponse = BuildErrorResponse(new ArgumentException(
+                            "Facility IDs must be 32-character hexadecimal strings.", nameof(parameters)));
+                        return null;
+                    }
+                    // Build the repeated keys explicitly because some target runtimes join multiple values.
+                    if (facilityQuery == null) facilityQuery = new StringBuilder();
+                    else facilityQuery.Append('&');
+                    facilityQuery.Append("facility_ids=").Append(facilityId);
+                }
             }
 
-            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.TeamUsers,
-                HttpMethodType.Get, out resultResponse);
+            var json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.TeamUsers,
+                HttpMethodType.Get, null, true, out resultResponse, additionalQuery: facilityQuery?.ToString());
             if (json == null) return null;
             try
             {
@@ -2400,6 +2451,43 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Lookup
+
+        /// <summary>Gets the recurring schedule assignment for a route.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete data envelope containing route assignments and their nested schedule definitions.</returns>
+        public JObject GetRouteSchedule(string routeId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Destinations
 
         /// <summary>Gets a V5 route destination by its numeric ID.</summary>
@@ -2806,6 +2894,43 @@ namespace Route4MeSDK
                 return JsonConvert.DeserializeObject<OptimizationProfileListResponse>(json, new JsonSerializerSettings
                 {
                     ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Recurring Schedule Lookup
+
+        /// <summary>Gets a recurring schedule by its schedule UID.</summary>
+        /// <param name="scheduleUid">A nonempty schedule UID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including the data envelope and nested schedule values.</returns>
+        public JObject GetSchedule(string scheduleUid, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(scheduleUid) || scheduleUid == "." || scheduleUid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A schedule UID other than a dot segment is required.", nameof(scheduleUid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringSchedules + "/" + Uri.EscapeDataString(scheduleUid);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
                     DateParseHandling = DateParseHandling.None,
                     FloatParseHandling = FloatParseHandling.Decimal
                 });
@@ -3246,6 +3371,61 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Searches the specified vehicles by location and retains each complete response row.</summary>
+        /// <param name="searchParams">Vehicle IDs and the latitude/longitude used for the search.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>Rows containing vehicle, vehicleLocation, distance and any additional response fields.</returns>
+        public JObject[] SearchVehiclesByLocation(VehicleSearchParameters searchParams, out ResultResponse resultResponse)
+        {
+            if (searchParams?.VehicleIDs == null || !searchParams.Latitude.HasValue || !searchParams.Longitude.HasValue)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "VehicleIDs, Latitude and Longitude are required.", nameof(searchParams)));
+                return null;
+            }
+            if (double.IsNaN(searchParams.Latitude.Value) || double.IsInfinity(searchParams.Latitude.Value) ||
+                double.IsNaN(searchParams.Longitude.Value) || double.IsInfinity(searchParams.Longitude.Value))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Latitude and Longitude must be finite numbers.", nameof(searchParams)));
+                return null;
+            }
+            foreach (var id in searchParams.VehicleIDs)
+                if (id == null || id.Length != 32 || !Guid.TryParseExact(id, "N", out _))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Each vehicle ID must be a 32-character hexadecimal string.", nameof(searchParams)));
+                    return null;
+                }
+
+            var body = new JObject
+            {
+                ["vehicle_ids"] = new JArray(searchParams.VehicleIDs),
+                ["lat"] = searchParams.Latitude.Value,
+                ["lng"] = searchParams.Longitude.Value
+            };
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.VehicleSearch,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Search vehicles by sending request body.
         /// </summary>
@@ -3300,6 +3480,84 @@ namespace Route4MeSDK
                 out resultResponse);
 
             return result;
+        }
+
+        /// <summary>Updates only the supplied vehicle-profile fields using an application/json PATCH body.</summary>
+        /// <param name="vehicleProfileId">The integer profile ID, validated by the API.</param>
+        /// <param name="changes">The fields to send. Omitted fields are not added; explicit nulls are retained.</param>
+        /// <param name="resultResponse">The error response when the input, request or response JSON is invalid.</param>
+        /// <returns>The complete updated vehicle-profile JSON object, or null on failure or an empty/null response.</returns>
+        public JObject PatchVehicleProfile(long vehicleProfileId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var response = Task.Run(() => PatchVehicleProfileCoreAsync(vehicleProfileId, changes)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> PatchVehicleProfileCoreAsync(long vehicleProfileId, JObject changes)
+        {
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.VehicleProfiles + "/" +
+                    vehicleProfileId.ToString(CultureInfo.InvariantCulture);
+                var uri = new Uri(endpoint + new GenericParameters().Serialize(_mApiKey));
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(new HttpMethod("PATCH"), new Uri(uri.PathAndQuery, UriKind.Relative))
+                {
+                    Content = new StringContent(changes.DeepClone().ToString(Formatting.None), Encoding.UTF8, "application/json")
+                })
+                using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                {
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var result = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(result, (ResultResponse)null);
+                    }
+
+                    ResultResponse error = null;
+                    if (response.Content is StreamContent)
+                    {
+                        try
+                        {
+                            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(body)))
+                                error = stream.ReadObject<ResultResponse>();
+                        }
+                        catch (Exception)
+                        {
+                            // Keep response text that does not match the existing error contract.
+                        }
+                    }
+                    if (error?.Messages == null || error.Messages.Count == 0)
+                    {
+                        error = new ResultResponse
+                        {
+                            Code = (int)response.StatusCode,
+                            Messages = new Dictionary<string, string[]>
+                            {
+                                { response.Content is StreamContent ? "Response" : "ErrorMessageContent", new[] { body } }
+                            }
+                        };
+                    }
+                    error.Status = false;
+                    return Tuple.Create((JObject)null, error);
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((JObject)null, BuildErrorResponse(exception));
+            }
         }
 
         /// <summary>
@@ -3909,13 +4167,14 @@ namespace Route4MeSDK
             bool isString,
             out ResultResponse resultResponse,
             bool parseWithNewtonJson = false,
-            string[] mandatoryFields = null)
+            string[] mandatoryFields = null,
+            string additionalQuery = null)
             where T : class
         {
             var response = Task.Run(() =>
             {
                 var value = GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
-                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields);
+                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields, additionalQuery);
                 return Tuple.Create(value, error);
             }).GetAwaiter().GetResult();
             resultResponse = response.Item2;
@@ -3929,13 +4188,16 @@ namespace Route4MeSDK
             bool isString,
             out ResultResponse resultResponse,
             bool parseWithNewtonJson,
-            string[] mandatoryFields)
+            string[] mandatoryFields,
+            string additionalQuery)
             where T : class
         {
             var result = default(T);
             resultResponse = default;
 
             var parametersURI = optimizationParameters.Serialize(_mApiKey);
+            if (!string.IsNullOrEmpty(additionalQuery))
+                parametersURI += (parametersURI.Length > 1 ? "&" : string.Empty) + additionalQuery;
             var uri = new Uri($"{url}{parametersURI}");
 
             try

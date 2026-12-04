@@ -354,6 +354,20 @@ var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5
 
 For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
 
+### Read a route's recurring schedule assignment
+
+`Route4MeManagerV5.GetRouteSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule.sh), using the manager's API key:
+
+```csharp
+var routeSchedule = route4MeV5.GetRouteSchedule(routeId, out var error);
+if (error == null && routeSchedule != null)
+    Console.WriteLine("Route schedule response received.");
+```
+
+Set `routeId` to an existing route ID from your account. The complete `JObject` retains the [documented `data` envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleResponse.cs): route ID and name, assigned schedule UID, member ID, vehicle ID and the nested schedule definition. `GetSchedule` instead looks up a schedule definition by its UID. This method preserves nulls, date strings and additional fields without unwrapping either the assignment or nested schedule.
+
+Empty or JSON-null responses return null. Invalid IDs, request failures and malformed JSON set `error`. This read does not assign or modify a schedule and does not change other route methods or sample runner defaults.
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
@@ -482,20 +496,25 @@ The returned `JObject` preserves the full response, including nullable capacity 
 
 Capacity profiles describe volume, weight, item and revenue limits. The existing `GetVehicleProfileById` method and vehicle-profile models continue to use the separate `/vehicle-profiles` resource.
 
-### List, create, retrieve or delete V5 vehicle profiles
+### List, create, retrieve, update or delete V5 vehicle profiles
 
-The `Route4MeSDKTest` console project includes four vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
+The `Route4MeSDKTest` console project includes five vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
 
 | `executeOption` | `executeParams` |
 | --- | --- |
 | `nameof(Route4MeExamples.GetVehicleProfiles)` | `null` |
 | `nameof(Route4MeExamples.CreateVehicleProfile)` | `new object[] { "Example profile" }` |
 | `nameof(Route4MeExamples.GetVehicleProfileById)` | `new object[] { 42 }` |
+| `nameof(Route4MeExamples.UpdateVehicleProfileName)` | `new object[] { 42L, "Updated profile name" }` |
 | `nameof(Route4MeExamples.DeleteVehicleProfile)` | `new object[] { 42 }` |
 
-For retrieval or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Deletion acts on the ID you supply.
+For retrieval, update or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Update and deletion act on the ID you supply.
 
 The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
+
+The name update example calls `PatchVehicleProfile(long vehicleProfileId, JObject changes, out ResultResponse error)` with only `name`, using the [documented PATCH /modules/api/v5.0/vehicle-profiles/{id}](https://integrate.route4me.com/reference/update-vehicle-profile) operation. Choose a name of 1–100 characters. The `application/json` body contains only the supplied properties: omitted fields stay omitted, and explicit null, false, zero and nested values are retained without modifying the caller's object. The API validates field values and the integer ID; a null changes object fails before transport, while an empty object is sent unchanged.
+
+The returned `JObject` keeps the complete updated resource, including additional fields and date-like strings. Empty or JSON-null responses return null without an error; request or parsing failures return null and set `error`. The existing typed `UpdateVehicleProfile` method keeps its behavior. The new example prints only an outcome message and does not change the runner's defaults.
 
 ### List vehicle profiles without pagination
 
@@ -525,6 +544,21 @@ if (facilities?["data"] is Newtonsoft.Json.Linq.JArray rows)
     foreach (var facility in rows)
         Console.WriteLine(facility["facility_alias"]);
 ```
+
+### Search vehicles by location
+
+`SearchVehiclesByLocation(VehicleSearchParameters, out ResultResponse)` sends the [documented POST /modules/api/v5.0/vehicles/search](https://integrate.route4me.com/reference/search-vehicle) request with `vehicle_ids`, `lat` and `lng` in its JSON body. The [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/search_vehicles.sh) uses the same endpoint and fields. The method returns complete `JObject[]` rows containing `vehicle`, `vehicleLocation`, `distance` and additional fields; date-like strings remain strings.
+
+To run the count-only example, configure `actualApiKey` in the existing example project's `appsettings.json`, select this method in `Route4MeSDKTest/Program.cs`, and replace the empty ID with an existing vehicle ID and the coordinates with your intended search location:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.SearchVehiclesByLocation);
+object[] executeParams = { new[] { "" }, 0d, 0d };
+```
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`. The example rejects missing, invalid or all-zero placeholder IDs and invalid geographic coordinates before sending a request. Zero coordinates are valid and are sent explicitly. It prints only an outcome or count, and does not change the runner's default selection.
+
+The SDK method requires a non-null ID array, hexadecimal IDs and finite latitude/longitude values; an empty ID array is sent for API validation. It preserves ID order and duplicates and leaves the caller's parameters unchanged. Empty arrays, null rows and JSON-null responses retain their meanings; request or parsing failures return null and set `error`. The existing obsolete `SearchVehicles` method retains its flat `Vehicle[]` contract.
 
 ### Retrieve a facility by ID
 
@@ -601,19 +635,20 @@ The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coord
 
 ### Filter V5 team users
 
-`Route4MeManagerV5.ListTeamMembers` uses the [documented team-user list](https://integrate.route4me.com/reference/list-users), `GET /modules/api/v5.0/team/users`, with optional `query`, `drivers_only` and `optimization_problem_id` query parameters:
+`Route4MeManagerV5.ListTeamMembers` sends `GET /modules/api/v5.0/team/users` with optional `query`, `drivers_only`, `optimization_problem_id` and `facility_ids` filters. [Team-user list reference](https://integrate.route4me.com/reference/list-users).
 
 ```csharp
 var users = route4MeV5.ListTeamMembers(new Route4MeSDK.QueryTypes.V5.TeamMemberListParameters
 {
     Query = "Dispatch",
-    DriversOnly = false
+    DriversOnly = false,
+    FacilityIds = new[] { "0123456789ABCDEF0123456789ABCDEF" } // Replace with an existing facility ID.
 }, out var error);
 if (error == null && users != null)
     Console.WriteLine($"Matching users: {users.Length}");
 ```
 
-Null filters are omitted; explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Request or parsing failures return null and set `error`; an empty array remains empty, while JSON null or an empty response returns null without an error. The existing typed `GetTeamMembers(out)` method is unchanged.
+Explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. Each supplied 32-character hexadecimal facility ID is sent as a separate `facility_ids` value. An empty facility ID array omits the filter. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Validation, request and parsing failures return null and set `error`. An empty response array remains empty. JSON null or an empty response returns null without an error.
 
 ### Read driver review settings for the authenticated member
 
@@ -629,6 +664,18 @@ if (error == null && settings != null)
 ```
 
 The returned `JObject` preserves the complete [bare settings response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember_RESPONSE.json), including additional fields and date-like strings. Request failures or invalid JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
+### Read a recurring schedule by UID
+
+`Route4MeManagerV5.GetSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/schedules/{schedule_uid}` request shown by the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_schedule.sh). It uses the manager's API key and returns the complete JSON object, including the `data` array used by the [official schedule response model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/ScheduleList.cs).
+
+```csharp
+var schedule = route4MeV5.GetSchedule(scheduleUid, out var error);
+if (error == null && schedule != null)
+    Console.WriteLine("Schedule response received.");
+```
+
+Set `scheduleUid` to an existing recurring schedule UID from your account. Nested schedule data, date strings, nulls and additional fields remain in their original JSON structure; the method does not unwrap or reinterpret the envelope. Empty or JSON-null responses return null. Invalid IDs, request failures and malformed JSON set `error`. This read does not create or update a schedule and does not change the legacy schedule-calendar method or sample runner defaults.
 
 ### List V5 address book groups
 
@@ -1003,6 +1050,36 @@ object[] executeParams = { "TEST_ROUTE_ID", 42, "example-package-001", 40.7128, 
 Replace the route ID, destination ID, barcode and coordinates with test data from your account. Running this example saves one `QR-code` scan to that destination. The example requires finite, nonzero coordinates within latitude/longitude bounds because the SDK's existing serialization omits zero-valued coordinate fields. The SDK sends latitude as `lat` and longitude as `lng`.
 
 The example records the current UTC instant in both Unix-second timestamp fields and formats `scanned_at` as `yyyy-MM-dd HH:mm:ss`. It reports a true or false save status, an absent response, or request errors. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The runner's default selection remains unchanged until you select this example.
+
+### Queue address book updates within selected areas
+
+`UpdateAddressBookContactsByAreas` sends [PUT /modules/api/v5.0/address-book/addresses/update-by-areas](https://integrate.route4me.com/reference/update-addresses-selected-areas) with a JSON `filter` and `data` object. Use this example only with a test account whose contacts inside the selected area are intended for the supplied update:
+
+```csharp
+using System.Net;
+using Newtonsoft.Json.Linq;
+
+var filter = new JObject
+{
+    ["selected_areas"] = new JArray(new JObject
+    {
+        ["type"] = "circle",
+        ["value"] = new JObject
+        {
+            ["center"] = new JObject { ["lat"] = 40.7191558m, ["lng"] = -74.0011966m },
+            ["distance"] = 1000
+        }
+    })
+};
+var changes = new JObject { ["first_name"] = "Updated example" };
+var acknowledgment = route4MeV5.UpdateAddressBookContactsByAreas(filter, changes, out var error);
+if (error == null && acknowledgment?.StatusCode == HttpStatusCode.Accepted)
+    Console.WriteLine($"Queued update fields: {changes.Count}");
+```
+
+The printed count is the number of supplied update fields. HTTP 202 means the job was queued. `AddressBookAreaUpdateResponse` retains the actual `StatusCode`, exact `Location` header (or null when absent) and decoded `RawBody` without JSON parsing or whitespace normalization. The method does not poll or request that location, and does not infer job completion or an affected-contact count.
+
+A nonempty `selected_areas` array and a non-null changes object are required. An empty changes object is sent for API validation. Optional `query` and `bounding_box` filters, nested arrays, date strings, explicit nulls, false and zero values are preserved; omitted fields remain omitted. Both caller objects retain their values and ownership. The API validates the supplied field values and geometry. Request failures return null and set `error`; a successful empty body or missing location remains an acknowledgment. Existing selected-area deletion behavior and sample runner defaults are unchanged.
 
 ### Queue address book deletion within selected areas
 

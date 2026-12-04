@@ -49,7 +49,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 21) { throw 'Expected 21 passing team member filter cases.' }
+          if ($passed.Count -ne 30) { throw 'Expected 30 passing team member filter cases.' }
           $expected = @{
             SendsAllScalarFiltersAndPreservesFullMemberRows = 2
             UnsetFiltersSendOnlyTheApiKey = 2
@@ -58,6 +58,10 @@ jobs:
             PreservesEmptyAndNullResponses = 4
             RequestAndParsingFailuresKeepTheExistingErrorShape = 8
             ExistingTypedListKeepsItsRequestAndResponse = 1
+            SendsEachFacilityIdAsASeparateQueryValue = 2
+            EmptyFacilityIdListOmitsTheFilter = 1
+            FacilityIdsCanBeginAnOtherwiseEmptyQuery = 1
+            InvalidFacilityIdsFailBeforeTransport = 5
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
