@@ -2861,6 +2861,64 @@ namespace Route4MeSDK
             return response;
         }
 
+        private sealed class AddressBookDisplaySearchRequest : GenericParameters
+        {
+            [HttpQueryMemberAttribute(Name = "api_key", EmitDefaultValue = false)]
+            public string ApiKey { get; set; }
+        }
+
+        /// <summary>Searches selected legacy address-book fields with an explicit routing display filter.</summary>
+        /// <param name="parameters">The fields and display filter, with optional search text, offset and limit.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description on failure.</param>
+        /// <returns>The complete response object, or null on failure or an empty or JSON-null response.</returns>
+        public JObject SearchAddressBookLocationsByDisplay(AddressBookParameters parameters, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(parameters?.Fields))
+            {
+                errorString = "Address book search fields are required.";
+                return null;
+            }
+
+            var display = parameters.Display;
+            if (display != "all" && display != "routed" && display != "unrouted")
+            {
+                errorString = "Address book display must be all, routed or unrouted.";
+                return null;
+            }
+
+            var request = new AddressBookDisplaySearchRequest
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            request.ParametersCollection.Add("fields", parameters.Fields);
+            request.ParametersCollection.Add("display", display);
+            if (parameters.Query != null)
+                request.ParametersCollection.Add("query", parameters.Query);
+            if (parameters.Offset.HasValue)
+                request.ParametersCollection.Add("offset", parameters.Offset.Value.ToString(CultureInfo.InvariantCulture));
+            if (parameters.Limit.HasValue)
+                request.ParametersCollection.Add("limit", parameters.Limit.Value.ToString(CultureInfo.InvariantCulture));
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettings.AddressBook,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Address book search request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Address book search response was not a JSON object.";
+                return null;
+            }
+        }
+
         internal static List<AddressBookContact> MapAddressBookSearchContacts(
             SearchAddressBookLocationResponse response, out string errorString)
         {
