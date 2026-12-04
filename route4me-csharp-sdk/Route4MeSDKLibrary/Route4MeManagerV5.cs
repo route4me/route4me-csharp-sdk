@@ -2194,6 +2194,56 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Note Listing
+
+        /// <summary>Gets one page of V5 notes associated with a route.</summary>
+        /// <param name="routeId">The nonempty route ID, encoded as one path segment.</param>
+        /// <param name="page">An optional page number of at least one. Null leaves it unset.</param>
+        /// <param name="perPage">An optional page size of at least one. Null leaves it unset.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete note collection and pagination metadata. No additional pages are requested.</returns>
+        public JObject GetNotesByRoute(string routeId, int? page, int? perPage, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+            if ((page.HasValue && page.Value < 1) || (perPage.HasValue && perPage.Value < 1))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(
+                    page.HasValue && page.Value < 1 ? nameof(page) : nameof(perPage),
+                    "Page and per-page values must be at least one when supplied."));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (page.HasValue)
+                parameters.ParametersCollection.Add("page", page.Value.ToString(CultureInfo.InvariantCulture));
+            if (perPage.HasValue)
+                parameters.ParametersCollection.Add("per_page", perPage.Value.ToString(CultureInfo.InvariantCulture));
+            var endpoint = R4MEInfrastructureSettingsV5.Notes + "/route/" + Uri.EscapeDataString(routeId);
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Custom Note Types
 
         /// <summary>Creates a custom note type through the V5 API.</summary>
@@ -2310,6 +2360,42 @@ namespace Route4MeSDK
             }
             if (json == null) return null;
 
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Driver Review Listing
+
+        /// <summary>Lists driver reviews while retaining the complete pagination and response fields.</summary>
+        /// <param name="options">Optional page size, page number and date window. Null uses the API defaults.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete JSON object, including data, simple_pagination and total.</returns>
+        public JObject ListDriverReviews(DriverReviewListOptions options, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options?.Page != null)
+                parameters.ParametersCollection.Add("page", options.Page.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.PerPage != null)
+                parameters.ParametersCollection.Add("per_page", options.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.Start != null) parameters.ParametersCollection.Add("start", options.Start);
+            if (options?.End != null) parameters.ParametersCollection.Add("end", options.End);
+
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.DriverReview,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
             try
             {
                 return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
@@ -3823,6 +3909,60 @@ namespace Route4MeSDK
             try
             {
                 return JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region POD Workflow Listing
+
+        /// <summary>Retrieves one page of proof-of-delivery workflows.</summary>
+        /// <param name="options">Optional paging, search and sorting fields. Null uses the server defaults.</param>
+        /// <param name="resultResponse">The error response when a sort pair, request or JSON is invalid.</param>
+        /// <returns>The complete object, including data, next_page_cursor and total_items_count when present.</returns>
+        public JObject GetPodWorkflows(PodWorkflowListOptions options, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options?.PerPage != null)
+                parameters.ParametersCollection.Add("per_page", options.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            if (options?.Cursor != null)
+                parameters.ParametersCollection.Add("cursor", options.Cursor);
+            if (options?.SearchQuery != null)
+                parameters.ParametersCollection.Add("search_query", options.SearchQuery);
+            if (options?.OrderBy != null)
+            {
+                for (var index = 0; index < options.OrderBy.Length; index++)
+                {
+                    var pair = options.OrderBy[index];
+                    if (pair == null || pair.Length != 2 || pair[0] == null || pair[1] == null)
+                    {
+                        resultResponse = BuildErrorResponse(new ArgumentException(
+                            "Each sort order must contain a field and direction.", nameof(options)));
+                        return null;
+                    }
+
+                    var prefix = "order_by[" + index.ToString(CultureInfo.InvariantCulture) + "]";
+                    parameters.ParametersCollection.Add(prefix + "[0]", pair[0]);
+                    parameters.ParametersCollection.Add(prefix + "[1]", pair[1]);
+                }
+            }
+
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.PodWorkflows,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
                 {
                     DateParseHandling = DateParseHandling.None,
                     FloatParseHandling = FloatParseHandling.Decimal
