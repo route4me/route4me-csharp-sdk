@@ -1351,6 +1351,42 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Customers
+
+        /// <summary>Gets a V5 customer by its 32-character hexadecimal ID.</summary>
+        /// <param name="customerId">The customer ID returned by the API.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete customer JSON object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetCustomerById(string customerId, out ResultResponse resultResponse)
+        {
+            if (customerId == null || customerId.Length != 32 || !Guid.TryParseExact(customerId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal customer ID is required.", nameof(customerId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Customers + "/" + Uri.EscapeDataString(customerId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Custom Note Types
 
         /// <summary>Retrieves all custom note types using the V5 API.</summary>
