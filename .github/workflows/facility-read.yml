@@ -5,6 +5,7 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Facilities/FacilityListOptions.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/FacilityReadTests.cs
       - .github/workflows/facility-read.yml
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Facilities/FacilityListOptions.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/FacilityReadTests.cs
       - .github/workflows/facility-read.yml
 
@@ -45,12 +47,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 21) { throw "Expected twenty-one passing facility read cases." }
+          if ($passed.Count -ne 31) { throw "Expected thirty-one passing facility read cases." }
           $expected = @{
             PreservesTheBareFacilityAndItsCompleteJsonFields = 2
             RejectsIdsOutsideTheDocumentedHex32FormatBeforeTransport = 8
             PreservesMissingEmptyAndNullResponseValues = 4
             FailuresReturnTheExistingErrorResponse = 7
+            ListsFacilitiesWithSearchAndPagination = 1
+            UnsetListOptionsUseTheServerDefaults = 2
+            ExplicitListOptionsArePassedThroughForServerValidation = 1
+            ListPreservesEmptyMissingAndNullResponses = 3
+            ListFailuresUseTheExistingSdkErrorFormat = 3
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
