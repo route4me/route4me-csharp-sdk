@@ -772,6 +772,20 @@ if (error == null && result != null)
 
 The method returns the existing `StatusResponse` type, including a `false` status returned by the API. Invalid or dot-segment IDs, request failures and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
+### Delete optimization profile entities
+
+`Route4MeManagerV5.DeleteOptimizationProfileEntities` sends [POST /modules/api/v5.0/optimization-profiles/delete-entities](https://integrate.route4me.com/reference/delete-optimization-profiles). Supply the UUID strings of the profiles intended for deletion:
+
+```csharp
+var deleted = route4MeV5.DeleteOptimizationProfileEntities(optimizationProfileIds, out var error);
+if (error == null && deleted?.Items != null)
+    Console.WriteLine($"Returned entities: {deleted.Items.Length}");
+```
+
+The request is `{"items":[{"id":"profile UUID"}]}`. The input array is unchanged; order, duplicates and individual values are preserved for API validation. A null array returns an error before sending a request, while an empty array sends an explicit empty `items` list.
+
+The response contains entity records, not a deletion count or status flag. `OptimizationProfileEntitiesResponse.Items` retains each complete JSON row, including `guid`, `id` and nested `parts` with `config` and `data` objects. Date-like strings and additional fields are retained. Empty arrays, missing or null `items`, and null rows retain their meanings. Request or parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error. The existing single-profile DELETE method is unchanged.
+
 ### Read barcode scans for a route destination
 
 The `Route4MeSDKTest` console project includes `GetAddressBarcodes`, which reads one page of scans for an existing route destination using the [published barcode GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/AddressBarcodes/get_address_barcodes.bat). Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Program.cs`:
