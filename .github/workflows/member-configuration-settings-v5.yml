@@ -1,4 +1,4 @@
-name: Offline V5 member configuration settings checks
+name: Offline member configuration settings checks
 
 on:
   pull_request:
@@ -40,7 +40,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline V5 member configuration settings cases
+      - name: Run offline V4 and V5 member configuration settings cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.MemberConfigurationSettingsV5Tests'
@@ -49,7 +49,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 24) { throw 'Expected twenty-four passing V5 member configuration settings cases.' }
+          if ($passed.Count -ne 28) { throw 'Expected twenty-eight passing member configuration settings cases.' }
           $expected = @{
             PreservesBothPublishedEnvelopesWithoutAliasingFields = 2
             RetainsDistinctStatusAndResultAlongWithDatesNullsAndAdditionalValues = 1
@@ -60,6 +60,8 @@ jobs:
             PreservesEmptyMissingAndNullResponses = 6
             RequestAndParsingFailuresKeepTheExistingErrorShape = 8
             ExistingV4ConfigurationLookupKeepsItsEndpointAndTypedResponse = 1
+            ExistingV4ConfigurationListReadsAllSettingsWithoutAKeyFilter = 2
+            ExistingV4ConfigurationUpdatePutsTheKeyAndValueInTheJsonBody = 2
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
