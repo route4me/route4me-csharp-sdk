@@ -99,6 +99,7 @@
         public const string OptimizationProfiles = MainHost + "/optimization-profiles";
 
         public const string Routes = MainHost + "/routes";
+        public const string RouteDirections = Routes + "/{routeId}/directions";
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
         public const string RoutesDuplicate = MainHost + "/routes/duplicate";
         public const string RoutesMerge = MainHost + "/routes/merge";
