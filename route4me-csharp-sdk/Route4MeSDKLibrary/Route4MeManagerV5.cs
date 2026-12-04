@@ -1536,6 +1536,62 @@ namespace Route4MeSDK
 
         #region Team Management
 
+        /// <summary>Uploads a team file with its tag to the V5 file endpoint.</summary>
+        /// <param name="contents">The bytes of the file to upload.</param>
+        /// <param name="fileName">The name of the file, without a local directory path.</param>
+        /// <param name="tags">The text to send in the multipart tags field.</param>
+        /// <param name="resultResponse">The error response when input, upload or response handling fails.</param>
+        /// <returns>The complete file response object.</returns>
+        public JObject UploadTeamFile(byte[] contents, string fileName, string tags, out ResultResponse resultResponse)
+        {
+            if (contents == null || contents.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("File contents are required.", nameof(contents)));
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOf('/') >= 0 || fileName.IndexOf('\\') >= 0 ||
+                fileName.IndexOf('\r') >= 0 || fileName.IndexOf('\n') >= 0 || fileName.IndexOf('"') >= 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A file name without a path, quotes or line breaks is required.", nameof(fileName)));
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(tags))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("File tags are required.", nameof(tags)));
+                return null;
+            }
+
+            string json;
+            using (var body = new MultipartFormDataContent())
+            {
+                var file = new ByteArrayContent(contents);
+                file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                body.Add(file, "upload_file", fileName);
+                body.Add(new StringContent(tags, Encoding.UTF8), "tags");
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.TeamFiles,
+                    HttpMethodType.Post, body, true, out resultResponse);
+            }
+
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                resultResponse = BuildErrorResponse(new FormatException("The team file response was not a JSON object."));
+                return null;
+            }
+        }
+
         /// <summary>
         ///     The request parameters for retrieving team members.
         /// </summary>
