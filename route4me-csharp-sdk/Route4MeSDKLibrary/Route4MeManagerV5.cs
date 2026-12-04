@@ -3222,6 +3222,41 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Reads a vehicle track by numeric ID with optional start and end dates.</summary>
+        /// <param name="vehicleId">The numeric ID for the vehicle track.</param>
+        /// <param name="startDate">Optional first calendar date in the request.</param>
+        /// <param name="endDate">Optional last calendar date in the request.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete track response, or null on failure or an empty/null response.</returns>
+        public JObject GetVehicleTrackByDate(long vehicleId, DateTime? startDate, DateTime? endDate,
+            out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (startDate.HasValue)
+                parameters.ParametersCollection.Add("start", startDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (endDate.HasValue)
+                parameters.ParametersCollection.Add("end", endDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+            var endpoint = R4MEInfrastructureSettingsV5.Vehicles + "/" +
+                vehicleId.ToString(CultureInfo.InvariantCulture) + "/track";
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Get the vehicle profiles, with optional pagination.
         /// </summary>
