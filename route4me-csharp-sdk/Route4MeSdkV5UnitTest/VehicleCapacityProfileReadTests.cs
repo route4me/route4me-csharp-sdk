@@ -160,7 +160,7 @@ namespace Route4MeSdkV5UnitTest
                     Assert.Null(error);
                     Assert.Equal(42, Assert.Single(result.Data).VehicleProfileId);
                     Assert.Equal("Truck dimensions", result.Data[0].Name);
-                    AssertRequest(transport, "/modules/api/v5.0/vehicle-profiles");
+                    AssertRequest(transport, "/modules/api/v5.0/vehicle-profiles", expectedPagination: "0");
                 }
                 else
                 {
@@ -169,7 +169,7 @@ namespace Route4MeSdkV5UnitTest
                     Assert.Null(error);
                     Assert.Equal(42, result.VehicleProfileId);
                     Assert.Equal(3.2, result.Height);
-                    AssertRequest(transport, "/modules/api/v5.0/vehicle-profiles/42");
+                    AssertRequest(transport, "/modules/api/v5.0/vehicle-profiles/42", expectedPagination: "0");
                 }
             }
         }
@@ -185,7 +185,7 @@ namespace Route4MeSdkV5UnitTest
                 return JToken.ReadFrom(reader);
         }
 
-        private static void AssertRequest(ProfileTransport transport, string path)
+        private static void AssertRequest(ProfileTransport transport, string path, string expectedPagination = null)
         {
             Assert.Equal(1, transport.AcquireCount);
             Assert.Equal(1, transport.RequestCount);
@@ -194,8 +194,9 @@ namespace Route4MeSdkV5UnitTest
             Assert.Equal(path, transport.Uri.AbsolutePath);
             Assert.Equal(string.Empty, transport.Uri.Fragment);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query);
-            Assert.Equal(1, query.Count);
+            Assert.Equal(expectedPagination == null ? 1 : 2, query.Count);
             Assert.Equal("fixture-key", query["api_key"]);
+            Assert.Equal(expectedPagination, query["with_pagination"]);
             Assert.False(transport.HasContent);
         }
 
