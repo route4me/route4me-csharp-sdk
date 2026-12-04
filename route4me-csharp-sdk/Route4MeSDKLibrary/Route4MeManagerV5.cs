@@ -1536,6 +1536,62 @@ namespace Route4MeSDK
 
         #region Team Management
 
+        /// <summary>Uploads a team file with its tag to the V5 file endpoint.</summary>
+        /// <param name="contents">The bytes of the file to upload.</param>
+        /// <param name="fileName">The name of the file, without a local directory path.</param>
+        /// <param name="tags">The text to send in the multipart tags field.</param>
+        /// <param name="resultResponse">The error response when input, upload or response handling fails.</param>
+        /// <returns>The complete file response object.</returns>
+        public JObject UploadTeamFile(byte[] contents, string fileName, string tags, out ResultResponse resultResponse)
+        {
+            if (contents == null || contents.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("File contents are required.", nameof(contents)));
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOf('/') >= 0 || fileName.IndexOf('\\') >= 0 ||
+                fileName.IndexOf('\r') >= 0 || fileName.IndexOf('\n') >= 0 || fileName.IndexOf('"') >= 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A file name without a path, quotes or line breaks is required.", nameof(fileName)));
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(tags))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("File tags are required.", nameof(tags)));
+                return null;
+            }
+
+            string json;
+            using (var body = new MultipartFormDataContent())
+            {
+                var file = new ByteArrayContent(contents);
+                file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                body.Add(file, "upload_file", fileName);
+                body.Add(new StringContent(tags, Encoding.UTF8), "tags");
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.TeamFiles,
+                    HttpMethodType.Post, body, true, out resultResponse);
+            }
+
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                resultResponse = BuildErrorResponse(new FormatException("The team file response was not a JSON object."));
+                return null;
+            }
+        }
+
         /// <summary>
         ///     The request parameters for retrieving team members.
         /// </summary>
@@ -2163,8 +2219,32 @@ namespace Route4MeSDK
         /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
         public JObject GetDriverReviewSettingsByMember(out ResultResponse resultResponse)
         {
-            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + "/settings/get-by-member";
-            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            return ReadDriverReviewSettings(new GenericParameters(), "/settings/get-by-member", out resultResponse);
+        }
+
+        /// <summary>Gets driver review settings for a tracking number.</summary>
+        /// <param name="trackingNumber">The tracking number associated with the delivery.</param>
+        /// <param name="resultResponse">The error response when the input, HTTP request or response is invalid.</param>
+        /// <returns>The complete settings response, including its data object.</returns>
+        public JObject GetDriverReviewSettingsByTrackingNumber(string trackingNumber, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(trackingNumber))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A tracking number is required.", nameof(trackingNumber)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("tracking_number", trackingNumber);
+            return ReadDriverReviewSettings(parameters, "/settings/get", out resultResponse);
+        }
+
+        private JObject ReadDriverReviewSettings(GenericParameters parameters, string settingsPath,
+            out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + settingsPath;
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
             if (json == null) return null;
 
             try
@@ -3642,6 +3722,43 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region POD Workflow Lookup
+
+        /// <summary>Retrieves a proof-of-delivery workflow by its returned workflow GUID.</summary>
+        /// <param name="workflowGuid">A nonempty workflow GUID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete response object, retaining the data envelope and nested actions.</returns>
+        public JObject GetPodWorkflow(string workflowGuid, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(workflowGuid) || workflowGuid == "." || workflowGuid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A workflow GUID other than a dot segment is required.", nameof(workflowGuid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.PodWorkflows + "/" + Uri.EscapeDataString(workflowGuid);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Avoidance Zones
 
         /// <summary>Retrieve V5 avoidance zones, optionally restricted to an area.</summary>
@@ -3864,6 +3981,67 @@ namespace Route4MeSDK
                 R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleId,
                 HttpMethodType.Delete,
                 out resultResponse);
+        }
+
+        /// <summary>Temporarily assigns a vehicle using a numeric member ID and Unix expiration seconds.</summary>
+        /// <param name="request">The required assignment fields and optional assignment settings.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete JSON response, retaining an object envelope or a bare array.</returns>
+        public JToken AssignVehicleToMember(VehicleAssignmentRequest request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            if (request.VehicleId == null || request.VehicleId.Length != 32 ||
+                !Guid.TryParseExact(request.VehicleId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A vehicle ID consisting of 32 hexadecimal characters is required.", nameof(request)));
+                return null;
+            }
+
+            if (!request.AssignedMemberId.HasValue || request.AssignedMemberId.Value < 0 ||
+                !request.ExpiresAt.HasValue || request.ExpiresAt.Value < 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonnegative member ID and expiration time in Unix seconds are required.", nameof(request)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["vehicle_id"] = request.VehicleId,
+                ["assigned_member_id"] = request.AssignedMemberId.Value,
+                ["expires_at"] = request.ExpiresAt.Value
+            };
+            if (request.VehicleLicensePlate != null) body["vehicle_license_plate"] = request.VehicleLicensePlate;
+            if (request.AcceptingNewTasks.HasValue) body["accepting_new_tasks"] = request.AcceptingNewTasks.Value;
+            if (request.ForceAssignment.HasValue) body["force-assignment"] = request.ForceAssignment.Value;
+
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                var json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.VehicleTemporary, HttpMethodType.Post, content, true,
+                    out resultResponse);
+                if (json == null) return null;
+
+                try
+                {
+                    return JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                }
+                catch (JsonException exception)
+                {
+                    resultResponse = BuildErrorResponse(exception);
+                    return null;
+                }
+            }
         }
 
         /// <summary>
