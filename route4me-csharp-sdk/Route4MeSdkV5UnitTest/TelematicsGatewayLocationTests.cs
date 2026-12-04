@@ -240,6 +240,131 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("en-US")]
+        [InlineData("ar-SA")]
+        public void GatewayErrorsKeepPaginationAndCompleteDiagnosticRows(string cultureName)
+        {
+            var previousCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                const string payload = "{\"current_page\":2,\"per_page\":25,\"total\":9007199254740993," +
+                    "\"data\":[{\"id\":91,\"http_code\":406,\"error\":\"Fixture error\",\"request\":\"Fixture request\"," +
+                    "\"created_at\":\"2026-12-03T23:21:00Z\",\"connection\":{\"enabled\":false,\"details\":null}," +
+                    "\"new_number\":0.1234567890123456789012345678}],\"next_page_url\":null}";
+                using (var transport = new GatewayTransport(payload))
+                {
+                    var result = transport.Manager.GetTelematicsGatewayErrors(ApiToken, 2, 25, out var error);
+
+                    Assert.Equal(string.Empty, error);
+                    Assert.True(JToken.DeepEquals(ParseJson(payload), result));
+                    Assert.Equal(9007199254740993L, result["total"].Value<long>());
+                    var row = Assert.Single(Assert.IsType<JArray>(result["data"]));
+                    Assert.Equal("Fixture request", row["request"].Value<string>());
+                    Assert.Equal(JTokenType.String, row["created_at"].Type);
+                    Assert.Equal(0.1234567890123456789012345678m, row["new_number"].Value<decimal>());
+                    Assert.False(row["connection"]["enabled"].Value<bool>());
+                    Assert.True(transport.ResponseContent.IsDisposed);
+                    Assert.Equal(TimeSpan.FromMinutes(30), transport.Client.Timeout);
+                    AssertErrorsRequest(transport, "2", "25");
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+            }
+        }
+
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData(0, null)]
+        [InlineData(null, 25)]
+        public void GatewayErrorPagesSendOnlyExplicitOptions(int? page, int? limit)
+        {
+            using (var transport = new GatewayTransport("{\"data\":[]}"))
+            {
+                var result = transport.Manager.GetTelematicsGatewayErrors(ApiToken, page, limit, out var error);
+
+                Assert.Equal(string.Empty, error);
+                Assert.Empty(Assert.IsType<JArray>(result["data"]));
+                AssertErrorsRequest(transport, page?.ToString(CultureInfo.InvariantCulture),
+                    limit?.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" ")]
+        public void GatewayErrorsRejectMissingTokensBeforeTransport(string token)
+        {
+            using (var transport = new GatewayTransport("{}"))
+            {
+                Assert.Null(transport.Manager.GetTelematicsGatewayErrors(token, null, null, out var error));
+                Assert.Equal("A telematics gateway API token is required.", error);
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("http")]
+        [InlineData("wrong-shape")]
+        [InlineData("transport")]
+        [InlineData("canceled")]
+        [InlineData("acquire")]
+        [InlineData("read")]
+        public void GatewayErrorFailuresKeepRequestAndCredentialsOutOfErrors(string failure)
+        {
+            var payload = failure == "wrong-shape" ? "[" : ApiToken + ConnectionToken + ManagerKey;
+            using (var transport = new GatewayTransport(payload, failure, failure == "http" ? 403 : 200))
+            {
+                Assert.Null(transport.Manager.GetTelematicsGatewayErrors(ApiToken, null, null, out var error));
+                Assert.False(string.IsNullOrEmpty(error));
+                AssertNoCredentials(error);
+                if (failure == "wrong-shape") Assert.Contains("invalid error collection JSON", error);
+                if (failure == "http") Assert.Contains("HTTP 403", error);
+                if (failure == "acquire") Assert.Equal(0, transport.RequestCount);
+                else AssertErrorsRequest(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("null")]
+        [InlineData("{}")]
+        public void GatewayErrorsPreserveEmptyAndNullResponses(string payload)
+        {
+            using (var transport = new GatewayTransport(payload))
+            {
+                var result = transport.Manager.GetTelematicsGatewayErrors(ApiToken, null, null, out var error);
+                Assert.Equal(string.Empty, error);
+                if (payload == "{}") Assert.Empty(result);
+                else Assert.Null(result);
+                AssertErrorsRequest(transport);
+            }
+        }
+
+        private static void AssertErrorsRequest(GatewayTransport transport, string page = null, string limit = null)
+        {
+            Assert.Equal(1, transport.AcquireCount);
+            Assert.Equal(1, transport.RequestCount);
+            Assert.Equal(GatewayAuthority, transport.Authority);
+            Assert.Equal(HttpMethod.Get, transport.Method);
+            Assert.False(transport.HasBody);
+            Assert.Null(transport.Authorization);
+            Assert.Equal("text/html", transport.Accept);
+            Assert.Equal("/api/errors", transport.Uri.AbsolutePath);
+            Assert.Empty(transport.Uri.Fragment);
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            Assert.Equal(1 + (page != null ? 1 : 0) + (limit != null ? 1 : 0), query.Count);
+            Assert.Equal(ApiToken, Assert.Single(query.GetValues("api_token")));
+            Assert.Null(query["api_key"]);
+            Assert.Equal(page, query["page"]);
+            Assert.Equal(limit, query["limit"]);
+        }
+
         private static JToken ParseJson(string json)
         {
             using (var text = new StringReader(json))

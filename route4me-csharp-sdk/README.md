@@ -646,6 +646,18 @@ The complete `JObject[]` retains the [published response](https://github.com/rou
 
 This is the legacy gateway connection read. The production V5 `ListTelematicsConnections` and `GetVehicleLocations` operations keep their existing hosts, authentication and response models. Normal HTTPS certificate validation remains enabled.
 
+### Read errors from the legacy telematics gateway
+
+`Route4MeManager.GetTelematicsGatewayErrors` reads `GET /api/errors` from the legacy telematics gateway. Supply the gateway token from your application configuration. `page` and `limit` are optional query values. [Published gateway error request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/telematic_connections_errors.bat).
+
+```csharp
+var errors = route4Me.GetTelematicsGatewayErrors(apiToken, page: 1, limit: 25, errorString: out var error);
+if (string.IsNullOrEmpty(error) && errors?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Gateway error rows returned: {rows.Count}");
+```
+
+The returned `JObject` retains pagination and the diagnostic rows. The example prints only the row count. Failures return a credential-free error description.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.

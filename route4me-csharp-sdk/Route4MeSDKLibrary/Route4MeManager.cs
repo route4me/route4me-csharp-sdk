@@ -4285,21 +4285,53 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var response = Task.Run(() => GetTelematicsGatewayVehicleLocationsCore(apiToken, connectionToken))
+            return GetTelematicsGatewayJson<JObject[]>(
+                () => new Uri(R4MEInfrastructureSettings.TelematicsGatewayConnections + "/" +
+                    Uri.EscapeDataString(connectionToken) + "/vehicles/locations?api_token=" +
+                    Uri.EscapeDataString(apiToken)),
+                "Legacy telematics gateway returned invalid location JSON.", out errorString);
+        }
+
+        /// <summary>Reads connection errors from the legacy telematics gateway.</summary>
+        /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
+        /// <param name="page">The requested page, or null to use the gateway default.</param>
+        /// <param name="limit">The requested number of rows per page, or null to use the gateway default.</param>
+        /// <param name="errorString">An empty string on success; otherwise a credential-free error description.</param>
+        /// <returns>The complete errors collection, including pagination and diagnostic fields.</returns>
+        public JObject GetTelematicsGatewayErrors(string apiToken, int? page, int? limit, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(apiToken))
+            {
+                errorString = "A telematics gateway API token is required.";
+                return null;
+            }
+
+            return GetTelematicsGatewayJson<JObject>(() =>
+            {
+                var url = R4MEInfrastructureSettings.TelematicsGatewayErrors + "?api_token=" +
+                    Uri.EscapeDataString(apiToken);
+                if (page.HasValue) url += "&page=" + page.Value.ToString(CultureInfo.InvariantCulture);
+                if (limit.HasValue) url += "&limit=" + limit.Value.ToString(CultureInfo.InvariantCulture);
+                return new Uri(url);
+            }, "Legacy telematics gateway returned invalid error collection JSON.", out errorString);
+        }
+
+        private T GetTelematicsGatewayJson<T>(Func<Uri> createUri, string invalidJsonError, out string errorString)
+            where T : class
+        {
+            var response = Task.Run(() => GetTelematicsGatewayJsonCore<T>(createUri, invalidJsonError))
                 .GetAwaiter().GetResult();
             errorString = response.Item2;
             return response.Item1;
         }
 
-        private async Task<Tuple<JObject[], string>> GetTelematicsGatewayVehicleLocationsCore(
-            string apiToken, string connectionToken)
+        private async Task<Tuple<T, string>> GetTelematicsGatewayJsonCore<T>(Func<Uri> createUri,
+            string invalidJsonError) where T : class
         {
             try
             {
                 // This gateway accepts api_token, not the manager's api_key.
-                var uri = new Uri(R4MEInfrastructureSettings.TelematicsGatewayConnections + "/" +
-                    Uri.EscapeDataString(connectionToken) + "/vehicles/locations?api_token=" +
-                    Uri.EscapeDataString(apiToken));
+                var uri = createUri();
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 using (var request = new HttpRequestMessage(HttpMethod.Get, uri.PathAndQuery))
                 {
@@ -4307,33 +4339,33 @@ namespace Route4MeSDK
                     using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
                     {
                         if (!response.IsSuccessStatusCode)
-                            return Tuple.Create<JObject[], string>(null,
+                            return Tuple.Create<T, string>(null,
                                 "Legacy telematics gateway request failed (HTTP " +
                                 ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
 
                         var json = response.Content == null ? string.Empty :
                             await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                        var rows = JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                        var result = JsonConvert.DeserializeObject<T>(json, new JsonSerializerSettings
                         {
                             DateParseHandling = DateParseHandling.None,
                             FloatParseHandling = FloatParseHandling.Decimal
                         });
-                        return Tuple.Create(rows, string.Empty);
+                        return Tuple.Create(result, string.Empty);
                     }
                 }
             }
             catch (JsonException)
             {
-                return Tuple.Create<JObject[], string>(null, "Legacy telematics gateway returned invalid location JSON.");
+                return Tuple.Create<T, string>(null, invalidJsonError);
             }
             catch (OperationCanceledException)
             {
-                return Tuple.Create<JObject[], string>(null, "Legacy telematics gateway request was canceled or timed out.");
+                return Tuple.Create<T, string>(null, "Legacy telematics gateway request was canceled or timed out.");
             }
             catch (Exception)
             {
                 // Exception messages and response bodies may contain either credential or the request URI.
-                return Tuple.Create<JObject[], string>(null, "Legacy telematics gateway request failed.");
+                return Tuple.Create<T, string>(null, "Legacy telematics gateway request failed.");
             }
         }
 

@@ -74,6 +74,7 @@
         public const string TelematicsConnection = MainHost + "/api.v4/telematics/connections.php";
         public const string TelematicsVendorsInfo = MainHost + "/api.v4/telematics/vendors.php";
         public const string TelematicsGatewayConnections = "https://production-api-telematics.route4me.com/api/connections";
+        public const string TelematicsGatewayErrors = "https://production-api-telematics.route4me.com/api/errors";
 
         public const string MemberCapabilities = MainHost + "/api/member/capabilities.php";
 
