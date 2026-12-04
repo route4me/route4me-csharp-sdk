@@ -2664,6 +2664,54 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Replacement
+
+        /// <summary>Replaces a route schedule using the supplied JSON body.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="replacement">The replacement payload. The published request encodes schedule as a JSON string.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete returned data envelope, or null on failure or an empty/null response.</returns>
+        public JObject ReplaceRouteSchedule(string routeId, JObject replacement, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+            if (replacement == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(replacement)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/replace/" + Uri.EscapeDataString(routeId);
+            string json;
+            using (var content = new StringContent(replacement.ToString(Formatting.None),
+                Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Put,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Copies
 
         /// <summary>Reads the routes copied from a scheduled route; this operation does not create copies.</summary>
