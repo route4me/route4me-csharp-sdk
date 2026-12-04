@@ -616,6 +616,21 @@ if (result != null)
 
 Replace the sample ID with a location type you intend to delete. The method requires a 32-character hexadecimal ID and preserves the API's true or false `status`. Invalid IDs and request/parsing failures return `null` and set `error`.
 
+### Read V5 order history
+
+`Route4MeManagerV5.GetOrderHistory` sends the [documented V5 GET request](https://integrate.route4me.com/reference/get-order-history) with optional `order_id`, `order_uuid` and `tracking_number` query parameters:
+
+```csharp
+var history = route4MeV5.GetOrderHistory(new Route4MeSDK.QueryTypes.V5.OrderHistoryOptions
+{
+    TrackingNumber = orderTrackingNumber
+}, out var error);
+if (error == null && history?["order_barcode"]?.Type == Newtonsoft.Json.Linq.JTokenType.String)
+    Console.WriteLine((string)history["order_barcode"]);
+```
+
+`OrderId` is a nullable 64-bit integer, `OrderUuid` is a 32-character hexadecimal string, and `TrackingNumber` is a string. Null values are omitted; the API validates supplied identifiers and their combination. The returned `JObject` retains the full `order_barcode` and `results` response, nested differences and order snapshots, additional fields, and date-like strings. HTTP, transport and parsing failures return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
 ### Read V5 order custom fields
 
 `Route4MeManagerV5.GetOrderCustomUserFields` returns the field definitions in the V5 `data` envelope. Each row includes the API's names, labels, type, and type information. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/order-custom-user-fields.json).
