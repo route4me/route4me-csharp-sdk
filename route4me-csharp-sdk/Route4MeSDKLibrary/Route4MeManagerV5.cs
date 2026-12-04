@@ -2225,6 +2225,71 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Updates a V5 note using the supplied JSON fields.</summary>
+        /// <param name="noteId">The numeric or opaque note ID, encoded as one path segment.</param>
+        /// <param name="note">The update object. Omitted fields remain omitted.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete updated note, or null for an empty or JSON-null response.</returns>
+        public JObject UpdateNote(string noteId, JObject note, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(noteId) || noteId == "." || noteId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A note ID other than a dot segment is required.", nameof(noteId)));
+                return null;
+            }
+            if (note == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(note)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Notes + "/" + Uri.EscapeDataString(noteId);
+            using (var content = new StringContent(note.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                return ReadRouteNoteResponse(endpoint, HttpMethodType.Post, content, out resultResponse);
+            }
+        }
+
+        /// <summary>Creates multiple V5 notes using the supplied JSON object.</summary>
+        /// <param name="request">An object containing a nonempty notes array. Each note requires
+        /// nonblank route_id and strNoteContents strings; destination selectors are optional.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete result, including the status and async fields when returned.</returns>
+        public JObject BulkCreateNotes(JObject request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+            if (!(request["notes"] is JArray notes) || notes.Count == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonempty notes array is required.", nameof(request)));
+                return null;
+            }
+            foreach (var item in notes)
+            {
+                if (!(item is JObject note) ||
+                    note["route_id"]?.Type != JTokenType.String ||
+                    string.IsNullOrWhiteSpace((string)note["route_id"]) ||
+                    note["strNoteContents"]?.Type != JTokenType.String ||
+                    string.IsNullOrWhiteSpace((string)note["strNoteContents"]))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Each note requires nonblank route_id and strNoteContents strings.", nameof(request)));
+                    return null;
+                }
+            }
+
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                return ReadRouteNoteResponse(R4MEInfrastructureSettingsV5.Notes + "/bulk-create",
+                    HttpMethodType.Post, content, out resultResponse);
+            }
+        }
+
         private JObject ReadRouteNoteResponse(string endpoint, HttpMethodType method, HttpContent content,
             out ResultResponse resultResponse)
         {
