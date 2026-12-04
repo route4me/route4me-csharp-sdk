@@ -2292,6 +2292,51 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Driver Review JSON Patch
+
+        /// <summary>Updates a driver review using the published application/json PATCH request.</summary>
+        /// <param name="ratingId">The nonempty review ID, encoded as one path segment.</param>
+        /// <param name="changes">The JSON fields to send unchanged. The API validates individual fields.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON response is invalid.</param>
+        /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject PatchDriverReview(string ratingId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(ratingId) || ratingId == "." || ratingId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A review ID other than a dot segment is required.", nameof(ratingId)));
+                return null;
+            }
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + "/" + Uri.EscapeDataString(ratingId);
+            string json;
+            using (var content = new StringContent(changes.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Patch,
+                    content, true, out resultResponse, patchMediaType: "application/json");
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Driver Review Settings Upload
 
         /// <summary>Uploads driver review settings using the published JSON POST request.</summary>
@@ -5542,13 +5587,15 @@ namespace Route4MeSDK
             out ResultResponse resultResponse,
             bool parseWithNewtonJson = false,
             string[] mandatoryFields = null,
-            string additionalQuery = null)
+            string additionalQuery = null,
+            string patchMediaType = "application/json-patch+json")
             where T : class
         {
             var response = Task.Run(() =>
             {
                 var value = GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
-                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields, additionalQuery);
+                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields, additionalQuery,
+                    patchMediaType);
                 return Tuple.Create(value, error);
             }).GetAwaiter().GetResult();
             resultResponse = response.Item2;
@@ -5563,7 +5610,8 @@ namespace Route4MeSDK
             out ResultResponse resultResponse,
             bool parseWithNewtonJson,
             string[] mandatoryFields,
-            string additionalQuery)
+            string additionalQuery,
+            string patchMediaType)
             where T : class
         {
             var result = default(T);
@@ -5634,7 +5682,7 @@ namespace Route4MeSDK
                             }
                             else if (isPatch)
                             {
-                                content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
+                                content.Headers.ContentType = new MediaTypeHeaderValue(patchMediaType);
                                 response = httpClientHolder.HttpClient.PatchAsync(uri.PathAndQuery, content);
                             }
                             else if (isDelete)
