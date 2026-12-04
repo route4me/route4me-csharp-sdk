@@ -668,6 +668,18 @@ if (error == null && connections != null)
 
 Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
 
+### Read vehicle tracking from the legacy telematics gateway
+
+`Route4MeManager.GetTelematicsGatewayVehicleTrack` follows the [official tracking request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_vehicle_tracking.bat): bodyless `GET https://production-api-telematics.route4me.com/api/info/vehicle/{vehicleId}/track`. Supply the gateway token from secure application configuration and an existing gateway vehicle ID. The only query parameter is `api_token`.
+
+```csharp
+var track = route4Me.GetTelematicsGatewayVehicleTrack(apiToken, vehicleId, out var error);
+if (string.IsNullOrEmpty(error) && track != null)
+    Console.WriteLine($"Gateway tracking rows returned: {track.Length}");
+```
+
+The complete `JObject[]` preserves the published timestamp, latitude, longitude and speed fields, nullable values and additional metadata. Date-like strings remain strings. Empty arrays remain empty; empty or JSON-null responses return null with an empty error string. Blank tokens, blank or dot-segment IDs, request failures and parsing failures return null with a credential-free error description. This method follows the legacy request without date filters. The existing V5 `GetVehicleTrackByDate` keeps its numeric ID, optional calendar dates, API-key authentication and object response.
+
 ### Read one vehicle from the legacy telematics gateway
 
 `Route4MeManager.GetTelematicsGatewayVehicleInfo` uses the [official bodyless GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_telematics_vehicle.bat) at `https://production-api-telematics.route4me.com/api/info/vehicle/{vehicleId}`. Supply the gateway `apiToken` from secure application configuration and an existing gateway vehicle ID. Authentication uses only `api_token`; the manager's Route4Me API key is not sent.
@@ -736,6 +748,18 @@ if (suggestions != null)
 ```
 
 The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coordinates, bounding boxes, nullable fields, and additional response fields. An empty JSON array remains an empty array. HTTP, transport, and JSON parsing failures return `null` and set `error`.
+
+### List users through the legacy member endpoint
+
+`Route4MeManager.ListMemberUsers` requests a single page from `GET /api/member/view_users.php` using the manager's API key and the supplied `limit` and `offset`. It returns the complete user rows. [Legacy member list reference](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/users/UsersManager.java#L45).
+
+```csharp
+var users = route4Me.ListMemberUsers(50, 0, out var error);
+if (string.IsNullOrEmpty(error) && users != null)
+    Console.WriteLine($"Users in this page: {users.Length}");
+```
+
+An empty array is returned as an empty page. JSON null or an empty response body returns null. A failed request or malformed response returns null with an error.
 
 ### Filter V5 team users
 
@@ -1344,6 +1368,18 @@ if (error == null && acknowledgment?.StatusCode == HttpStatusCode.Accepted)
 The filter requires a nonempty `selected_areas` array. Circle, polygon and rectangle area values, and optional `query` and `bounding_box` filters, are sent unchanged inside the request's `filter` property; the caller's object is not modified. The API validates area geometry and other filter values.
 
 HTTP 202 acknowledges queuing, not completed deletion. `AddressBookAreaDeletionResponse` retains the actual `StatusCode`, the returned `Location` header (or null when absent), and the decoded `RawBody` without JSON parsing or whitespace normalization. This method sends one deletion request and does not poll or request the returned location. It does not infer a job ID, completion status or deletion count from the body. Request failures return null and set `error`; a missing location or empty body in a successful response does not trigger another deletion request. Existing SDK transport and sample runner defaults are unchanged.
+
+### Check whether a scheduled route was copied
+
+`Route4MeManagerV5.GetScheduledRouteCopyStatus` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/is_scheduled_route_copy.sh) to `/modules/api/v5.0/recurring-routes/scheduled-routes/is-copy/{routeId}`, with the manager's API key and `Accept: application/json`:
+
+```csharp
+var result = route4MeV5.GetScheduledRouteCopyStatus(routeId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Scheduled route copy response received.");
+```
+
+Supply the unescaped route ID. The complete `JToken` retains the response without deriving a status: the [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json) describes a boolean, while the [published PHP operation](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/RecurringRoutes/Schedules.php#L428) reads an object's `status` field. Both forms, additional object fields and false values remain intact. Date-like strings remain strings. JSON null is a null-valued token; an empty response is a null reference. Invalid IDs, request failures and malformed JSON set `error`. The method uses only the cURL endpoint above and does not create copies or change a schedule.
 
 ### Examples and Tests
 

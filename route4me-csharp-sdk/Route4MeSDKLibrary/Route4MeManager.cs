@@ -1509,6 +1509,37 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Lists one page of users for the account through the legacy member endpoint.</summary>
+        /// <param name="limit">The maximum number of users requested in the page.</param>
+        /// <param name="offset">The offset sent to the server.</param>
+        /// <param name="errorString">An empty string on success, otherwise a description of the failure.</param>
+        /// <returns>The complete JSON user rows, or null on failure or an empty response body.</returns>
+        public JObject[] ListMemberUsers(int limit, int offset, out string errorString)
+        {
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("limit", limit.ToString(CultureInfo.InvariantCulture));
+            parameters.ParametersCollection.Add("offset", offset.ToString(CultureInfo.InvariantCulture));
+
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettings.ViewMemberUsers,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Legacy member users request failed.";
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Legacy member users response was not a JSON array of users.";
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Creates new sub-user(member) in the user's account
         /// </summary>
@@ -4315,6 +4346,30 @@ namespace Route4MeSDK
                 () => new Uri(R4MEInfrastructureSettings.TelematicsGatewayVehicleInfo + "/" +
                     Uri.EscapeDataString(vehicleId) + "?api_token=" + Uri.EscapeDataString(apiToken)),
                 "Legacy telematics gateway returned invalid vehicle information JSON.", out errorString);
+        }
+
+        /// <summary>Gets a vehicle's tracking points from the legacy telematics gateway.</summary>
+        /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
+        /// <param name="vehicleId">The vehicle ID, encoded as a single path segment.</param>
+        /// <param name="errorString">An empty string on success; otherwise a credential-free error description.</param>
+        /// <returns>The complete tracking rows, including timestamps, coordinates, speed and additional fields.</returns>
+        public JObject[] GetTelematicsGatewayVehicleTrack(string apiToken, string vehicleId, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(apiToken))
+            {
+                errorString = "A telematics gateway API token is required.";
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(vehicleId) || vehicleId == "." || vehicleId == "..")
+            {
+                errorString = "A telematics vehicle ID other than a dot segment is required.";
+                return null;
+            }
+
+            return GetTelematicsGatewayJson<JObject[]>(
+                () => new Uri(R4MEInfrastructureSettings.TelematicsGatewayVehicleInfo + "/" +
+                    Uri.EscapeDataString(vehicleId) + "/track?api_token=" + Uri.EscapeDataString(apiToken)),
+                "Legacy telematics gateway returned invalid vehicle tracking JSON.", out errorString);
         }
 
         /// <summary>Gets vehicle locations for a connection from the legacy telematics gateway.</summary>
