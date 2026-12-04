@@ -773,6 +773,18 @@ if (suggestions != null)
 
 The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coordinates, bounding boxes, nullable fields, and additional response fields. An empty JSON array remains an empty array. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### View drivers through the legacy endpoint
+
+`Route4MeManager.ViewDrivers` follows the [official driver-list request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/member_get_drivers.sh): bodyless `GET /api/drivers/view_drivers.php` on `api.route4me.com`, using only the manager's API key in the query.
+
+```csharp
+var response = route4Me.ViewDrivers(out var error);
+if (string.IsNullOrEmpty(error) && response is Newtonsoft.Json.Linq.JArray drivers)
+    Console.WriteLine($"Driver rows returned: {drivers.Count}");
+```
+
+The published shared output contains driver rows with `driver_id`, `driver_alias` and `driver_email`. This method returns the complete `JToken` without requiring that shape, preserving additional fields, mixed values and date-like strings. An empty body returns null; JSON null remains a JSON null token. Request or JSON parsing failures return null and set a fixed error description. No filters or pagination are added, and the existing legacy user and V5 team methods retain their contracts.
+
 ### List users through the legacy member endpoint
 
 `Route4MeManager.ListMemberUsers` requests a single page from `GET /api/member/view_users.php` using the manager's API key and the supplied `limit` and `offset`. It returns the complete user rows. [Legacy member list reference](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/users/UsersManager.java#L45).
@@ -1349,6 +1361,18 @@ if (error == null && deletedCapacityProfile != null)
 ```
 
 The method returns the complete `JObject` supplied by the API, including capacity limits, units, timestamps and additional fields. It preserves both the currently documented bare resource and a returned `data` envelope without unwrapping either, and does not manufacture a boolean status. Date-like strings and decimal precision are retained. Request or JSON parsing failures return null and set `error`; an empty body or JSON null returns null without inferring that deletion succeeded. The API validates the integer ID. Existing vehicle-profile operations and sample runner defaults are unchanged.
+
+### Queue an address book export by contact IDs
+
+`Route4MeManagerV5.ExportAddressBookContactsByIds` sends `POST /modules/api/v5.0/address-book/addresses/export` with JSON `{ "ids": [...] }`, using the [published Node operation](https://github.com/route4me/route4me-nodejs-sdk/blob/c36b7e77a67168ad5d75a146567631833bcef875/src/resources/address-book-v5.js#L827) and [official export schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/address-book.json). Select the existing contact IDs you intend to export from your test account:
+
+```csharp
+var acknowledgment = route4MeV5.ExportAddressBookContactsByIds(contactIdsInTestAccount, out var error);
+if (error == null && acknowledgment?.StatusCode == System.Net.HttpStatusCode.Accepted)
+    Console.WriteLine($"Export queued for {contactIdsInTestAccount.Length} supplied IDs.");
+```
+
+Supply a nonempty `long[]`. ID order, duplicates and numeric values are sent unchanged for server validation. This method sends only `ids`, leaving filename and format selection to the service. HTTP 202 means the job was queued. `AddressBookExportResponse` retains the actual `StatusCode`, original `Location` (or null) and unparsed `RawBody`, including empty bodies. For a queued HTTP 202 response, the method does not request its Location, poll for completion or download a file. The shared client's existing HTTP redirect behavior is unchanged. Missing IDs or request failures return null and set `error`.
 
 ### Queue address book updates within selected areas
 

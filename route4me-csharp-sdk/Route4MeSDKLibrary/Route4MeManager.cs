@@ -1480,6 +1480,35 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Drivers
+
+        /// <summary>Gets the legacy driver listing without adding filters or pagination.</summary>
+        /// <param name="errorString">An empty string on success; otherwise a description of the failure.</param>
+        /// <returns>The complete JSON response, normally an array of driver rows, or null on failure or an empty body.</returns>
+        public JToken ViewDrivers(out string errorString)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(), R4MEInfrastructureSettings.ViewDrivers,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Legacy drivers request failed.";
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Legacy drivers response was not valid JSON.";
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Users
 
         /// <summary>
