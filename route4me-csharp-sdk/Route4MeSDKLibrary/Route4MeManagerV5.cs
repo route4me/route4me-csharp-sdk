@@ -1314,6 +1314,30 @@ namespace Route4MeSDK
 
         #region Driver Review
 
+        /// <summary>Gets driver review settings for the member authenticated by the API key.</summary>
+        /// <param name="resultResponse">The error response when the request fails or JSON is invalid.</param>
+        /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetDriverReviewSettingsByMember(out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + "/settings/get-by-member";
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Get list of the drive reviews.
         /// </summary>
