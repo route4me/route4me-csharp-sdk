@@ -2492,6 +2492,49 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Preview
+
+        /// <summary>Gets a route schedule preview for the supplied date window.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="start">Start date as YYYY-MM-DD; null omits the query parameter.</param>
+        /// <param name="end">End date as YYYY-MM-DD; null omits the query parameter.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete preview object, including version, dates and additional server fields.</returns>
+        public JObject GetRouteSchedulePreview(string routeId, string start, string end,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (start != null) parameters.ParametersCollection.Add("start", start);
+            if (end != null) parameters.ParametersCollection.Add("end", end);
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" +
+                Uri.EscapeDataString(routeId) + "/preview";
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Lookup
 
         /// <summary>Gets the recurring schedule assignment for a route.</summary>
