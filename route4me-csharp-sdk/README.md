@@ -1222,6 +1222,19 @@ if (error == null && history?["data"] is Newtonsoft.Json.Linq.JArray rows)
 
 The complete `JObject` preserves the published `data` array, string coordinates, 64-bit IDs and timestamps, and additional fields. Date-like strings remain strings. The member ID is formatted independently of culture and left to the service to validate. Optional export filters remain at service defaults. Empty or JSON-null responses return null without an error; request and parsing failures return null and set `error`. The example prints only the row count.
 
+### Run the V5 vehicle order example
+
+`ExecuteVehicleOrder` starts the associated route. Run this example with a test account, a test vehicle and the location to send for that vehicle.
+
+In `Route4MeSDKTest/Program.cs`, set the example selection and parameters.
+
+```csharp
+string executeOption = nameof(Route4MeExamples.ExecuteVehicleOrder);
+object[] executeParams = { "YOUR_TEST_VEHICLE_ID", 37.25, -122.5 };
+```
+
+The example sends the vehicle ID, latitude and longitude to the [published V5 vehicle execution endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/execute_vehicle_order.sh).
+
 ### Read a V5 vehicle track by date
 
 `GetVehicleTrackByDate` sends `GET /modules/api/v5.0/vehicles/{id}/track` using a numeric ID. Supply either calendar date to send the corresponding `start` or `end` query value as `yyyy-MM-dd`. It retains the full track response, including coordinate strings, fractional speed and altitude, and additional fields. [Vehicle track reference](https://integrate.route4me.com/reference/get-vehicle-track).
