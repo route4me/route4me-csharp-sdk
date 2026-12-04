@@ -500,6 +500,18 @@ if (locationType != null)
 
 Replace the sample ID with the 32-character hexadecimal ID of an existing location type. The method returns the existing `LocationTypeResponse` model, including parent/child flags and root member ID. Invalid IDs are rejected before sending a request; request and parsing failures return `null` and set `error`.
 
+### Delete an address book location type
+
+`Route4MeManagerV5.DeleteLocationType` uses the [documented deletion endpoint](https://integrate.route4me.com/reference/delete-location-type): `DELETE /modules/api/v5.0/address-book/locations/types/{location_type_id}` with an empty request body.
+
+```csharp
+var result = route4MeV5.DeleteLocationType("0123456789ABCDEF0123456789ABCDEF", out var error);
+if (result != null)
+    Console.WriteLine($"Deletion status: {result.status}");
+```
+
+Replace the sample ID with a location type you intend to delete. The method requires a 32-character hexadecimal ID and preserves the API's true or false `status`. Invalid IDs and request/parsing failures return `null` and set `error`.
+
 ### Read V5 order custom fields
 
 `Route4MeManagerV5.GetOrderCustomUserFields` returns the field definitions in the V5 `data` envelope. Each row includes the API's names, labels, type, and type information. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/order-custom-user-fields.json).
