@@ -696,6 +696,18 @@ The complete `JObject[]` retains the [published response](https://github.com/rou
 
 This is the legacy gateway connection read. The production V5 `ListTelematicsConnections` and `GetVehicleLocations` operations keep their existing hosts, authentication and response models. Normal HTTPS certificate validation remains enabled.
 
+### List connection accounts from the legacy telematics gateway
+
+`Route4MeManager.ListTelematicsGatewayConnections` sends the [official bodyless GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/show_telematic_connections_accounts.bat) to `https://production-api-telematics.route4me.com/api/connections`. Supply the gateway token from secure application configuration. The request uses only `api_token`, with no filters or pagination parameters.
+
+```csharp
+var connections = route4Me.ListTelematicsGatewayConnections(apiToken, out var error);
+if (string.IsNullOrEmpty(error) && connections != null)
+    Console.WriteLine($"Gateway connection rows returned: {connections.Length}");
+```
+
+The complete `JObject[]` preserves the published connection fields, their mixed value types, nullable attributes, account details and additional metadata. Date-like strings stay strings. Empty arrays remain empty; empty or JSON-null responses return null with an empty error string. Failures return null and a credential-free error description. The example prints only the row count. Historical V4 and SwaggerHub methods, the production V5 list, and connection-specific location reads retain their existing behavior.
+
 ### Read errors from the legacy telematics gateway
 
 `Route4MeManager.GetTelematicsGatewayErrors` reads `GET /api/errors` from the legacy telematics gateway. Supply the gateway token from your application configuration. `page` and `limit` are optional query values. [Published gateway error request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/telematic_connections_errors.bat).
