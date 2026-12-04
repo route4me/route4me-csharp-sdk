@@ -1192,6 +1192,47 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Archived Orders
+
+        /// <summary>Lists archived orders using the V5 archive endpoint. This does not archive orders.</summary>
+        /// <param name="options">Optional cursor, page size and day-added filters. Null sends an empty JSON object.</param>
+        /// <param name="resultResponse">The request or response parsing error, if any.</param>
+        /// <returns>The page of complete order JSON objects and its next cursor, or null on failure or an empty/null response.</returns>
+        public ArchivedOrdersResponse GetArchivedOrders(ArchivedOrdersOptions options, out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (options != null)
+            {
+                if (options.Cursor != null) body["cursor"] = options.Cursor;
+                if (options.PerPage.HasValue) body["per_page"] = options.PerPage.Value;
+                if (options.DayAdded != null)
+                    body["filters"] = new JObject { ["day_added"] = new JArray(options.DayAdded) };
+            }
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.OrdersArchive,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<ArchivedOrdersResponse>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Order History
 
         /// <summary>Gets the V5 history of an order, preserving the complete response object.</summary>

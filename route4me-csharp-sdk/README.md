@@ -859,6 +859,22 @@ if (result != null)
 
 Replace the sample ID with a location type you intend to delete. The method requires a 32-character hexadecimal ID and preserves the API's true or false `status`. Invalid IDs and request/parsing failures return `null` and set `error`.
 
+### Read archived V5 orders
+
+`GetArchivedOrders` reads a page from the archive using `POST /modules/api/v5.0/orders/archive`. It does not change an order's archived state. The [current API reference](https://integrate.route4me.com/reference/list-archive-orders) and [official request example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Orders/get_archived_orders.sh) document this listing operation.
+
+```csharp
+var page = route4MeV5.GetArchivedOrders(new Route4MeSDK.QueryTypes.V5.ArchivedOrdersOptions
+{
+    PerPage = 10,
+    DayAdded = new[] { "2026-01-01", "2026-01-02" }
+}, out var error);
+if (error == null && page != null)
+    Console.WriteLine($"Archived orders returned: {page.Items?.Length ?? 0}");
+```
+
+Set `Cursor` to a previous response's `NextPageCursor` to request another page. Null options send `{}`; unset controls are omitted, while explicit empty strings, empty date arrays and numeric zero are preserved for API validation. `DayAdded` becomes `filters.day_added`. Each `Items` row retains all JSON fields, including nested custom data, integer timestamps and additional properties. Date strings stay strings. JSON null or an empty response returns null without an error; request or parsing failures return null and set `error`.
+
 ### Read V5 order history
 
 `Route4MeManagerV5.GetOrderHistory` sends the [documented V5 GET request](https://integrate.route4me.com/reference/get-order-history) with optional `order_id`, `order_uuid` and `tracking_number` query parameters:
