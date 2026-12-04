@@ -2356,6 +2356,53 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Optimization Profile Entity Deletion
+
+        /// <summary>Deletes optimization profile entities using their IDs.</summary>
+        /// <param name="optimizationProfileIds">The profile IDs, sent in order as items containing an id.</param>
+        /// <param name="resultResponse">The error response when the input is null, the request fails or JSON is invalid.</param>
+        /// <returns>The complete entity rows in their items envelope.</returns>
+        public OptimizationProfileEntitiesResponse DeleteOptimizationProfileEntities(string[] optimizationProfileIds,
+            out ResultResponse resultResponse)
+        {
+            if (optimizationProfileIds == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(optimizationProfileIds)));
+                return null;
+            }
+
+            var items = new JArray();
+            foreach (var id in optimizationProfileIds)
+                items.Add(new JObject { ["id"] = id == null ? JValue.CreateNull() : new JValue(id) });
+            var body = new JObject { ["items"] = items };
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.OptimizationProfilesDeleteEntities, HttpMethodType.Post,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<OptimizationProfileEntitiesResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Optimizations
 
         /// <summary>
