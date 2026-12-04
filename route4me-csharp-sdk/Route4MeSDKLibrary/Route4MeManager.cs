@@ -3686,6 +3686,79 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region File Upload
+
+        /// <summary>Uploads file bytes through the legacy upload endpoint without reading a local file.</summary>
+        /// <param name="contents">The file bytes. The array is not copied or modified; keep it unchanged until this call returns.</param>
+        /// <param name="fileName">The file name without a directory path, quotes or line breaks.</param>
+        /// <param name="errorString">An empty string on success, otherwise a fixed description of the failure.</param>
+        /// <returns>The complete upload response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject UploadFile(byte[] contents, string fileName, out string errorString)
+        {
+            if (contents == null || contents.Length == 0)
+            {
+                errorString = "File contents are required.";
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(fileName) || fileName == "." || fileName == ".." ||
+                fileName.IndexOf('/') >= 0 || fileName.IndexOf('\\') >= 0 ||
+                fileName.IndexOf('"') >= 0 || fileName.IndexOf('\r') >= 0 || fileName.IndexOf('\n') >= 0)
+            {
+                errorString = "A file name without a path, quotes or line breaks is required.";
+                return null;
+            }
+
+            var response = Task.Run(() => UploadFileCore(contents, fileName)).GetAwaiter().GetResult();
+            errorString = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JObject, string>> UploadFileCore(byte[] contents, string fileName)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                parameters.ParametersCollection.Add("format", "json");
+                var uri = new Uri(R4MEInfrastructureSettings.FileUpload + parameters.Serialize(_mApiKey));
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var body = new MultipartFormDataContent())
+                using (var file = new ByteArrayContent(contents))
+                {
+                    file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                    body.Add(file, "strFilename", fileName);
+                    using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, body)
+                        .ConfigureAwait(false))
+                    using (response.RequestMessage)
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return Tuple.Create<JObject, string>(null, "File upload request failed.");
+
+                        var json = response.Content == null ? null :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        if (string.IsNullOrWhiteSpace(json))
+                            return Tuple.Create<JObject, string>(null, string.Empty);
+
+                        var upload = JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(upload, string.Empty);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JObject, string>(null, "File upload response was not a JSON object.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JObject, string>(null, "File upload request failed.");
+            }
+        }
+
+        #endregion
+
         #region Uploaded File Preview
 
         /// <summary>Gets the JSON preview of an already uploaded CSV or XLS file.</summary>
