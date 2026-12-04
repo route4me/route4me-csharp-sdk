@@ -1079,6 +1079,20 @@ Supply existing IDs from your account and a route date as `YYYY-MM-DD`. Values a
 
 The returned `JObject` retains the [published response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleCopiesResponse.cs): `parent_route_id` and `scheduled_routes` rows containing `schedule_uid`, `child_route_id` and `route_date`, plus any additional fields. Empty arrays, nulls and date strings keep their meanings. Empty or JSON-null responses return null; request and parsing failures set `error`.
 
+### List one page of notes for a route destination
+
+`Route4MeManagerV5.GetNotesByDestination` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_notes_by_destination.sh) to `/modules/api/v5.0/notes/destination/{route_destination_id}`:
+
+```csharp
+var page = route4MeV5.GetNotesByDestination(destinationId, 1, 100, out var error);
+if (error == null && page?["data"] is Newtonsoft.Json.Linq.JArray notes)
+    Console.WriteLine($"Notes returned: {notes.Count}");
+```
+
+Supply the unescaped destination ID as a string. The [published SDK method](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/NotesManagerV5.cs#L488) supports numeric and hexadecimal IDs; this method preserves the supplied string and encodes it as one path segment. Null, blank and dot-segment IDs are rejected. Optional `page` and `perPage` values must be at least one; pass null to leave either unset. The method requests one page and does not follow pagination automatically.
+
+The complete `JObject` retains `data`, `total`, `current_page`, `last_page`, `per_page` and additional fields. Date-like strings remain strings, and nulls retain their meaning. Empty or JSON-null responses return null without an error; request or parsing failures return null and populate `error`. Existing route-level listing and single-note lookup remain available separately.
+
 ### List a page of proof-of-delivery workflows
 
 `Route4MeManagerV5.GetPodWorkflows` makes one bodyless GET to `/modules/api/v5.0/workflows`, matching the [official list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/list_pod_workflows.sh):
