@@ -872,6 +872,19 @@ if (string.IsNullOrEmpty(error) && users != null)
 
 An empty array is returned as an empty page. JSON null or an empty response body returns null. A failed request or malformed response returns null with an error.
 
+### Upload a V5 team file
+
+`Route4MeManagerV5.UploadTeamFile` sends the file bytes and tag in a multipart request. Use a test account, a test workbook and the tag for that upload in this [published Excel upload example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/UploadFIles/upload_excel_file.bat).
+
+```csharp
+var upload = route4MeV5.UploadTeamFile(
+    File.ReadAllBytes(testWorkbookPath), Path.GetFileName(testWorkbookPath), uploadTag, out var error);
+if (error == null && upload != null)
+    Console.WriteLine("The API returned the team file upload record.");
+```
+
+The response retains processing status, tags and any additional fields supplied by the server.
+
 ### Filter V5 team users
 
 `Route4MeManagerV5.ListTeamMembers` sends `GET /modules/api/v5.0/team/users` with optional `query`, `drivers_only`, `optimization_problem_id` and `facility_ids` filters. [Team-user list reference](https://integrate.route4me.com/reference/list-users).
@@ -959,6 +972,18 @@ if (error == null && copies != null)
 Supply existing IDs from your account and a route date as `YYYY-MM-DD`. Values are sent unchanged in the JSON body; null fields are omitted, while empty strings remain for server validation. The manager's API key is sent in the query. This read does not create copies or alter a schedule.
 
 The returned `JObject` retains the [published response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleCopiesResponse.cs): `parent_route_id` and `scheduled_routes` rows containing `schedule_uid`, `child_route_id` and `route_date`, plus any additional fields. Empty arrays, nulls and date strings keep their meanings. Empty or JSON-null responses return null; request and parsing failures set `error`.
+
+### Read a proof-of-delivery workflow
+
+`Route4MeManagerV5.GetPodWorkflow` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/get_pod_workflow.sh) to `/modules/api/v5.0/workflows/{workflow_guid}`. Supply the returned `workflow_guid`, which is distinct from the workflow's `workflow_id` field. The nonempty GUID is encoded as one path segment; dot segments are rejected.
+
+```csharp
+var workflow = route4MeV5.GetPodWorkflow(workflowGuid, out var error);
+if (error == null && workflow?["data"] is Newtonsoft.Json.Linq.JObject data)
+    Console.WriteLine($"Workflow fields returned: {data.Count}");
+```
+
+The full `JObject` retains the [`data` envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/PodWorkflows/PodWorkflowResponse.cs), nested action arrays, nulls and additional fields. Date-like strings remain strings. JSON null or an empty response returns null without an error; request or JSON errors return null and populate `error`. This read does not change the workflow.
 
 ### Read a recurring schedule by UID
 
