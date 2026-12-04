@@ -557,6 +557,20 @@ if (history?.Data != null)
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
 
+### Delete route destinations through the legacy bulk action
+
+This operation deletes destinations. Use only IDs from a test account that you intend to remove. `Route4MeManager.DeleteRouteDestinations` sends the [published POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/delete_route_destinations_action.sh) to `https://api.route4me.com/actions/route/delete_route_destination.php`:
+
+```csharp
+var response = route4Me.DeleteRouteDestinations(testDestinationIds, out var error);
+if (string.IsNullOrEmpty(error) && response != null)
+    Console.WriteLine("Destination deletion response received.");
+```
+
+Supply a nonempty `long[]` of numeric destination IDs. The method preserves their order and duplicates, formats them independently of the current culture and sends one multipart text field, `route_destination_ids`, containing comma-separated values. Only `api_key` and `format=json` are in the query. The API validates the ID values. This follows the [published PHP operation](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Address.php#L213); the existing single-destination and optimization-destination DELETE methods retain their separate contracts.
+
+The result is the complete JSON value as a `JToken`; no response fields, success flag or deleted count are inferred. Objects, arrays, primitive values and JSON null retain their meaning, and date-like strings remain strings. An empty body returns a null reference without an error. Input, HTTP, transport and parsing failures return null with a fixed error description. The request uses the established five-minute POST deadline and disposes its multipart content and response.
+
 ### Mark one V5 route destination as visited
 
 `Route4MeManagerV5.MarkRouteDestinationVisited` follows the [published single-stop request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited.bat): `PUT /modules/api/v5.0/route-destinations` with API-key authentication and JSON containing `route_id`, `route_destination_id`, `is_visited=true`, `lat` and `lng`. Use an intended destination in a test account:
