@@ -110,6 +110,7 @@
         public const string OptimizationProfilesSaveEntities = OptimizationProfiles + "/save-entities";
 
         public const string Routes = MainHost + "/routes";
+        public const string RouteBreaks = MainHost + "/route-breaks";
         public const string RouteDirections = Routes + "/{routeId}/directions";
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
         public const string RoutesDuplicate = MainHost + "/routes/duplicate";
@@ -232,6 +233,7 @@
 
         #endregion
 
+        public const string Notes = MainHost + "/notes";
         public const string CustomNoteTypes = MainHost + "/custom-note-type";
         public const string PodWorkflows = MainHost + "/workflows";
 
