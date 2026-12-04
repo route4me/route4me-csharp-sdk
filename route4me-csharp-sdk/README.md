@@ -24,6 +24,20 @@ On Windows, Linux and macOS with .NET Core 3.1 or modern .NET, the shared client
 The .NET Core 3.1 native-handler opt-out is respected. Mobile, browser, unrecognized platforms and platforms that report no `SocketsHttpHandler` support keep their default HTTP handler. Building the library from source continues to work with the .NET Core 3.1 SDK.
 
 
+### List optimization profiles
+
+`Route4MeManagerV5.GetOptimizationProfiles` sends the default, bodyless `GET /modules/api/v5.0/optimization-profiles` request from the [current list contract](https://integrate.route4me.com/reference/list-optimization-profiles). It uses the manager's API key and leaves filtering and defaults to the service.
+
+```csharp
+var profiles = route4MeV5.GetOptimizationProfiles(out var error);
+if (error == null && profiles?.Items != null)
+    foreach (var profile in profiles.Items)
+        if (profile != null)
+            Console.WriteLine($"{profile["optimization_profile_id"]}: {profile["profile_name"]}");
+```
+
+`Items` retains complete profile JSON rows, including nested settings, additional fields and date-like strings. Empty arrays, missing or null `items`, and null rows retain their meanings. Request or parsing failures return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
 ### List V5 avoidance zones
 
 `Route4MeManagerV5.GetAvoidanceZones` retrieves the `results` envelope from the [published V5 avoidance endpoint](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/avoidance-zones.json). Pass `null` for all zones, or provide the optional area filters:
@@ -231,6 +245,20 @@ if (status != null)
 ```
 
 The [response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json) includes the optimization ID, nullable coordinates, and nullable 64-bit Unix epoch times. `Status` remains a string so additional server statuses can be read. Supply the unescaped route ID; the method encodes it as one path segment. Request failures return `null` and set `error`.
+
+### Set routes to planned status
+
+`Route4MeManagerV5.SetPlannedRouteStatus` sends the [published POST request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteStatus/set_planned_route_status.sh) with a JSON `route_ids` array. Call it with routes whose status you intend to change:
+
+```csharp
+var result = route4MeV5.SetPlannedRouteStatus(routeIdsToMarkPlanned, out var error);
+if (error == null && result?.Data != null)
+    foreach (var status in result.Data)
+        if (status != null)
+            Console.WriteLine($"{status.RouteId}: {status.Status}");
+```
+
+The `string[]` input is left unchanged. The returned `PlannedRouteStatusResponse.Data` contains the existing `RouteStatusResponse` model, including nullable coordinates and 64-bit Unix timestamps. A null input array returns an error before sending a request; empty arrays and individual ID values are sent for API validation. HTTP, transport and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
 ### Read route status history
 
