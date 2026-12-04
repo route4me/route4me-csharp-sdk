@@ -44,9 +44,16 @@ namespace Route4MeSDK
         }
 
         internal Route4MeManagerV5(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder)
+            : this(apiKey, acquireHttpClientHolder, null)
+        {
+        }
+
+        internal Route4MeManagerV5(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
+            HttpClient addressBookJobStatusClient)
         {
             _mApiKey = apiKey;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
+            _addressBookJobStatusClient = addressBookJobStatusClient;
         }
 
         #endregion
@@ -55,7 +62,12 @@ namespace Route4MeSDK
 
         private readonly string _mApiKey;
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
+        private readonly HttpClient _addressBookJobStatusClient;
 
+        private static readonly Lazy<HttpClient> AddressBookJobStatusClient = new Lazy<HttpClient>(() =>
+            HttpClientHolderManager.CreateHttpClient(
+                new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
+                allowAutoRedirect: false));
 
         #endregion
 
@@ -604,6 +616,73 @@ namespace Route4MeSDK
         #endregion
 
         #region Address Book Job Result
+
+        /// <summary>Reads the status of an asynchronous address-book job and preserves its result redirect.</summary>
+        /// <param name="jobId">The job ID returned by the address-book operation.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The HTTP status, response body and any running-time or result-location header.</returns>
+        public AddressBookJobStatusResponse GetAddressBookJobStatus(string jobId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(jobId) || jobId == "." || jobId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "An address book job ID other than a dot segment is required.", nameof(jobId)));
+                return null;
+            }
+
+            var result = Task.Run(() => GetAddressBookJobStatusAsync(jobId)).GetAwaiter().GetResult();
+            resultResponse = result.Item2;
+            return result.Item1;
+        }
+
+        private async Task<Tuple<AddressBookJobStatusResponse, ResultResponse>> GetAddressBookJobStatusAsync(string jobId)
+        {
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.ContactsGetAsyncJobStatus.Replace("{job_id}",
+                    Uri.EscapeDataString(jobId));
+                var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
+                var uri = new Uri(endpoint + query);
+                var client = _addressBookJobStatusClient ?? AddressBookJobStatusClient.Value;
+
+                using (var response = await client.GetAsync(uri.PathAndQuery).ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.SeeOther)
+                    {
+                        var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+                        return Tuple.Create<AddressBookJobStatusResponse, ResultResponse>(null,
+                            BuildErrorResponse(new HttpRequestException(
+                                "Address book job status request failed (HTTP " + status + ").")));
+                    }
+
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var location = response.Headers.Location?.OriginalString ??
+                        ReadAddressBookJobHeader(response.Headers, "Location");
+                    var runningTime = ReadAddressBookJobHeader(response.Headers, "X-R4M-Async-Job-Running-Time");
+                    return Tuple.Create<AddressBookJobStatusResponse, ResultResponse>(
+                        new AddressBookJobStatusResponse(response.StatusCode, location, runningTime, body), null);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<AddressBookJobStatusResponse, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException("Address book job status request was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<AddressBookJobStatusResponse, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException("Address book job status request failed.")));
+            }
+        }
+
+        private static string ReadAddressBookJobHeader(HttpResponseHeaders headers, string name)
+        {
+            if (headers.TryGetValues(name, out var values))
+                foreach (var value in values)
+                    return value;
+            return null;
+        }
 
         /// <summary>Reads the result of an asynchronous address-book job.</summary>
         /// <param name="jobId">The opaque job ID, encoded as one path segment.</param>
