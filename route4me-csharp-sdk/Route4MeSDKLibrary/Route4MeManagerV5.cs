@@ -686,7 +686,35 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Address Book Selected Area Requests
+        #region Address Book Queued Requests
+
+        /// <summary>Queues an export of the specified address book contact IDs.</summary>
+        /// <param name="addressIds">A nonempty array of contact IDs. Values, order and duplicates are retained.</param>
+        /// <param name="resultResponse">The error response when the input or request fails.</param>
+        /// <returns>The actual HTTP status, original Location header and raw body.
+        /// HTTP 202 acknowledges queuing only. The method does not request that acknowledgment's Location.</returns>
+        public AddressBookExportResponse ExportAddressBookContactsByIds(long[] addressIds,
+            out ResultResponse resultResponse)
+        {
+            if (addressIds == null || addressIds.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonempty array of address IDs is required.", nameof(addressIds)));
+                return null;
+            }
+
+            var body = new JObject { ["ids"] = new JArray(addressIds) }.ToString(Formatting.None);
+            var response = Task.Run(() =>
+            {
+                var value = SendAddressBookQueuedRequestCore<AddressBookExportResponse>(body,
+                    R4MEInfrastructureSettingsV5.ContactsExport, HttpMethod.Post,
+                    (status, location, rawBody) => new AddressBookExportResponse(status, location, rawBody),
+                    out var error);
+                return Tuple.Create(value, error);
+            }).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
 
         /// <summary>Queues deletion of address book contacts matching selected areas.</summary>
         /// <param name="filter">The filter object, containing a nonempty selected_areas array.
@@ -703,7 +731,7 @@ namespace Route4MeSDK
             // Match the synchronous manager's worker boundary and exception/error handling.
             var response = Task.Run(() =>
             {
-                var value = SendAddressBookSelectedAreaRequestCore<AddressBookAreaDeletionResponse>(body,
+                var value = SendAddressBookQueuedRequestCore<AddressBookAreaDeletionResponse>(body,
                     R4MEInfrastructureSettingsV5.ContactsDeleteByAreas, HttpMethod.Delete,
                     (status, location, rawBody) => new AddressBookAreaDeletionResponse(status, location, rawBody),
                     out var error);
@@ -733,7 +761,7 @@ namespace Route4MeSDK
                 .ToString(Formatting.None);
             var response = Task.Run(() =>
             {
-                var value = SendAddressBookSelectedAreaRequestCore<AddressBookAreaUpdateResponse>(body,
+                var value = SendAddressBookQueuedRequestCore<AddressBookAreaUpdateResponse>(body,
                     R4MEInfrastructureSettingsV5.ContactsUpdateByAreas, HttpMethod.Put,
                     (status, location, rawBody) => new AddressBookAreaUpdateResponse(status, location, rawBody),
                     out var error);
@@ -752,7 +780,7 @@ namespace Route4MeSDK
             return false;
         }
 
-        private T SendAddressBookSelectedAreaRequestCore<T>(string body, string endpoint, HttpMethod method,
+        private T SendAddressBookQueuedRequestCore<T>(string body, string endpoint, HttpMethod method,
             Func<HttpStatusCode, string, string, T> createResponse, out ResultResponse resultResponse) where T : class
         {
             resultResponse = null;
@@ -761,11 +789,20 @@ namespace Route4MeSDK
                 var query = new GenericParameters().Serialize(_mApiKey);
                 var uri = new Uri(endpoint + query);
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(method, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                using (var request = method == HttpMethod.Post
+                    ? null
+                    : new HttpRequestMessage(method, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                using (var postContent = method == HttpMethod.Post
+                    ? new StringContent(body, Encoding.UTF8, "application/json")
+                    : null)
                 {
-                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
-                    // Keep the existing client's timeout and full-response buffering for PUT and DELETE.
-                    var responseTask = holder.HttpClient.SendAsync(request);
+                    if (request != null)
+                        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    // POST retains the manager's five-minute deadline. PUT and DELETE keep the
+                    // existing client's timeout. All paths buffer the complete response.
+                    var responseTask = method == HttpMethod.Post
+                        ? holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, postContent)
+                        : holder.HttpClient.SendAsync(request);
                     responseTask.Wait();
                     using (var response = responseTask.Result)
                     {
