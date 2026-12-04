@@ -4265,6 +4265,47 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region POD Workflow Deletion
+
+        /// <summary>Deletes a proof-of-delivery workflow by its returned workflow GUID.</summary>
+        /// <param name="workflowGuid">A nonempty workflow GUID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete response object, or null when the response is empty or JSON null.</returns>
+        public JObject DeletePodWorkflow(string workflowGuid, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(workflowGuid) || workflowGuid == "." || workflowGuid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A workflow GUID other than a dot segment is required.", nameof(workflowGuid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.PodWorkflows + "/" + Uri.EscapeDataString(workflowGuid);
+            string json;
+            using (var empty = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Delete,
+                    empty, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region POD Workflow Lookup
 
         /// <summary>Retrieves a proof-of-delivery workflow by its returned workflow GUID.</summary>
