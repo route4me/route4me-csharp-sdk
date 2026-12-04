@@ -1483,7 +1483,29 @@ if (page?.Data != null)
 }
 ```
 
-The method sends `GET /modules/api/v5.0/address-book/locations/types` with no body or pagination/filter arguments. `LocationTypeCollection` retains the `data`, `meta` and `links` response fields; page links are returned without being followed. The server chooses the default page and page size. Filtered requests and explicit page selection remain unsupported while the optional GET-body contract is clarified.
+The method sends `GET /modules/api/v5.0/address-book/locations/types` with no body or pagination/filter arguments. `LocationTypeCollection` retains the `data`, `meta` and `links` response fields; page links are returned without being followed. The server chooses the default page and page size. Use the overload below to choose a page or supply filters.
+
+### Filter or page through V5 address book location types
+
+The `GetLocationTypes` overload accepts the [published JSON body options](https://integrate.route4me.com/reference/list-location-types) for `GET /modules/api/v5.0/address-book/locations/types`:
+
+```csharp
+var options = new Newtonsoft.Json.Linq.JObject
+{
+    ["filters"] = new Newtonsoft.Json.Linq.JObject
+    {
+        ["only_custom_types"] = true,
+        ["is_child_type"] = false
+    },
+    ["page"] = 1,
+    ["per_page"] = 25
+};
+var result = route4MeV5.GetLocationTypes(options, out var error);
+if (error == null && result?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Location types returned: {rows.Count}");
+```
+
+Optional filters include `is_parent_type`, `is_child_type`, `only_custom_types` and `search_query`. The SDK sends the supplied options as written, including explicit false or null values. Null options send an empty JSON object. The complete response contains `data`, `meta` and `links` when returned. It makes one request for the requested page. This overload requires an HTTP handler that accepts GET request content. The default HttpClientHandler on .NET Framework rejects GET bodies. The bodyless GetLocationTypes method is available on that runtime.
 
 ### List V5 address book locations
 

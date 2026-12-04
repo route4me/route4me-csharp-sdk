@@ -1252,6 +1252,16 @@ namespace Route4MeSDK
                 out resultResponse, parseWithNewtonJson: true);
         }
 
+        /// <summary>Gets one page of address book location types using the supplied JSON options.</summary>
+        /// <param name="options">Optional filters, page and per_page. Null sends an empty JSON object.</param>
+        /// <param name="resultResponse">The error response when the request or response fails.</param>
+        /// <returns>The complete page object, including data, metadata and links.</returns>
+        public JObject GetLocationTypes(JObject options, out ResultResponse resultResponse)
+        {
+            return GetJsonObjectWithGetBody(R4MEInfrastructureSettingsV5.LocationTypes,
+                options ?? new JObject(), out resultResponse);
+        }
+
         #endregion
 
         #region Auth History API Configuration
