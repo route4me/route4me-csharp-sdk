@@ -1423,6 +1423,54 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Customer Listing
+
+        /// <summary>Retrieves a customer page while retaining the complete customer JSON rows.</summary>
+        /// <param name="parameters">Optional page settings; null sends an empty object and uses server defaults.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The customer items envelope for the requested server page.</returns>
+        public CustomerListResponse ListCustomers(CustomerListParameters parameters, out ResultResponse resultResponse)
+        {
+            resultResponse = null;
+            if (parameters != null &&
+                ((parameters.Page.HasValue && parameters.Page.Value < 1) ||
+                 (parameters.PerPage.HasValue && (parameters.PerPage.Value < 1 || parameters.PerPage.Value > 500))))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Page must be at least 1 and PerPage must be between 1 and 500."));
+                return null;
+            }
+
+            var body = new JObject();
+            if (parameters?.Page != null) body["page"] = parameters.Page.Value;
+            if (parameters?.PerPage != null) body["per_page"] = parameters.PerPage.Value;
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.CustomerList,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<CustomerListResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Customers
 
         /// <summary>Gets a V5 customer by its 32-character hexadecimal ID.</summary>
