@@ -1507,6 +1507,78 @@ namespace Route4MeSDK
 
         #region Customers
 
+        /// <summary>Deletes a V5 customer by its 32-character hexadecimal ID.</summary>
+        /// <param name="customerId">The ID of the customer to delete.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>A successful result with Code 204, or null when deletion is not confirmed.</returns>
+        public ResultResponse DeleteCustomer(string customerId, out ResultResponse resultResponse)
+        {
+            if (customerId == null || customerId.Length != 32 || !Guid.TryParseExact(customerId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal customer ID is required.", nameof(customerId)));
+                return null;
+            }
+
+            var response = Task.Run(() => DeleteCustomerCoreAsync(customerId)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<ResultResponse, ResultResponse>> DeleteCustomerCoreAsync(string customerId)
+        {
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.Customers + "/" + Uri.EscapeDataString(customerId);
+                var uri = new Uri(endpoint + new GenericParameters().Serialize(_mApiKey));
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                {
+                    if (response.StatusCode == HttpStatusCode.NoContent)
+                        return Tuple.Create(new ResultResponse { Status = true, Code = 204 }, (ResultResponse)null);
+
+                    if (response.IsSuccessStatusCode)
+                        throw new HttpRequestException("Expected HTTP 204 for customer deletion but received HTTP " +
+                            ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ".");
+
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    ResultResponse error = null;
+                    if (response.Content is StreamContent)
+                    {
+                        try
+                        {
+                            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(body)))
+                                error = stream.ReadObject<ResultResponse>();
+                        }
+                        catch (Exception)
+                        {
+                            // Keep the response text when it does not match the existing error contract.
+                        }
+                    }
+
+                    if (error?.Messages == null || error.Messages.Count == 0)
+                    {
+                        error = new ResultResponse
+                        {
+                            Code = (int)response.StatusCode,
+                            Messages = new Dictionary<string, string[]>
+                            {
+                                { response.Content is StreamContent ? "Response" : "ErrorMessageContent", new[] { body } }
+                            }
+                        };
+                    }
+                    error.Status = false;
+                    return Tuple.Create((ResultResponse)null, error);
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((ResultResponse)null, BuildErrorResponse(exception));
+            }
+        }
+
         /// <summary>Gets a V5 customer by its 32-character hexadecimal ID.</summary>
         /// <param name="customerId">The customer ID returned by the API.</param>
         /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
