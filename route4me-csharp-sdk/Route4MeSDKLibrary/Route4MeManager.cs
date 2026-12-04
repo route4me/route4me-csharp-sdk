@@ -3686,6 +3686,45 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Uploaded File Preview
+
+        /// <summary>Gets the JSON preview of an already uploaded CSV or XLS file.</summary>
+        /// <param name="uploadId">The upload ID returned by the legacy file upload endpoint.</param>
+        /// <param name="errorString">An empty string on success, otherwise a fixed description of the failure.</param>
+        /// <returns>The complete preview object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetFilePreview(string uploadId, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(uploadId))
+            {
+                errorString = "An upload ID is required.";
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("strUploadID", uploadId);
+            parameters.ParametersCollection.Add("format", "json");
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettings.FilePreview,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Uploaded file preview request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Uploaded file preview response was not a JSON object.";
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Geocoding
 
         /// <summary>
