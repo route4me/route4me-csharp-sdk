@@ -1,5 +1,21 @@
 # Route4Me Route Optimization SaaS C# SDK (.net core framework)
 
+### Create a V5 custom note type
+
+`Route4MeManagerV5.CreateCustomNoteType` sends `POST /modules/api/v5.0/custom-note-type` with the manager's API key in the query and `{ "type": ..., "values": [...] }` in the JSON body, as shown by the [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/CustomNoteTypes/add_new_note_custom_type_data.json). Invoke this explicitly in a test account to add a type:
+
+```csharp
+var response = route4MeV5.CreateCustomNoteType("Delivery condition", new[] { "Intact", "Needs review" }, out var error);
+if (error != null)
+    Console.WriteLine("The request failed.");
+else if (response != null)
+    Console.WriteLine("The server returned a custom note type response.");
+```
+
+The method returns the complete JSON object. The [published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/custom-note-type.json) describes `result` and `affected`, while the [published cURL response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/CustomNoteTypes/add_new_note_custom_type_RESPONSE.json) contains `type` and `values`. These fields remain distinct; the SDK does not infer a success flag or affected count from either shape. Empty or JSON-null responses return null, and request or parsing failures set `error`.
+
+Type text and value order, duplicates, empty strings, empty arrays and nulls are sent unchanged for server validation; the caller's array is not modified. The existing V4 `AddCustomNoteType`, V5 list method and sample runner defaults are unchanged.
+
 ### List V5 custom note types
 
 `Route4MeManagerV5.GetAllCustomNoteTypes` returns the bare array described by the [V5 custom note type contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/custom-note-type.json). The request uses `GET /modules/api/v5.0/custom-note-type` with the manager's API key and no body.
