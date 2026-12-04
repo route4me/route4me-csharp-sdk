@@ -648,6 +648,40 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Member Configuration Settings
+
+        /// <summary>Gets member configuration settings using this client's API key.</summary>
+        /// <param name="options">Optional mcs and config_key filters. Null omits both filters.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetMemberConfigurationSettings(MemberConfigurationSettingsOptions options,
+            out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (options?.Mcs != null) parameters.ParametersCollection.Add("mcs", options.Mcs);
+            if (options?.ConfigKey != null) parameters.ParametersCollection.Add("config_key", options.ConfigKey);
+
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.MemberConfigurationSettings,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Activity Feed
 
         /// <summary>Retrieves V5 activities and the total number matching the supplied filters.</summary>
