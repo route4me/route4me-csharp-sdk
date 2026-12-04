@@ -2535,6 +2535,48 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Deletion
+
+        /// <summary>Deletes the schedule assignment for the specified route.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete returned status object and metadata, without inferring success from an empty response.</returns>
+        public JObject DeleteRouteSchedule(string routeId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
+            string json;
+            // Explicit empty content prevents the shared DELETE helper from serializing a JSON body.
+            using (var content = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Delete,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Lookup
 
         /// <summary>Gets the recurring schedule assignment for a route.</summary>
@@ -2553,6 +2595,47 @@ namespace Route4MeSDK
             var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
             var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
                 out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Route Schedule Copies
+
+        /// <summary>Reads the routes copied from a scheduled route; this operation does not create copies.</summary>
+        /// <param name="routeId">The parent route ID, sent as route_id. Null omits the field.</param>
+        /// <param name="scheduleId">The schedule ID, sent as schedule_id. Null omits the field.</param>
+        /// <param name="routeDate">The route date as YYYY-MM-DD, sent unchanged. Null omits the field.</param>
+        /// <param name="resultResponse">The error response when the request or JSON is invalid.</param>
+        /// <returns>The complete parent_route_id and scheduled_routes response, including additional fields.</returns>
+        public JObject GetRouteScheduleCopies(string routeId, string scheduleId, string routeDate,
+            out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (routeId != null) body["route_id"] = routeId;
+            if (scheduleId != null) body["schedule_id"] = scheduleId;
+            if (routeDate != null) body["route_date"] = routeDate;
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.RouteScheduleCopies,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
             if (json == null) return null;
 
             try

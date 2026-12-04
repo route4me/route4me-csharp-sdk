@@ -4444,6 +4444,24 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Lists vehicle information from the legacy telematics gateway.</summary>
+        /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
+        /// <param name="errorString">An empty string on success; otherwise a credential-free error description.</param>
+        /// <returns>The complete vehicle rows, preserving their field names, value types and additional data.</returns>
+        public JObject[] ListTelematicsGatewayVehicles(string apiToken, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(apiToken))
+            {
+                errorString = "A telematics gateway API token is required.";
+                return null;
+            }
+
+            return GetTelematicsGatewayJson<JObject[]>(
+                () => new Uri(R4MEInfrastructureSettings.TelematicsGatewayVehicles +
+                    "?api_token=" + Uri.EscapeDataString(apiToken)),
+                "Legacy telematics gateway returned invalid vehicle inventory JSON.", out errorString);
+        }
+
         /// <summary>
         ///     Get all telematics connections.
         /// </summary>

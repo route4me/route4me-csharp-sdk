@@ -70,6 +70,7 @@
 
         public const string CustomNoteType = MainHost + "/api.v4/note_custom_types.php";
 
+        public const string TelematicsGatewayVehicles = "https://production-api-telematics.route4me.com/api/info/vehicles";
         public const string TelematicsVendorsHost = "https://telematics.route4me.com/api/vendors.php";
         public const string TelematicsRegisterHost = MainHost + "/api.v4/telematics/register.php";
         public const string TelematicsConnection = MainHost + "/api.v4/telematics/connections.php";
@@ -120,6 +121,7 @@
         public const string RoutesDatatableConfig = MainHost + "/routes/datatable/config";
         public const string RoutesDatatableConfigFallback = MainHost + "/routes/fallback/datatable/config";
         public const string RouteCustomDataBulk = MainHost + "/routes/custom-data/bulk";
+        public const string RouteScheduleCopies = MainHost + "/recurring-routes/scheduled-routes/get-copies";
         public const string RouteStatus = MainHost + "/route-status/{routeId}";
         public const string RouteStatusHistory = RouteStatus + "/history";
         public const string RouteStatusRollback = RouteStatus + "/rollback";
