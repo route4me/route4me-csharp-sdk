@@ -513,6 +513,21 @@ if (facilities?["data"] is Newtonsoft.Json.Linq.JArray rows)
         Console.WriteLine(facility["facility_alias"]);
 ```
 
+### Search vehicles by location
+
+`SearchVehiclesByLocation(VehicleSearchParameters, out ResultResponse)` sends the [documented POST /modules/api/v5.0/vehicles/search](https://integrate.route4me.com/reference/search-vehicle) request with `vehicle_ids`, `lat` and `lng` in its JSON body. The [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/search_vehicles.sh) uses the same endpoint and fields. The method returns complete `JObject[]` rows containing `vehicle`, `vehicleLocation`, `distance` and additional fields; date-like strings remain strings.
+
+To run the count-only example, configure `actualApiKey` in the existing example project's `appsettings.json`, select this method in `Route4MeSDKTest/Program.cs`, and replace the empty ID with an existing vehicle ID and the coordinates with your intended search location:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.SearchVehiclesByLocation);
+object[] executeParams = { new[] { "" }, 0d, 0d };
+```
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`. The example rejects missing, invalid or all-zero placeholder IDs and invalid geographic coordinates before sending a request. Zero coordinates are valid and are sent explicitly. It prints only an outcome or count, and does not change the runner's default selection.
+
+The SDK method requires a non-null ID array, hexadecimal IDs and finite latitude/longitude values; an empty ID array is sent for API validation. It preserves ID order and duplicates and leaves the caller's parameters unchanged. Empty arrays, null rows and JSON-null responses retain their meanings; request or parsing failures return null and set `error`. The existing obsolete `SearchVehicles` method retains its flat `Vehicle[]` contract.
+
 ### Retrieve a facility by ID
 
 `Route4MeManagerV5.GetFacility` uses the [documented facility lookup](https://integrate.route4me.com/reference/get-facility) at `GET /modules/api/v5.0/facilities/{facility_id}`.
