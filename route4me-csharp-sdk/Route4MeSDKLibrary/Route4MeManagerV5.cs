@@ -3223,7 +3223,7 @@ namespace Route4MeSDK
         }
 
         /// <summary>
-        ///     Get paginated list of the vehicle profiles.
+        ///     Get the vehicle profiles, with optional pagination.
         /// </summary>
         /// <param name="profileParams">Vehicle profile request parameters</param>
         /// <param name="resultResponse">Failing response</param>
@@ -3231,13 +3231,30 @@ namespace Route4MeSDK
         public VehicleProfilesResponse GetVehicleProfiles(VehicleProfileParameters profileParams,
             out ResultResponse resultResponse)
         {
-            var result = GetJsonObjectFromAPI<VehicleProfilesResponse>(
-                profileParams,
-                R4MEInfrastructureSettingsV5.VehicleProfiles,
-                HttpMethodType.Get,
-                out resultResponse);
+            if (profileParams == null || profileParams.WithPagination)
+                return GetJsonObjectFromAPI<VehicleProfilesResponse>(profileParams,
+                    R4MEInfrastructureSettingsV5.VehicleProfiles, HttpMethodType.Get, out resultResponse);
 
-            return result;
+            var json = GetStringResponseFromAPI(profileParams, R4MEInfrastructureSettingsV5.VehicleProfiles,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                {
+                    // The nonpaginated API returns an array. Retain the existing model and
+                    // DataContract parser, including compatibility with object envelopes.
+                    if (json.TrimStart().StartsWith("[", StringComparison.Ordinal))
+                        return new VehicleProfilesResponse { Data = stream.ReadObject<VehicleProfile[]>() };
+                    return stream.ReadObject<VehicleProfilesResponse>();
+                }
+            }
+            catch (Exception exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         /// <summary>
