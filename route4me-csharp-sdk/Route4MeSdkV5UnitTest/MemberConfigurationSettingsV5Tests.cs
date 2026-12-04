@@ -226,6 +226,67 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ExistingV4ConfigurationListReadsAllSettingsWithoutAKeyFilter(bool supplyEmptyOptions)
+        {
+            const string payload = "{\"result\":\"OK\",\"data\":[{\"member_id\":5," +
+                "\"config_key\":\"FIXTURE_DISPLAY_OPTION\",\"config_value\":\"Fixture\"}]}";
+            using (var transport = new SettingsTransport(payload))
+            {
+                var manager = new Route4MeManager("fixture-key", transport.Acquire);
+                var parameters = supplyEmptyOptions ? new Route4MeSDK.QueryTypes.MemberConfigurationParameters() : null;
+                var result = manager.GetConfigurationData(parameters, out var error);
+
+                Assert.Equal(string.Empty, error);
+                Assert.Equal("OK", result.Result);
+                var setting = Assert.Single(result.Data);
+                Assert.Equal(5, setting.MemberId);
+                Assert.Equal("FIXTURE_DISPLAY_OPTION", setting.ConfigKey);
+                Assert.Equal("Fixture", setting.ConfigValue);
+                AssertV4UnfilteredRequest(transport, HttpMethod.Get);
+                Assert.Null(transport.Body);
+            }
+        }
+
+        [Theory]
+        [InlineData("Fixture & Café")]
+        [InlineData("")]
+        public void ExistingV4ConfigurationUpdatePutsTheKeyAndValueInTheJsonBody(string value)
+        {
+            using (var transport = new SettingsTransport("{\"result\":\"OK\",\"affected\":1}"))
+            {
+                var manager = new Route4MeManager("fixture-key", transport.Acquire);
+                var result = manager.UpdateConfigurationKey(new Route4MeSDK.QueryTypes.MemberConfigurationParameters
+                {
+                    ConfigKey = "FIXTURE_DISPLAY_OPTION",
+                    ConfigValue = value
+                }, out var error);
+
+                Assert.Equal(string.Empty, error);
+                Assert.Equal("OK", result.Result);
+                Assert.Equal(1, result.Affected);
+                AssertV4UnfilteredRequest(transport, HttpMethod.Put);
+                var body = JObject.Parse(transport.Body);
+                Assert.Equal(2, body.Count);
+                Assert.Equal("FIXTURE_DISPLAY_OPTION", body["config_key"].Value<string>());
+                Assert.Equal(value, body["config_value"].Value<string>());
+            }
+        }
+
+        private static void AssertV4UnfilteredRequest(SettingsTransport transport, HttpMethod method)
+        {
+            Assert.Equal(1, transport.AcquireCount);
+            Assert.Equal(1, transport.RequestCount);
+            Assert.Equal("https://api.route4me.com", transport.Authority);
+            Assert.Equal(method, transport.Method);
+            Assert.Equal("/api.v4/configuration-settings.php", transport.Uri.AbsolutePath);
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            Assert.Equal(1, query.Count);
+            Assert.Equal("fixture-key", query["api_key"]);
+        }
+
         private static void AssertRequest(SettingsTransport transport)
         {
             Assert.Equal(1, transport.AcquireCount);
