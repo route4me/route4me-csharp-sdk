@@ -368,6 +368,18 @@ Set `routeId` to an existing route ID and supply dates as `YYYY-MM-DD`. Date str
 
 Empty or JSON-null responses return null. Invalid route IDs, request failures and malformed JSON set `error`.
 
+### List V5 route schedule assignments
+
+`Route4MeManagerV5.GetRouteSchedulesList` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules` request from the [current official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/list_route_schedules.sh), using only the manager's API key:
+
+```csharp
+var schedules = route4MeV5.GetRouteSchedulesList(out var error);
+if (error == null && schedules?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Route schedule assignments returned: {rows.Count}");
+```
+
+The complete `JObject` retains the [published `data` envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleList.cs). Each assignment can include `member_id`, `schedule_uid`, `route_id` and `vehicle_id`; additional fields, nulls and date strings remain intact. This method supplies no filter or pagination parameters and makes one request. Empty arrays remain empty, while empty or JSON-null responses return null. Request and parsing failures set `error`.
+
 ### Read a route's recurring schedule assignment
 
 `Route4MeManagerV5.GetRouteSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule.sh), using the manager's API key:
@@ -495,6 +507,20 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 ```
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
+
+### List V5 vehicle capacity profiles
+
+`ListVehicleCapacityProfiles` sends the bodyless `GET /modules/api/v5.0/vehicle-capacity-profiles` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/list_vehicle_capacity_profiles.sh), using only the manager's API key:
+
+```csharp
+var capacityProfiles = route4MeV5.ListVehicleCapacityProfiles(out var error);
+if (error == null && capacityProfiles?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Capacity profile rows returned: {rows.Count}");
+```
+
+The complete `JObject` retains the [published collection response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleCapacityProfilesResponse.cs), including `data`, `links`, `meta`, nulls, date strings and additional fields. The request uses the server's default page and filters. This method does not select a page, merge pages, apply filters or follow returned links; the example reports only the rows actually returned.
+
+Empty or JSON-null responses return null without an error. Request or JSON parsing failures set `error`. Existing capacity-profile lookup, deletion and vehicle-profile APIs remain unchanged.
 
 ### Retrieve a V5 vehicle capacity profile
 
