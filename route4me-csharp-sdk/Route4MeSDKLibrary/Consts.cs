@@ -74,6 +74,7 @@
         public const string TelematicsRegisterHost = MainHost + "/api.v4/telematics/register.php";
         public const string TelematicsConnection = MainHost + "/api.v4/telematics/connections.php";
         public const string TelematicsVendorsInfo = MainHost + "/api.v4/telematics/vendors.php";
+        public const string TelematicsGatewayConnections = "https://production-api-telematics.route4me.com/api/connections";
 
         public const string MemberCapabilities = MainHost + "/api/member/capabilities.php";
 
@@ -255,6 +256,7 @@
         public const string AddressBarcodes = MainHost + "/address-barcodes";
         public const string OrderCustomUserFields = MainHost + "/order-custom-user-fields";
         public const string OrdersHistory = MainHost + "/orders/history";
+        public const string OrdersArchive = MainHost + "/orders/archive";
         public const string AvoidanceZones = MainHost + "/avoidance";
 
         #endregion

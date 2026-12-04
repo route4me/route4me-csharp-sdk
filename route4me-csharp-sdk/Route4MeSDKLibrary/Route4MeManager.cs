@@ -4293,6 +4293,77 @@ namespace Route4MeSDK
                 out errorString);
         }
 
+        /// <summary>Gets vehicle locations for a connection from the legacy telematics gateway.</summary>
+        /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
+        /// <param name="connectionToken">The connection token, encoded as a single path segment.</param>
+        /// <param name="errorString">An empty string on success; otherwise a credential-free error description.</param>
+        /// <returns>The complete location rows, preserving the gateway's mixed field names and nested data.</returns>
+        public JObject[] GetTelematicsGatewayVehicleLocations(string apiToken, string connectionToken,
+            out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(apiToken))
+            {
+                errorString = "A telematics gateway API token is required.";
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(connectionToken) || connectionToken == "." || connectionToken == "..")
+            {
+                errorString = "A telematics connection token other than a dot segment is required.";
+                return null;
+            }
+
+            var response = Task.Run(() => GetTelematicsGatewayVehicleLocationsCore(apiToken, connectionToken))
+                .GetAwaiter().GetResult();
+            errorString = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JObject[], string>> GetTelematicsGatewayVehicleLocationsCore(
+            string apiToken, string connectionToken)
+        {
+            try
+            {
+                // This gateway accepts api_token, not the manager's api_key.
+                var uri = new Uri(R4MEInfrastructureSettings.TelematicsGatewayConnections + "/" +
+                    Uri.EscapeDataString(connectionToken) + "/vehicles/locations?api_token=" +
+                    Uri.EscapeDataString(apiToken));
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(HttpMethod.Get, uri.PathAndQuery))
+                {
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
+                    using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return Tuple.Create<JObject[], string>(null,
+                                "Legacy telematics gateway request failed (HTTP " +
+                                ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                        var json = response.Content == null ? string.Empty :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var rows = JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(rows, string.Empty);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JObject[], string>(null, "Legacy telematics gateway returned invalid location JSON.");
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JObject[], string>(null, "Legacy telematics gateway request was canceled or timed out.");
+            }
+            catch (Exception)
+            {
+                // Exception messages and response bodies may contain either credential or the request URI.
+                return Tuple.Create<JObject[], string>(null, "Legacy telematics gateway request failed.");
+            }
+        }
+
         /// <summary>
         ///     Get all telematics connections.
         /// </summary>

@@ -1192,6 +1192,47 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Archived Orders
+
+        /// <summary>Lists archived orders using the V5 archive endpoint. This does not archive orders.</summary>
+        /// <param name="options">Optional cursor, page size and day-added filters. Null sends an empty JSON object.</param>
+        /// <param name="resultResponse">The request or response parsing error, if any.</param>
+        /// <returns>The page of complete order JSON objects and its next cursor, or null on failure or an empty/null response.</returns>
+        public ArchivedOrdersResponse GetArchivedOrders(ArchivedOrdersOptions options, out ResultResponse resultResponse)
+        {
+            var body = new JObject();
+            if (options != null)
+            {
+                if (options.Cursor != null) body["cursor"] = options.Cursor;
+                if (options.PerPage.HasValue) body["per_page"] = options.PerPage.Value;
+                if (options.DayAdded != null)
+                    body["filters"] = new JObject { ["day_added"] = new JArray(options.DayAdded) };
+            }
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.OrdersArchive,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<ArchivedOrdersResponse>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Order History
 
         /// <summary>Gets the V5 history of an order, preserving the complete response object.</summary>
@@ -2451,6 +2492,49 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Preview
+
+        /// <summary>Gets a route schedule preview for the supplied date window.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="start">Start date as YYYY-MM-DD; null omits the query parameter.</param>
+        /// <param name="end">End date as YYYY-MM-DD; null omits the query parameter.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete preview object, including version, dates and additional server fields.</returns>
+        public JObject GetRouteSchedulePreview(string routeId, string start, string end,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (start != null) parameters.ParametersCollection.Add("start", start);
+            if (end != null) parameters.ParametersCollection.Add("end", end);
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" +
+                Uri.EscapeDataString(routeId) + "/preview";
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Lookup
 
         /// <summary>Gets the recurring schedule assignment for a route.</summary>
@@ -3220,6 +3304,41 @@ namespace Route4MeSDK
                 out resultResponse);
 
             return result;
+        }
+
+        /// <summary>Reads a vehicle track by numeric ID with optional start and end dates.</summary>
+        /// <param name="vehicleId">The numeric ID for the vehicle track.</param>
+        /// <param name="startDate">Optional first calendar date in the request.</param>
+        /// <param name="endDate">Optional last calendar date in the request.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete track response, or null on failure or an empty/null response.</returns>
+        public JObject GetVehicleTrackByDate(long vehicleId, DateTime? startDate, DateTime? endDate,
+            out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (startDate.HasValue)
+                parameters.ParametersCollection.Add("start", startDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (endDate.HasValue)
+                parameters.ParametersCollection.Add("end", endDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+            var endpoint = R4MEInfrastructureSettingsV5.Vehicles + "/" +
+                vehicleId.ToString(CultureInfo.InvariantCulture) + "/track";
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         /// <summary>
