@@ -354,6 +354,20 @@ var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5
 
 For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
 
+### Preview a route's recurring schedule
+
+`Route4MeManagerV5.GetRouteSchedulePreview` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}/preview` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule_preview.sh), with `start` and `end` in the query and the manager's API key:
+
+```csharp
+var preview = route4MeV5.GetRouteSchedulePreview(routeId, "2030-01-01", "2030-01-31", out var error);
+if (error == null && preview != null)
+    Console.WriteLine("Schedule preview received.");
+```
+
+Set `routeId` to an existing route ID and supply dates as `YYYY-MM-DD`. Date strings are passed unchanged; null omits that query parameter, and empty strings are sent for server validation. The returned `JObject` preserves the [published preview structure](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteSchedulePreview.cs): `version` and `dates` entries with `date`, `scheduled`, `created` and `excluded`, together with nulls and additional fields. It reads the preview without assigning a schedule or creating route copies.
+
+Empty or JSON-null responses return null. Invalid route IDs, request failures and malformed JSON set `error`.
+
 ### Read a route's recurring schedule assignment
 
 `Route4MeManagerV5.GetRouteSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule.sh), using the manager's API key:
@@ -616,6 +630,22 @@ if (error == null && connections != null)
 
 Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
 
+### Read vehicle locations from the legacy telematics gateway
+
+`Route4MeManager.GetTelematicsGatewayVehicleLocations` calls the [official gateway request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/Telematics%20Calls/get_telematics_vehicles_locations.bat): `GET https://production-api-telematics.route4me.com/api/connections/{connectionToken}/vehicles/locations`. Supply the separate gateway `apiToken` and `connectionToken` from your secure application configuration. This request uses only `api_token` authentication; it does not send the manager's Route4Me API key.
+
+```csharp
+var locations = route4Me.GetTelematicsGatewayVehicleLocations(apiToken, connectionToken, out var error);
+if (string.IsNullOrEmpty(error) && locations != null)
+    Console.WriteLine($"Gateway location rows returned: {locations.Length}");
+else
+    Console.WriteLine("Gateway locations were not returned.");
+```
+
+The complete `JObject[]` retains the [published response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/Telematics%20Calls/get_telematics_vehicles_locations_RESPONSE.json), including the mixed field names `vehicle_id`, `EventDateTime`, `Speed`, `Latitude`, `Longitude`, and nested `custom_data`. Empty arrays stay empty; empty or JSON-null responses return null with an empty error string. Failures return null and a description that omits credentials, request URLs and response bodies. The example prints only the returned row count.
+
+This is the legacy gateway connection read. The production V5 `ListTelematicsConnections` and `GetVehicleLocations` operations keep their existing hosts, authentication and response models. Normal HTTPS certificate validation remains enabled.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
@@ -872,6 +902,22 @@ if (result != null)
 
 Replace the sample ID with a location type you intend to delete. The method requires a 32-character hexadecimal ID and preserves the API's true or false `status`. Invalid IDs and request/parsing failures return `null` and set `error`.
 
+### Read archived V5 orders
+
+`GetArchivedOrders` reads a page from the archive using `POST /modules/api/v5.0/orders/archive`. It does not change an order's archived state. The [current API reference](https://integrate.route4me.com/reference/list-archive-orders) and [official request example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Orders/get_archived_orders.sh) document this listing operation.
+
+```csharp
+var page = route4MeV5.GetArchivedOrders(new Route4MeSDK.QueryTypes.V5.ArchivedOrdersOptions
+{
+    PerPage = 10,
+    DayAdded = new[] { "2026-01-01", "2026-01-02" }
+}, out var error);
+if (error == null && page != null)
+    Console.WriteLine($"Archived orders returned: {page.Items?.Length ?? 0}");
+```
+
+Set `Cursor` to a previous response's `NextPageCursor` to request another page. Null options send `{}`; unset controls are omitted, while explicit empty strings, empty date arrays and numeric zero are preserved for API validation. `DayAdded` becomes `filters.day_added`. Each `Items` row retains all JSON fields, including nested custom data, integer timestamps and additional properties. Date strings stay strings. JSON null or an empty response returns null without an error; request or parsing failures return null and set `error`.
+
 ### Read V5 order history
 
 `Route4MeManagerV5.GetOrderHistory` sends the [documented V5 GET request](https://integrate.route4me.com/reference/get-order-history) with optional `order_id`, `order_uuid` and `tracking_number` query parameters:
@@ -938,6 +984,19 @@ if (error == null && customers?.Items != null)
 `Page` starts at 1 and `PerPage` accepts 1 through 500. Unset controls are omitted; a null request sends `{}` and leaves defaults to the service. This method retrieves one page and exposes only those two request controls.
 
 `Items` retains complete customer JSON rows, including contacts, addresses, contracts, additional fields and date-like strings. Numeric customer statuses retain their original values. Empty arrays, missing or null `items`, and null rows retain their meanings. Invalid page controls or request/parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error.
+
+### Read a V5 vehicle track by date
+
+`GetVehicleTrackByDate` sends `GET /modules/api/v5.0/vehicles/{id}/track` using a numeric ID. Supply either calendar date to send the corresponding `start` or `end` query value as `yyyy-MM-dd`. It retains the full track response, including coordinate strings, fractional speed and altitude, and additional fields. [Vehicle track reference](https://integrate.route4me.com/reference/get-vehicle-track).
+
+To run the count-only example in the existing console runner, select it in `Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetVehicleTrackByDateRange);
+object[] executeParams = { 0L, new DateTime(2026, 11, 28), new DateTime(2026, 11, 30) };
+```
+
+Replace `0L` with a numeric ID from your test account and use dates with track data. The example prints the number of returned points.
 
 ### Run the latest vehicle locations example
 
