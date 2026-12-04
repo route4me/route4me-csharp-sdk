@@ -354,6 +354,20 @@ var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5
 
 For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
 
+### Preview a route's recurring schedule
+
+`Route4MeManagerV5.GetRouteSchedulePreview` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}/preview` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule_preview.sh), with `start` and `end` in the query and the manager's API key:
+
+```csharp
+var preview = route4MeV5.GetRouteSchedulePreview(routeId, "2030-01-01", "2030-01-31", out var error);
+if (error == null && preview != null)
+    Console.WriteLine("Schedule preview received.");
+```
+
+Set `routeId` to an existing route ID and supply dates as `YYYY-MM-DD`. Date strings are passed unchanged; null omits that query parameter, and empty strings are sent for server validation. The returned `JObject` preserves the [published preview structure](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteSchedulePreview.cs): `version` and `dates` entries with `date`, `scheduled`, `created` and `excluded`, together with nulls and additional fields. It reads the preview without assigning a schedule or creating route copies.
+
+Empty or JSON-null responses return null. Invalid route IDs, request failures and malformed JSON set `error`.
+
 ### Read a route's recurring schedule assignment
 
 `Route4MeManagerV5.GetRouteSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule.sh), using the manager's API key:
