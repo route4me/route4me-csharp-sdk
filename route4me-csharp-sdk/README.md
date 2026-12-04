@@ -161,6 +161,18 @@ if (updated != null)
 
 Replace the ID, address and coordinates with the intended contact's values. Missing `address_1`, `cached_lat` or `cached_lng` properties are rejected locally; the API validates their values. Caller JSON is unchanged, including explicit false, zero, null and nested fields. The result is the complete contact JSON object, including facilities and additional fields. Failures return `null` and set `error`.
 
+### Read an asynchronous address-book job result
+
+`Route4MeManagerV5.GetAddressBookJobResult` sends the [official result request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/get_address_job_result.sh): bodyless `GET /modules/api/v5.0/address-book/addresses/job-tracker/result/{job_id}` with the manager's API key. Supply the unescaped job ID from the operation that created the job:
+
+```csharp
+var result = route4MeV5.GetAddressBookJobResult(jobId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Address-book job result received.");
+```
+
+The full `JObject` preserves the published `status` value and any additional result fields. False remains false; empty or JSON-null responses return null without an inferred status. Blank or dot-segment IDs, request failures and parsing failures set `error`. The method makes one result request and does not poll job status or follow a job-status workflow.
+
 ### Run the V5 address book examples
 
 The examples in `Route4MeSDKTest/Examples/API5/AddressBookContact` use the existing V5 methods. Set `actualApiKey` in that project's local `appsettings.json`, then select one method in `Route4MeSDKTest/Program.cs`:
@@ -805,6 +817,38 @@ if (error == null && settings != null)
 
 The returned `JObject` preserves the complete [bare settings response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember_RESPONSE.json), including additional fields and date-like strings. Request failures or invalid JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
 
+### Replace a route schedule
+
+`Route4MeManagerV5.ReplaceRouteSchedule` uses the [official replacement request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/replace_route_schedule.sh): `PUT /modules/api/v5.0/recurring-routes/route-schedules/replace/{routeId}`. This changes the route's schedule. Use a test account and its existing route, schedule, member and vehicle IDs when trying this example; choose appropriate dates and time zone for that account.
+
+```csharp
+var scheduleJson = new JObject
+{
+    ["enabled"] = true,
+    ["mode"] = "daily",
+    ["daily"] = new JObject { ["every"] = 2 },
+    ["from"] = "2030-01-01",
+    ["timestamp"] = 1893456000L
+}.ToString(Newtonsoft.Json.Formatting.None);
+var replacement = new JObject
+{
+    ["schedule_uid"] = scheduleUid,
+    ["member_id"] = memberId,
+    ["vehicle_id"] = vehicleId,
+    ["name"] = "Test route schedule",
+    ["schedule_blacklist"] = new JArray(),
+    ["schedule"] = scheduleJson,
+    ["timezone"] = "America/New_York",
+    ["advance_interval"] = 86400,
+    ["advance_schedule_interval_days"] = 1
+};
+var result = route4Me.ReplaceRouteSchedule(routeId, replacement, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Route schedule replacement response received.");
+```
+
+The example sends `schedule` as a JSON string, matching the published cURL and PHP request. The method preserves the supplied fields, including explicit null, false and zero, without changing the caller's object; the service validates the replacement contents. The full `JObject` response retains the `data` array, nested schedule and additional fields, with date-like strings kept as strings. Blank or dot-segment route IDs and a null payload fail before transport. Empty or JSON-null responses return null without an error; request and parsing failures return null and set `error`.
+
 ### Read copies of a scheduled route
 
 `Route4MeManagerV5.GetRouteScheduleCopies` retrieves routes already copied from a scheduled route using `POST /modules/api/v5.0/recurring-routes/scheduled-routes/get-copies`. The [current official cURL body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_scheduled_routes_copies_data.json) and [published request model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Schedules/GetRouteScheduleCopiesRequest.cs) use `route_id`, `schedule_id` and `route_date`:
@@ -1119,6 +1163,22 @@ if (page?.Results != null)
 ```
 
 All filters are optional. `Team = null` omits the filter; explicit `false` and `true` are sent unchanged. Numeric filters use decimals to accommodate the contract's `number` types and are formatted independently of the caller's culture. Results retain each activity as a `Newtonsoft.Json.Linq.JObject`, including numeric IDs, nullable destination/note IDs, nested member information and additional fields. HTTP, transport and JSON parsing failures return `null` and set `error`.
+
+### Update a route's schedule assignment
+
+`Route4MeManagerV5.UpdateRouteSchedule` uses the [published PUT request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/update_route_schedule.sh) at `/modules/api/v5.0/recurring-routes/route-schedules/{routeId}`. Choose an existing route assignment and schedule UID in your test account that you intend to change:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["schedule_uid"] = scheduleUidInTestAccount
+};
+var result = route4MeV5.UpdateRouteSchedule(routeIdInTestAccount, changes, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Route schedule update response received.");
+```
+
+The [update contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json) has optional `schedule_uid` (string), `member_id` (integer) and `vehicle_id` (string) fields. Supply only the fields you intend to send; the server validates their values and determines the effect of omission or explicit null. The method clones the supplied `JObject`, preserving zero and null values. It returns the complete JSON object, including the `data` array and additional fields, without unwrapping a row or inferring success. Empty or JSON-null responses return null; invalid IDs, a null payload, request failures and parsing errors set `error`. This changes the route's assignment through the update endpoint, not the separate schedule replacement or schedule-definition endpoints.
 
 ### List a page of V5 customers
 
