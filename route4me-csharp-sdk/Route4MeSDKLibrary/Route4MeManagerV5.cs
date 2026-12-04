@@ -2030,6 +2030,35 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Optimization Profile Lists
+
+        /// <summary>Retrieves the default optimization profile list without a request body or search filters.</summary>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The items envelope with complete profile JSON rows, or null on failure or an empty/null response.</returns>
+        public OptimizationProfileListResponse GetOptimizationProfiles(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(), R4MEInfrastructureSettingsV5.OptimizationProfiles,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<OptimizationProfileListResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Avoidance Zones
 
         /// <summary>Retrieve V5 avoidance zones, optionally restricted to an area.</summary>
