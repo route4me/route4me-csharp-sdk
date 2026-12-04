@@ -2949,6 +2949,84 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Updates only the supplied vehicle-profile fields using an application/json PATCH body.</summary>
+        /// <param name="vehicleProfileId">The integer profile ID, validated by the API.</param>
+        /// <param name="changes">The fields to send. Omitted fields are not added; explicit nulls are retained.</param>
+        /// <param name="resultResponse">The error response when the input, request or response JSON is invalid.</param>
+        /// <returns>The complete updated vehicle-profile JSON object, or null on failure or an empty/null response.</returns>
+        public JObject PatchVehicleProfile(long vehicleProfileId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var response = Task.Run(() => PatchVehicleProfileCoreAsync(vehicleProfileId, changes)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> PatchVehicleProfileCoreAsync(long vehicleProfileId, JObject changes)
+        {
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.VehicleProfiles + "/" +
+                    vehicleProfileId.ToString(CultureInfo.InvariantCulture);
+                var uri = new Uri(endpoint + new GenericParameters().Serialize(_mApiKey));
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(new HttpMethod("PATCH"), new Uri(uri.PathAndQuery, UriKind.Relative))
+                {
+                    Content = new StringContent(changes.DeepClone().ToString(Formatting.None), Encoding.UTF8, "application/json")
+                })
+                using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                {
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var result = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(result, (ResultResponse)null);
+                    }
+
+                    ResultResponse error = null;
+                    if (response.Content is StreamContent)
+                    {
+                        try
+                        {
+                            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(body)))
+                                error = stream.ReadObject<ResultResponse>();
+                        }
+                        catch (Exception)
+                        {
+                            // Keep response text that does not match the existing error contract.
+                        }
+                    }
+                    if (error?.Messages == null || error.Messages.Count == 0)
+                    {
+                        error = new ResultResponse
+                        {
+                            Code = (int)response.StatusCode,
+                            Messages = new Dictionary<string, string[]>
+                            {
+                                { response.Content is StreamContent ? "Response" : "ErrorMessageContent", new[] { body } }
+                            }
+                        };
+                    }
+                    error.Status = false;
+                    return Tuple.Create((JObject)null, error);
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((JObject)null, BuildErrorResponse(exception));
+            }
+        }
+
         /// <summary>
         ///     Update a vehicle profile.
         /// </summary>
