@@ -6,6 +6,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/RouteStatusResponse.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Routes/RouteStatusUpdateRequest.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteStatusTests.cs
       - .github/workflows/route-status.yml
   push:
@@ -14,6 +15,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/RouteStatusResponse.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Routes/RouteStatusUpdateRequest.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteStatusTests.cs
       - .github/workflows/route-status.yml
 
@@ -46,6 +48,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/route-status/results.trx" -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
+          if ($passed.Count -ne 53) { throw "Expected fifty-three passing route status cases." }
           $expected = @{
             RetrievesTypedStatusWithoutCultureOrIntegerLoss = 3
             KeepsStatusValuesAsStrings = 5
@@ -55,6 +58,12 @@ jobs:
             RejectsMissingAndDotSegmentIdsBeforeTransport = 5
             FailuresReturnTheExistingErrorShape = 6
             ModelRoundTripsWithBothSdkSerializers = 2
+            UpdatesStatusWithFourJsonFields = 3
+            RollsBackThroughBodylessIdRoute = 2
+            UpdateAndRollbackRejectTheSameInvalidIds = 5
+            InvalidUpdatesNeverAcquireTransport = 5
+            MutationsReturnExistingErrorDetails = 8
+            MutationsPreserveJsonNull = 2
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })

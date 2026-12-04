@@ -291,6 +291,23 @@ if (error == null && page != null)
 
 Supply an existing route's 32-character hexadecimal ID. Pass null parameters or leave a property null to use service defaults. An explicit cursor must be at least zero, and the limit must be from 1 through 300. `RouteDirectionsResponse` exposes the nullable 64-bit cursor and complete `JObject` rows, retaining direction text, destination identifiers, coordinates, status strings, depot flags and additional fields. Date-like strings remain strings. This method returns one page without fetching more pages; the example prints only the row count and cursor. The existing V4 `GetRoute` directions flag keeps its current behavior.
 
+### Update or roll back a V5 route status
+
+`UpdateRouteStatus` posts the status, coordinates and event time to `/modules/api/v5.0/route-status/{routeId}`. `RollbackRouteStatus` requests the previous status through `GET /modules/api/v5.0/route-status/{routeId}/rollback`. Both operations return `RouteStatusResponse`. [Published route-status examples](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/RouteStatus.md).
+
+```csharp
+var routeId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with a test route ID.
+var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5.RouteStatusUpdateRequest
+{
+    Status = "started",
+    Latitude = 38.251698,
+    Longitude = -85.757308,
+    EventTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+}, out var error);
+```
+
+For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
