@@ -480,6 +480,19 @@ For retrieval or deletion, replace `42` with the ID of a test vehicle profile. T
 
 The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
 
+### List vehicle profiles without pagination
+
+`GetVehicleProfiles` also accepts `WithPagination = false` (the parameter's default). The [vehicle-profile API](https://integrate.route4me.com/reference/list-vehicle-profiles) returns a bare array in this mode; the SDK exposes it through the existing `VehicleProfilesResponse.Data` property. It also continues to accept object envelopes. Pagination fields stay unset when the server returns only an array.
+
+```csharp
+var profiles = route4MeV5.GetVehicleProfiles(
+    new Route4MeSDK.QueryTypes.V5.VehicleProfileParameters { WithPagination = false }, out var error);
+if (error == null && profiles != null)
+    Console.WriteLine($"Vehicle profiles returned: {profiles.Data?.Length ?? 0}");
+```
+
+The paginated request and existing typed models remain unchanged. JSON null still returns null without an error; request failures and invalid JSON return null with an error.
+
 ### List facilities
 
 `Route4MeManagerV5.GetFacilities` accepts search text, a page number, and a page size. The returned object includes `data`, `total`, `meta`, and `links` when supplied by the server. [API reference](https://integrate.route4me.com/reference/list-facilities).
