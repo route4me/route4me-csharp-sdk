@@ -31,6 +31,34 @@ if (error == null && noteTypes != null)
 
 The V5 response model retains nullable 64-bit IDs and string value arrays. Request or parsing failures return `null` and set `error`; an empty list remains an empty array. The existing `Route4MeManager.GetAllCustomNoteTypes` and its legacy response model remain unchanged.
 
+### Read and create custom types for V5 notes
+
+`GetNoteCustomTypes` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_note_custom_types.sh) to `/modules/api/v5.0/notes/custom-types`. It returns the complete object with `status`, `code`, `data` and additional fields:
+
+```csharp
+var collection = route4MeV5.GetNoteCustomTypes(out var error);
+if (error == null && collection?["data"] is Newtonsoft.Json.Linq.JArray types)
+    Console.WriteLine($"Note types returned: {types.Count}");
+```
+
+`CreateNoteCustomType` uses [POST to the same endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/create_note_custom_type.sh) with the caller's JSON body. Invoke creation explicitly in a test account:
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["note_custom_type"] = "Delivery condition",
+    ["note_custom_type_values"] = new Newtonsoft.Json.Linq.JArray("Intact", "Needs review"),
+    ["note_custom_field_type"] = 1
+};
+var collection = route4MeV5.CreateNoteCustomType(request, out var error);
+if (error == null && collection?["data"] is Newtonsoft.Json.Linq.JArray types)
+    Console.WriteLine($"Note types returned: {types.Count}");
+```
+
+The [published request](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Notes/NoteCustomTypeStoreRequest.cs) uses `note_custom_type` and `note_custom_type_values`; the optional `note_custom_field_type` supports values 1–4 in the cited SDK. Supply a non-null object; the API validates individual fields. The SDK sends supplied values and omissions unchanged and leaves the caller's object untouched. Both methods retain the full response, including `note_custom_field_type` within rows, literal date strings and nulls. Empty or JSON-null responses return null without an error; request or parsing failures populate `error`.
+
+These methods use the notes API's collection envelope. The existing `GetAllCustomNoteTypes` and `CreateCustomNoteType` methods continue to use `/modules/api/v5.0/custom-note-type` with their established contracts.
+
 ### Read V5 API configuration
 
 `Route4MeManagerV5.GetAuthHistoryApiConfiguration` follows the [official configuration request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberAuthentications/member_get_capabilities.bat): bodyless `GET https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf`, authenticated with the manager's API key in the query.
@@ -937,6 +965,46 @@ if (error == null && result != null)
 
 The response keeps the status, returned note ID and any additional fields.
 
+### Update a V5 note and create notes in bulk
+
+Use notes and routes belonging to a test account for these write operations. `UpdateNote` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/update_note.sh) to `/modules/api/v5.0/notes/{note_id}`. Pass an unescaped numeric or opaque note ID and only the fields you want to send:
+
+```csharp
+var updated = route4MeV5.UpdateNote(testNoteId, new Newtonsoft.Json.Linq.JObject
+{
+    ["strNoteContents"] = "Updated test account note",
+    ["device_type"] = "web"
+}, out var updateError);
+if (updateError == null && updated != null)
+    Console.WriteLine("The API returned the updated note.");
+```
+
+`BulkCreateNotes` sends the [published bulk JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/bulk_create_notes.sh) to `/modules/api/v5.0/notes/bulk-create`. The [official example](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Notes/BulkCreateNotes.cs) includes both destination notes and route-level notes:
+
+```csharp
+var batch = new Newtonsoft.Json.Linq.JObject
+{
+    ["notes"] = new Newtonsoft.Json.Linq.JArray(
+        new Newtonsoft.Json.Linq.JObject
+        {
+            ["route_id"] = testRouteId,
+            ["address_id"] = testDestinationId,
+            ["strNoteContents"] = "Test account destination note"
+        },
+        new Newtonsoft.Json.Linq.JObject
+        {
+            ["route_id"] = testRouteId,
+            ["strNoteContents"] = "Test account route-level note"
+        }),
+    ["device_type"] = "web"
+};
+var result = route4MeV5.BulkCreateNotes(batch, out var bulkError);
+if (bulkError == null && result?["status"]?.Type == Newtonsoft.Json.Linq.JTokenType.Boolean)
+    Console.WriteLine($"Bulk note status: {(bool)result["status"]}");
+```
+
+The bulk request requires a nonempty `notes` array of objects, each with nonblank `route_id` and `strNoteContents` strings. A destination selector is optional; documented selectors include `address_id` and `destination_uuid`. The SDK preserves the supplied fields, array order, explicit nulls and omitted values without changing the caller's object. It returns the full update note or bulk result; bulk `status` and `async` remain separate response fields, with no polling. Empty or JSON-null responses return null; input, HTTP and JSON errors set the corresponding error result. These methods accept JSON fields and do not read or upload local files.
+
 ### Read a V5 route note
 
 `Route4MeManagerV5.GetNote` uses the [published V5 note request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_note.sh) to read one note by its numeric ID. The response keeps the full note, including any additional fields.
@@ -1142,6 +1210,18 @@ if (error == null && page?["data"] is Newtonsoft.Json.Linq.JArray workflows)
 The optional query fields are `per_page`, `cursor`, `search_query` and indexed `order_by` field/direction pairs, as published by the [PHP list method](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/PodWorkflows/PodWorkflows.php#L65) and [Node request](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/proof-of-delivery-workflow.js#L82). Pass null options to omit them and use server defaults. Explicit empty cursor/search values and supplied integer page sizes remain intact; sorting pairs preserve their order.
 
 The full `JObject` retains `data`, `next_page_cursor`, `total_items_count`, nested actions and additional fields. Date-like strings remain strings. To request another page, explicitly pass the returned cursor as `Cursor`; this method never fetches it automatically. Empty or JSON-null responses return null without an error; request or JSON failures populate `error`. This read does not change workflows.
+
+### Delete a proof-of-delivery workflow
+
+Use a workflow created in a test account for this example. `Route4MeManagerV5.DeletePodWorkflow` sends the [published bodyless DELETE](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/delete_pod_workflow.sh) to `/modules/api/v5.0/workflows/{workflow_guid}`. Supply the workflow's returned `workflow_guid`:
+
+```csharp
+var result = route4MeV5.DeletePodWorkflow(testWorkflowGuid, out var error);
+if (error == null && result?["status"] != null)
+    Console.WriteLine($"Deletion status from the API: {result["status"]}");
+```
+
+The returned object preserves all fields, including `status` when provided. Empty or JSON-null responses return null. Invalid input, HTTP failure and invalid JSON populate `error`.
 
 ### Read a proof-of-delivery workflow
 
