@@ -319,8 +319,11 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal("/modules/api/v5.0/vehicle-profiles/" + id, uri.AbsolutePath);
                 Assert.Equal(string.Empty, uri.Fragment);
                 var query = HttpUtility.ParseQueryString(uri.Query);
-                Assert.Equal(1, query.Count);
+                // The existing typed lookup includes its default pagination flag.
+                Assert.Equal(expectedMethod == HttpMethod.Get ? 2 : 1, query.Count);
                 Assert.Equal("fixture-key", query["api_key"]);
+                if (expectedMethod == HttpMethod.Get)
+                    Assert.Equal("0", query["with_pagination"]);
                 if (expectedMethod != HttpMethod.Get)
                 {
                     Assert.Equal(mediaType, contentType);
