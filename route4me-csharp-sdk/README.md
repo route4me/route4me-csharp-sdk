@@ -282,6 +282,25 @@ object[] executeParams = { "" };
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`. Missing IDs and the all-zero placeholder from the cURL fixture cause the example to return without a request. It does not upload or geocode addresses, discover a temporary ID, or retry a save. Its output reports the existing method's true/false result or request failure without printing the ID, addresses, credentials or raw error text. A false result, including an absent response, does not confirm a save. The SDK request, API behavior and runner's default selection are unchanged.
 
+### Send file bytes with a legacy geocoding request
+
+`Route4MeManager.UploadFileForGeocoding` follows the [published multipart request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file_for_geocoding.sh): POST to `https://api.route4me.com/actions/upload/csv-xls-geocode.php`, with encoded `api_key` and `strUploadID` query values and one file part named `strFilename`. It adds no `format` parameter. Use an existing upload ID, file bytes and account reserved for testing:
+
+```csharp
+var body = route4Me.UploadFileForGeocoding(testUploadId, testFileBytes, "test-addresses.csv",
+    out var statusCode, out var error);
+if (body != null && statusCode.HasValue)
+    Console.WriteLine($"HTTP {(int)statusCode.Value}; response bytes: {body.Length}");
+else
+    Console.WriteLine("A complete geocoding response was not returned.");
+```
+
+The [official Python operation](https://github.com/route4me/route4me-python-sdk/blob/200aa4a649907a4799d42239f7c25a1d2e0c784a/route4me/file_uploading.py) returns raw response bytes. This method likewise returns the complete body without JSON parsing, text decoding or an assumed response shape. Empty bodies remain empty arrays. Non-success HTTP responses retain their body and status and set a fixed `error`; 2xx responses have an empty error string, without interpreting any application-level status in the body. Treat response contents as potentially sensitive and do not print them.
+
+`statusCode` is nullable: invalid input or a request that fails before returning a response leaves it null. The existing client's redirect behavior applies, so the value describes the response returned by that client. No polling or follow-up API operation is added. The five-minute POST deadline includes sending and response buffering, and the method disposes its request content and response.
+
+Supply a nonblank upload ID, nonempty bytes and a basename without directory separators, quotes or line breaks. The SDK reads no local file and does not copy or modify the supplied byte array; keep it unchanged until the call returns. This multipart operation is separate from ordinary file upload and geocoding by upload ID alone.
+
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
 
