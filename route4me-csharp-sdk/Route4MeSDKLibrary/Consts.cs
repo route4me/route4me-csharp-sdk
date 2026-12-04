@@ -117,6 +117,7 @@
         public const string RouteCustomDataBulk = MainHost + "/routes/custom-data/bulk";
         public const string RouteStatus = MainHost + "/route-status/{routeId}";
         public const string RouteStatusHistory = RouteStatus + "/history";
+        public const string RouteStatusRollback = RouteStatus + "/rollback";
         public const string PlannedRouteStatus = MainHost + "/route-status/planned";
 
         public const string TeamUsers = MainHost + "/team/users";

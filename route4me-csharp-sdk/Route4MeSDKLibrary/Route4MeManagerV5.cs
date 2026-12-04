@@ -1926,6 +1926,58 @@ namespace Route4MeSDK
                 url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
         }
 
+        /// <summary>Updates the status of a route using the event coordinates and time.</summary>
+        /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
+        /// <param name="update">The requested status, coordinates and optional Unix timestamp.</param>
+        /// <param name="resultResponse">The error response when validation, the request or parsing fails.</param>
+        /// <returns>The resulting route status, or null on failure or a null response.</returns>
+        public RouteStatusResponse UpdateRouteStatus(string routeId, RouteStatusUpdateRequest update,
+            out ResultResponse resultResponse)
+        {
+            var url = GetRouteStatusUrl(routeId, R4MEInfrastructureSettingsV5.RouteStatus, out resultResponse);
+            if (url == null) return null;
+            if (update == null || string.IsNullOrWhiteSpace(update.Status))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A route status is required.", nameof(update)));
+                return null;
+            }
+            if (double.IsNaN(update.Latitude) || double.IsInfinity(update.Latitude) ||
+                double.IsNaN(update.Longitude) || double.IsInfinity(update.Longitude))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("Route coordinates must be finite numbers.", nameof(update)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["status"] = update.Status,
+                ["lat"] = update.Latitude,
+                ["lng"] = update.Longitude,
+                ["event_timestamp"] = update.EventTimestamp.HasValue
+                    ? new JValue(update.EventTimestamp.Value)
+                    : JValue.CreateNull()
+            };
+
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(), url, HttpMethodType.Post,
+                    content, false, out resultResponse, parseWithNewtonJson: true);
+            }
+        }
+
+        /// <summary>Requests a rollback to the previous status of a route.</summary>
+        /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The resulting route status, or null on failure or a null response.</returns>
+        public RouteStatusResponse RollbackRouteStatus(string routeId, out ResultResponse resultResponse)
+        {
+            var url = GetRouteStatusUrl(routeId, R4MEInfrastructureSettingsV5.RouteStatusRollback, out resultResponse);
+            if (url == null) return null;
+
+            return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(),
+                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+        }
+
         private static string GetRouteStatusUrl(string routeId, string urlTemplate, out ResultResponse resultResponse)
         {
             if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
