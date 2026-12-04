@@ -713,6 +713,18 @@ if (suggestions != null)
 
 The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coordinates, bounding boxes, nullable fields, and additional response fields. An empty JSON array remains an empty array. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### List users through the legacy member endpoint
+
+`Route4MeManager.ListMemberUsers` requests a single page from `GET /api/member/view_users.php` using the manager's API key and the supplied `limit` and `offset`. It returns the complete user rows. [Legacy member list reference](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/users/UsersManager.java#L45).
+
+```csharp
+var users = route4Me.ListMemberUsers(50, 0, out var error);
+if (string.IsNullOrEmpty(error) && users != null)
+    Console.WriteLine($"Users in this page: {users.Length}");
+```
+
+An empty array is returned as an empty page. JSON null or an empty response body returns null. A failed request or malformed response returns null with an error.
+
 ### Filter V5 team users
 
 `Route4MeManagerV5.ListTeamMembers` sends `GET /modules/api/v5.0/team/users` with optional `query`, `drivers_only`, `optimization_problem_id` and `facility_ids` filters. [Team-user list reference](https://integrate.route4me.com/reference/list-users).
