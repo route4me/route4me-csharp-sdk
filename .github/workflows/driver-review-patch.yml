@@ -1,0 +1,78 @@
+name: Offline driver review JSON PATCH checks
+
+on:
+  pull_request:
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/DriverReview.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/DriverReviewParameters.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/DriverReviewPatchTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+      - .github/workflows/driver-review-patch.yml
+  push:
+    branches: [master]
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/DriverReview.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/DriverReviewParameters.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/DriverReviewPatchTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+      - .github/workflows/driver-review-patch.yml
+
+permissions:
+  contents: read
+
+jobs:
+  driver-review-patch:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TEST_PROJECT: route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 3.1.426
+      - name: Restore the test project
+        run: dotnet restore $env:TEST_PROJECT
+      - name: Build the .NET Standard library
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
+      - name: Run offline driver review PATCH cases
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.DriverReviewPatchTests'
+          $results = Join-Path $env:RUNNER_TEMP 'driver-review-patch'
+          dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
+          if ($passed.Count -ne 37) { throw 'Expected 37 passing driver review PATCH cases.' }
+          $expected = @{
+            SendsPublishedJsonAndPreservesCallerOwnershipAndFullResponse = 3
+            RejectsNullChangesBeforeTransport = 1
+            EncodesOpaqueStringIdsAsOneSegment = 5
+            RejectsMissingAndDotIdsBeforeTransport = 5
+            PreservesOmittedNullAndEmptyFieldsWithoutInventingRequiredValues = 4
+            PreservesEmptyAndNullResponseConventions = 4
+            MinimalHttpErrorsKeepTheExistingRawResponseFallback = 4
+            StructuredValidationMessagesRemainAvailable = 1
+            StringContentErrorsKeepTheirExistingFallback = 1
+            TransportErrorsDisposeTheRequestContent = 2
+            InvalidResponseJsonKeepsTheExistingErrorShape = 3
+            ExistingTypedUpdatesKeepTheirMediaAndBody = 2
+            ExistingTypedCreationKeepsItsJsonPostAndResponse = 1
+            ExistingTypedReadKeepsItsBodylessGet = 1
+          }
+          foreach ($method in $expected.Keys) {
+            $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
+            if ($cases.Count -ne $expected[$method]) { throw "Missing passing cases for $suite.$method" }
+          }
