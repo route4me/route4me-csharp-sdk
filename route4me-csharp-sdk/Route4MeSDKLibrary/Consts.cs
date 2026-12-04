@@ -109,6 +109,7 @@
         public const string RoutesPaginate = MainHost + "/routes/paginate";
         public const string RoutesFallbackPaginate = MainHost + "/routes/fallback/paginate";
         public const string RoutesFallbackDatatable = MainHost + "/routes/fallback/datatable";
+        public const string RecurringRouteSchedules = MainHost + "/recurring-routes/route-schedules";
         public const string RoutesFallback = MainHost + "/routes/fallback";
         public const string RoutesReindexCallback = MainHost + "/routes/reindex-callback";
         public const string RoutesDatatable = MainHost + "/routes/datatable";
@@ -119,6 +120,8 @@
         public const string RouteStatusHistory = RouteStatus + "/history";
         public const string RouteStatusRollback = RouteStatus + "/rollback";
         public const string PlannedRouteStatus = MainHost + "/route-status/planned";
+
+        public const string RecurringSchedules = MainHost + "/recurring-routes/schedules";
 
         public const string TeamUsers = MainHost + "/team/users";
 
