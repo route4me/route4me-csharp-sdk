@@ -913,6 +913,17 @@ if (error == null && notes?["data"] is Newtonsoft.Json.Linq.JArray rows)
 ```
 
 Pass the route ID without URL escaping. Each pagination argument may be null to leave it unset; supplied values must be at least one. The method makes one request and does not fetch further pages. The complete `JObject` retains the [published collection envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Notes/RouteNoteCollection.cs): `data`, `total`, `current_page`, `last_page` and `per_page`, including additional fields and nested note values. Date-like strings remain strings. Empty or JSON-null responses return null without an error; invalid input, request failures and malformed JSON return null and set `error`.
+\n### Delete a V5 route note
+
+`Route4MeManagerV5.DeleteNote` sends the [published bodyless DELETE](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/delete_note.sh). Use a note created in a test account when trying this example.
+
+```csharp
+var result = route4MeV5.DeleteNote(testNoteId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("The API returned a note deletion result.");
+```
+
+The response keeps the status, returned note ID and any additional fields.
 
 ### Read a V5 route note
 
