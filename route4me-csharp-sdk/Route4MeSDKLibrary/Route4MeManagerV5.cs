@@ -2400,6 +2400,43 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Lookup
+
+        /// <summary>Gets the recurring schedule assignment for a route.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete data envelope containing route assignments and their nested schedule definitions.</returns>
+        public JObject GetRouteSchedule(string routeId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Destinations
 
         /// <summary>Gets a V5 route destination by its numeric ID.</summary>
