@@ -229,6 +229,18 @@ Replace the IDs with existing contacts from your account. The lookup sends `addr
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The lookup does not modify contacts. These examples do not use the legacy temporary-upload or save-geocoded workflow.
 
+### Preview a legacy uploaded file
+
+`Route4MeManager.GetFilePreview` reads an existing legacy upload using the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/preview_file.sh) to `/actions/upload/csv-xls-preview.php`. It sends the manager's API key, the case-sensitive `strUploadID` query field, and `format=json`. Supply the ID returned by the legacy file upload endpoint:
+
+```csharp
+var preview = route4Me.GetFilePreview(uploadId, out var error);
+if (string.IsNullOrEmpty(error) && preview?["sample_csv_data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Preview rows returned: {rows.Count}");
+```
+
+The complete `JObject` preserves the [published preview response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/preview_file_response_sample.json): `csv_header`, `sample_csv_data`, `sample_parsed_data`, `address_count` and any additional fields. Date-like strings remain strings. JSON null or an empty body returns null with an empty error string; failures return null with a fixed error description. This method does not read a local file or submit an upload or geocoding request.
+
 ### Run the legacy save-geocoded address example
 
 `Route4MeExamples.SaveGeocodedAddressesToDatabase` calls the existing legacy SDK method with an already available temporary optimization ID containing geocoded addresses. The [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/save_geocoded_addresses.sh) sends `POST /api/address_book/save_geocoded.php` with the API key in the query and a JSON string `optimization_problem_id` in the body, matching this SDK method.
