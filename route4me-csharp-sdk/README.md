@@ -31,6 +31,18 @@ if (error == null && noteTypes != null)
 
 The V5 response model retains nullable 64-bit IDs and string value arrays. Request or parsing failures return `null` and set `error`; an empty list remains an empty array. The existing `Route4MeManager.GetAllCustomNoteTypes` and its legacy response model remain unchanged.
 
+### Read V5 API configuration
+
+`Route4MeManagerV5.GetAuthHistoryApiConfiguration` follows the [official configuration request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberAuthentications/member_get_capabilities.bat): bodyless `GET https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf`, authenticated with the manager's API key in the query.
+
+```csharp
+var configuration = route4MeV5.GetAuthHistoryApiConfiguration(out var error);
+if (error == null && configuration != null)
+    Console.WriteLine("API configuration received.");
+```
+
+The complete `JObject` retains the [documented](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/member-authentications.json) `api_capabilities` and `api_preferences` objects, additional fields, explicit false and null values, and date-like strings. The example prints no configuration values. Empty or JSON-null responses return null without an error; request and parsing failures return null and set `error`. The existing legacy `GetMemberCapabilities` and V5 member-settings lookup remain separate operations.
+
 ### Read V5 member configuration settings
 
 `Route4MeManagerV5.GetMemberConfigurationSettings` uses the client's API key for the [published GET operation](https://integrate.route4me.com/reference/list-member-configuration-settings), matching the [API-key-only cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberConfigurationSettings/get_config_settings.bat).
