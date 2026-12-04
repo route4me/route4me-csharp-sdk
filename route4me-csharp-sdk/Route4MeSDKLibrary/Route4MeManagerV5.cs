@@ -762,6 +762,35 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Updates an address book location type by its 32-character hexadecimal ID.</summary>
+        /// <param name="locationTypeId">The ID of the location type to update.</param>
+        /// <param name="request">The name, optional description and required parent/child flags.</param>
+        /// <param name="resultResponse">The error response when the ID, request or response is invalid.</param>
+        /// <returns>The updated location type, or null when the request fails.</returns>
+        public LocationTypeResponse UpdateLocationType(string locationTypeId, LocationTypeCreateRequest request,
+            out ResultResponse resultResponse)
+        {
+            if (locationTypeId == null || locationTypeId.Length != 32 ||
+                !Guid.TryParseExact(locationTypeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal location type ID is required.", nameof(locationTypeId)));
+                return null;
+            }
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.LocationTypes + "/" + Uri.EscapeDataString(locationTypeId);
+            using (var content = new StringContent(R4MeUtils.SerializeObjectToJson(request), Encoding.UTF8, "application/json"))
+            {
+                return GetJsonObjectFromAPI<LocationTypeResponse>(new GenericParameters(), endpoint,
+                    HttpMethodType.Put, content, false, out resultResponse, parseWithNewtonJson: true);
+            }
+        }
+
         /// <summary>Gets the server-selected page of unfiltered address book location types.</summary>
         /// <param name="resultResponse">The error response when the request fails.</param>
         /// <returns>The location types and their pagination metadata and links, or null when the request fails.</returns>
