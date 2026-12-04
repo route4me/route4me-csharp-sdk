@@ -761,6 +761,18 @@ if (suggestions != null)
 
 The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coordinates, bounding boxes, nullable fields, and additional response fields. An empty JSON array remains an empty array. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### View drivers through the legacy endpoint
+
+`Route4MeManager.ViewDrivers` follows the [official driver-list request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/member_get_drivers.sh): bodyless `GET /api/drivers/view_drivers.php` on `api.route4me.com`, using only the manager's API key in the query.
+
+```csharp
+var response = route4Me.ViewDrivers(out var error);
+if (string.IsNullOrEmpty(error) && response is Newtonsoft.Json.Linq.JArray drivers)
+    Console.WriteLine($"Driver rows returned: {drivers.Count}");
+```
+
+The published shared output contains driver rows with `driver_id`, `driver_alias` and `driver_email`. This method returns the complete `JToken` without requiring that shape, preserving additional fields, mixed values and date-like strings. An empty body returns null; JSON null remains a JSON null token. Request or JSON parsing failures return null and set a fixed error description. No filters or pagination are added, and the existing legacy user and V5 team methods retain their contracts.
+
 ### List users through the legacy member endpoint
 
 `Route4MeManager.ListMemberUsers` requests a single page from `GET /api/member/view_users.php` using the manager's API key and the supplied `limit` and `offset`. It returns the complete user rows. [Legacy member list reference](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/users/UsersManager.java#L45).
