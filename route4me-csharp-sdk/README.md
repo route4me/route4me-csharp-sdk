@@ -1862,6 +1862,19 @@ if (error == null && response != null)
 
 Supply a non-null `string[]` and filename. Their values, order and duplicates are retained without changing the input array; the service validates empty values and territory IDs. The result preserves the actual successful HTTP status, optional original `Location` and unparsed `RawBody`. It does not assume that this endpoint always returns 202, infer completion from the body, or request the returned location. HTTP failures, including 403, return null and set `error`. The existing POST transport keeps its five-minute deadline.
 
+### Send a V5 address book export with optional fields
+
+`ExportAddressBookContacts` uses the [published export request](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/address-book.json) at `POST /modules/api/v5.0/address-book/addresses/export`. Use contacts from your test account when trying the example:
+
+```csharp
+var acknowledgment = route4MeV5.ExportAddressBookContacts(
+    contactIdsInTestAccount, "example.csv", out var error);
+if (error == null && acknowledgment?.StatusCode == System.Net.HttpStatusCode.Accepted)
+    Console.WriteLine("The export was queued.");
+```
+
+A null ID array omits `ids`; an empty array sends `"ids":[]`. A null filename omits `filename`. The [published filename example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/export_addresses_by_ids_data.json) sends it in the JSON body. The API determines the effect of omitted or empty fields. The returned acknowledgment keeps the HTTP status, original `Location` header and raw response body. It makes no additional request for a queued response.
+
 ### Queue an address book export by contact IDs
 
 `Route4MeManagerV5.ExportAddressBookContactsByIds` sends `POST /modules/api/v5.0/address-book/addresses/export` with JSON `{ "ids": [...] }`, using the [published Node operation](https://github.com/route4me/route4me-nodejs-sdk/blob/c36b7e77a67168ad5d75a146567631833bcef875/src/resources/address-book-v5.js#L827) and [official export schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/address-book.json). Select the existing contact IDs you intend to export from your test account:
