@@ -347,6 +347,21 @@ if (facility != null)
 
 Replace the sample ID with an existing facility's 32-character hexadecimal ID. The returned `JObject` retains the complete facility resource, including the coordinate string, integer status, facility-type relations, custom data and additional fields. Date-like strings remain strings. Invalid IDs, request failures and malformed or non-object JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
 
+### List production V5 telematics connections
+
+`Route4MeManagerV5.ListTelematicsConnections` uses the [documented production list endpoint](https://integrate.route4me.com/reference/list-telematics-connections), `GET /modules/api/v5.0/telematics/connections`, with optional pagination query values and no body.
+
+```csharp
+var connections = route4MeV5.ListTelematicsConnections(
+    new Route4MeSDK.QueryTypes.V5.TelematicsConnectionListParameters { Page = 1, PerPage = 25 }, out var error);
+if (error == null && connections != null)
+    foreach (var connection in connections)
+        if (connection != null)
+            Console.WriteLine($"{connection["id"]}: {connection["name"]}");
+```
+
+Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
+
 ### Autocomplete an address
 
 `AutocompleteAddress` retrieves suggestions using the [published address autocomplete request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat). Optional filters control whether address book and order matches are included. Omitted filters retain the API defaults.
