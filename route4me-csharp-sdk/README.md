@@ -963,6 +963,24 @@ if (error == null && note != null)
     Console.WriteLine("The route note was returned.");
 ```
 
+### Create a V5 note on a route
+
+Use `Route4MeManagerV5.CreateNote` with a route and destination from your test account. It sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/create_note.sh) to `/modules/api/v5.0/notes`:
+
+```csharp
+var fields = new Newtonsoft.Json.Linq.JObject
+{
+    ["route_id"] = testRouteId,
+    ["address_id"] = testDestinationId,
+    ["strNoteContents"] = "Test account delivery note"
+};
+var createdNote = route4MeV5.CreateNote(fields, out var error);
+if (error == null && createdNote?["note_id"] != null)
+    Console.WriteLine("The API returned the created route note.");
+```
+
+The [published add-to-route example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/Notes/add_notes_to_route_data.json) shows additional JSON fields that callers can supply. The SDK sends the supplied object directly and returns the complete note, including the note ID, destination and additional fields. An empty or JSON-null response returns null. A null request, HTTP failure or invalid response sets `error`.
+
 ### Read driver review settings by tracking number
 
 `Route4MeManagerV5.GetDriverReviewSettingsByTrackingNumber` uses the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings.sh). It sends the tracking number with the manager's API key and returns the complete response, including the `data` object.
