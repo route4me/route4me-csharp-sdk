@@ -3330,6 +3330,53 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Recurring Master Route Creation
+
+        /// <summary>
+        ///     Creates a recurring master route from the supplied JSON object.
+        ///     Preserves the complete status/data response without unwrapping it.
+        /// </summary>
+        /// <param name="request">The recurring master-route request, including its supplied schedule representation.</param>
+        /// <param name="resultResponse">Input, request or JSON parsing error, if any.</param>
+        /// <returns>The complete response object, or null for an empty, JSON-null or failed response.</returns>
+        public JObject CreateRecurringMasterRoute(JObject request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            string json;
+            using (var content = new StringContent(request.ToString(Formatting.None),
+                Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(parameters,
+                    R4MEInfrastructureSettingsV5.RecurringMasterRoutes, HttpMethodType.Post,
+                    content, true, out resultResponse, useParameterApiKey: true);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Update
 
         /// <summary>Updates the schedule assignment for an existing route.</summary>
