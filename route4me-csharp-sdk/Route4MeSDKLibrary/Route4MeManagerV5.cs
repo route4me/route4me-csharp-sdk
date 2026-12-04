@@ -2519,6 +2519,50 @@ namespace Route4MeSDK
 
         #region Teleamtics Platform
 
+        /// <summary>Lists a page of connections from the production V5 telematics API.</summary>
+        /// <param name="parameters">Optional page settings. Null leaves pagination defaults to the API.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>Complete connection JSON rows, or null on failure or an empty/null response.</returns>
+        public JObject[] ListTelematicsConnections(TelematicsConnectionListParameters parameters, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if (parameters.Page.HasValue && parameters.Page.Value < 1)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(parameters), "Page must be at least 1."));
+                    return null;
+                }
+                if (parameters.PerPage.HasValue && (parameters.PerPage.Value < 1 || parameters.PerPage.Value > 100))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(parameters), "PerPage must be between 1 and 100."));
+                    return null;
+                }
+                if (parameters.Page.HasValue)
+                    request.ParametersCollection.Add("page", parameters.Page.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.PerPage.HasValue)
+                    request.ParametersCollection.Add("per_page", parameters.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.TelematicsConnections,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         #region Connection
 
         /// <summary>
