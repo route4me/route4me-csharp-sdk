@@ -1,4 +1,4 @@
-name: Offline legacy telematics gateway location checks
+name: Offline legacy telematics gateway checks
 
 on:
   pull_request:
@@ -42,7 +42,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline gateway location cases
+      - name: Run offline gateway location and error cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.TelematicsGatewayLocationTests'
@@ -51,7 +51,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 35) { throw 'Expected 35 passing legacy telematics gateway location cases.' }
+          if ($passed.Count -ne 52) { throw 'Expected 52 passing legacy telematics gateway cases.' }
           $expected = @{
             PreservesGatewayFieldNamesAndCompleteRows = 3
             EscapesTokensWithoutInjectingTheManagerKey = 2
@@ -62,6 +62,11 @@ jobs:
             ExceptionMessagesCannotExposeCredentialsOrRequestUris = 4
             ExistingConnectionAndLocationReadsKeepTheirContracts = 4
             DisposesTheGatewayResponseWithoutChangingTheClientTimeout = 1
+            GatewayErrorsKeepPaginationAndCompleteDiagnosticRows = 2
+            GatewayErrorPagesSendOnlyExplicitOptions = 3
+            GatewayErrorsRejectMissingTokensBeforeTransport = 3
+            GatewayErrorFailuresKeepRequestAndCredentialsOutOfErrors = 6
+            GatewayErrorsPreserveEmptyAndNullResponses = 3
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
