@@ -2455,6 +2455,53 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Optimization Profile Entity Saving
+
+        /// <summary>Saves optimization profile entities, including each entity's parts and nested JSON values.</summary>
+        /// <param name="entities">The entity objects sent in the items array; the caller's objects remain unchanged.</param>
+        /// <param name="resultResponse">The error response when the input is null, the request fails or JSON is invalid.</param>
+        /// <returns>The complete saved entity rows in their items envelope.</returns>
+        public OptimizationProfileEntitiesResponse SaveOptimizationProfileEntities(JObject[] entities,
+            out ResultResponse resultResponse)
+        {
+            if (entities == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(entities)));
+                return null;
+            }
+
+            var items = new JArray();
+            foreach (var entity in entities)
+                items.Add(entity == null ? JValue.CreateNull() : entity.DeepClone());
+            var body = new JObject { ["items"] = items };
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.OptimizationProfilesSaveEntities, HttpMethodType.Post,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<OptimizationProfileEntitiesResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Optimization Profile Entity Deletion
 
         /// <summary>Deletes optimization profile entities using their IDs.</summary>
