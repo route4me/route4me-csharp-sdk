@@ -331,6 +331,18 @@ if (customer != null)
     Console.WriteLine(customer["name"]);
 ```
 
+### Delete a V5 customer by ID
+
+`DeleteCustomer` sends the [documented bodyless DELETE request](https://integrate.route4me.com/reference/delete-customer) to `/modules/api/v5.0/customers/{customer_id}`. Set `customerId` to the 32-character hexadecimal ID of the customer you intend to remove, then invoke this explicitly:
+
+```csharp
+var deleted = route4MeV5.DeleteCustomer(customerId, out var error);
+if (error == null && deleted?.Status == true)
+    Console.WriteLine("Customer deleted.");
+```
+
+Only HTTP 204 confirms deletion. The returned `ResultResponse` has `Status = true` and `Code = 204`; `error` is null. Invalid IDs, request failures and unexpected success statuses return null and set `error`. The method does not infer success from an empty response or retry the deletion. This example does not change the sample runner's defaults.
+
 ### Predict optimization duration
 
 `GetOptimizationPrediction` posts the existing `OptimizationParameters` to `/api.v4/predict-optimization-time.php`, as used by the [official C# SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L230) and [Java SDK](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/predict/optimization/time/PredictOptimizationTimeManager.java#L28). Supply the route parameters and addresses you want to evaluate.
