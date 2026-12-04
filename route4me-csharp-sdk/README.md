@@ -926,6 +926,19 @@ if (error == null && customers?.Items != null)
 
 `Items` retains complete customer JSON rows, including contacts, addresses, contracts, additional fields and date-like strings. Numeric customer statuses retain their original values. Empty arrays, missing or null `items`, and null rows retain their meanings. Invalid page controls or request/parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error.
 
+### Read a V5 vehicle track by date
+
+`GetVehicleTrackByDate` sends `GET /modules/api/v5.0/vehicles/{id}/track` using a numeric ID. Supply either calendar date to send the corresponding `start` or `end` query value as `yyyy-MM-dd`. It retains the full track response, including coordinate strings, fractional speed and altitude, and additional fields. [Vehicle track reference](https://integrate.route4me.com/reference/get-vehicle-track).
+
+To run the count-only example in the existing console runner, select it in `Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetVehicleTrackByDateRange);
+object[] executeParams = { 0L, new DateTime(2026, 11, 28), new DateTime(2026, 11, 30) };
+```
+
+Replace `0L` with a numeric ID from your test account and use dates with track data. The example prints the number of returned points.
+
 ### Run the latest vehicle locations example
 
 The example in `Route4MeSDKTest/Examples/API5/Vehicles/GetVehicleLocations.cs` calls `Route4MeManagerV5.GetVehicleLocations` and prints each vehicle's ID, coordinates and activity timestamp in Unix seconds. It handles an empty response and reports request errors.
