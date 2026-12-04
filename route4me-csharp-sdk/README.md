@@ -1,5 +1,21 @@
 # Route4Me Route Optimization SaaS C# SDK (.net core framework)
 
+### Create a V5 custom note type
+
+`Route4MeManagerV5.CreateCustomNoteType` sends `POST /modules/api/v5.0/custom-note-type` with the manager's API key in the query and `{ "type": ..., "values": [...] }` in the JSON body, as shown by the [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/CustomNoteTypes/add_new_note_custom_type_data.json). Invoke this explicitly in a test account to add a type:
+
+```csharp
+var response = route4MeV5.CreateCustomNoteType("Delivery condition", new[] { "Intact", "Needs review" }, out var error);
+if (error != null)
+    Console.WriteLine("The request failed.");
+else if (response != null)
+    Console.WriteLine("The server returned a custom note type response.");
+```
+
+The method returns the complete JSON object. The [published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/custom-note-type.json) describes `result` and `affected`, while the [published cURL response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/CustomNoteTypes/add_new_note_custom_type_RESPONSE.json) contains `type` and `values`. These fields remain distinct; the SDK does not infer a success flag or affected count from either shape. Empty or JSON-null responses return null, and request or parsing failures set `error`.
+
+Type text and value order, duplicates, empty strings, empty arrays and nulls are sent unchanged for server validation; the caller's array is not modified. The existing V4 `AddCustomNoteType`, V5 list method and sample runner defaults are unchanged.
+
 ### List V5 custom note types
 
 `Route4MeManagerV5.GetAllCustomNoteTypes` returns the bare array described by the [V5 custom note type contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/custom-note-type.json). The request uses `GET /modules/api/v5.0/custom-note-type` with the manager's API key and no body.
@@ -148,6 +164,19 @@ Replace the IDs with existing contacts from your account. The lookup sends `addr
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The lookup does not modify contacts. These examples do not use the legacy temporary-upload or save-geocoded workflow.
 
+### Run the legacy save-geocoded address example
+
+`Route4MeExamples.SaveGeocodedAddressesToDatabase` calls the existing legacy SDK method with an already available temporary optimization ID containing geocoded addresses. The [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/save_geocoded_addresses.sh) sends `POST /api/address_book/save_geocoded.php` with the API key in the query and a JSON string `optimization_problem_id` in the body, matching this SDK method.
+
+Use a test account and a temporary set of addresses you intend to save. Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Route4MeSDKTest/Program.cs` and replace the empty string with that temporary ID:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.SaveGeocodedAddressesToDatabase);
+object[] executeParams = { "" };
+```
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`. Missing IDs and the all-zero placeholder from the cURL fixture cause the example to return without a request. It does not upload or geocode addresses, discover a temporary ID, or retry a save. Its output reports the existing method's true/false result or request failure without printing the ID, addresses, credentials or raw error text. A false result, including an absent response, does not confirm a save. The SDK request, API behavior and runner's default selection are unchanged.
+
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
 
@@ -291,6 +320,23 @@ if (error == null && page != null)
 
 Supply an existing route's 32-character hexadecimal ID. Pass null parameters or leave a property null to use service defaults. An explicit cursor must be at least zero, and the limit must be from 1 through 300. `RouteDirectionsResponse` exposes the nullable 64-bit cursor and complete `JObject` rows, retaining direction text, destination identifiers, coordinates, status strings, depot flags and additional fields. Date-like strings remain strings. This method returns one page without fetching more pages; the example prints only the row count and cursor. The existing V4 `GetRoute` directions flag keeps its current behavior.
 
+### Update or roll back a V5 route status
+
+`UpdateRouteStatus` posts the status, coordinates and event time to `/modules/api/v5.0/route-status/{routeId}`. `RollbackRouteStatus` requests the previous status through `GET /modules/api/v5.0/route-status/{routeId}/rollback`. Both operations return `RouteStatusResponse`. [Published route-status examples](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/RouteStatus.md).
+
+```csharp
+var routeId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with a test route ID.
+var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5.RouteStatusUpdateRequest
+{
+    Status = "started",
+    Latitude = 38.251698,
+    Longitude = -85.757308,
+    EventTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+}, out var error);
+```
+
+For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
@@ -361,6 +407,18 @@ var customer = route4MeV5.GetCustomerById(customerId, out var error);
 if (customer != null)
     Console.WriteLine(customer["name"]);
 ```
+
+### Delete a V5 customer by ID
+
+`DeleteCustomer` sends the [documented bodyless DELETE request](https://integrate.route4me.com/reference/delete-customer) to `/modules/api/v5.0/customers/{customer_id}`. Set `customerId` to the 32-character hexadecimal ID of the customer you intend to remove, then invoke this explicitly:
+
+```csharp
+var deleted = route4MeV5.DeleteCustomer(customerId, out var error);
+if (error == null && deleted?.Status == true)
+    Console.WriteLine("Customer deleted.");
+```
+
+Only HTTP 204 confirms deletion. The returned `ResultResponse` has `Status = true` and `Code = 204`; `error` is null. Invalid IDs, request failures and unexpected success statuses return null and set `error`. The method does not infer success from an empty response or retry the deletion. This example does not change the sample runner's defaults.
 
 ### Predict optimization duration
 
@@ -862,6 +920,20 @@ if (error == null && result != null)
 
 The method returns the existing `StatusResponse` type, including a `false` status returned by the API. Invalid or dot-segment IDs, request failures and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
+### Save optimization profile entities
+
+`Route4MeManagerV5.SaveOptimizationProfileEntities` accepts an array of `JObject` entity records and sends [POST /modules/api/v5.0/optimization-profiles/save-entities](https://integrate.route4me.com/reference/update-optimization-profiles). Prepare the intended records in `entitiesToSave` using the documented `guid`, profile `id` and `parts` fields. Each part can include `guid`, `config` and `data` objects:
+
+```csharp
+var saved = route4MeV5.SaveOptimizationProfileEntities(entitiesToSave, out var error);
+if (error == null && saved?.Items != null)
+    Console.WriteLine($"Returned entities: {saved.Items.Length}");
+```
+
+The method wraps the records in an `items` array and leaves the caller's objects and their ownership unchanged. Order, duplicates, nested JSON, explicit null/false/zero values and additional fields are preserved. A null array returns an error before sending a request; empty arrays and individual records are passed to the API for validation.
+
+The result uses `OptimizationProfileEntitiesResponse.Items`, retaining the complete returned entity rows and their parts. Date-like strings remain strings. Empty arrays, missing or null `items`, and null rows retain their meanings. Request or parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error.
+
 ### Delete optimization profile entities
 
 `Route4MeManagerV5.DeleteOptimizationProfileEntities` sends [POST /modules/api/v5.0/optimization-profiles/delete-entities](https://integrate.route4me.com/reference/delete-optimization-profiles). Supply the UUID strings of the profiles intended for deletion:
@@ -913,6 +985,35 @@ if (error == null && deletedCapacityProfile != null)
 ```
 
 The method returns the complete `JObject` supplied by the API, including capacity limits, units, timestamps and additional fields. It preserves both the currently documented bare resource and a returned `data` envelope without unwrapping either, and does not manufacture a boolean status. Date-like strings and decimal precision are retained. Request or JSON parsing failures return null and set `error`; an empty body or JSON null returns null without inferring that deletion succeeded. The API validates the integer ID. Existing vehicle-profile operations and sample runner defaults are unchanged.
+
+### Queue address book deletion within selected areas
+
+`DeleteAddressBookContactsByAreas` sends [DELETE /modules/api/v5.0/address-book/addresses/delete-by-areas](https://integrate.route4me.com/reference/delete-addresses-selected-areas). Use this example only with a test account whose contacts inside the selected area are intended for deletion:
+
+```csharp
+using System.Net;
+using Newtonsoft.Json.Linq;
+
+var filter = new JObject
+{
+    ["selected_areas"] = new JArray(new JObject
+    {
+        ["type"] = "circle",
+        ["value"] = new JObject
+        {
+            ["center"] = new JObject { ["lat"] = 40.7191558m, ["lng"] = -74.0011966m },
+            ["distance"] = 1000
+        }
+    })
+};
+var acknowledgment = route4MeV5.DeleteAddressBookContactsByAreas(filter, out var error);
+if (error == null && acknowledgment?.StatusCode == HttpStatusCode.Accepted)
+    Console.WriteLine("Deletion was queued.");
+```
+
+The filter requires a nonempty `selected_areas` array. Circle, polygon and rectangle area values, and optional `query` and `bounding_box` filters, are sent unchanged inside the request's `filter` property; the caller's object is not modified. The API validates area geometry and other filter values.
+
+HTTP 202 acknowledges queuing, not completed deletion. `AddressBookAreaDeletionResponse` retains the actual `StatusCode`, the returned `Location` header (or null when absent), and the decoded `RawBody` without JSON parsing or whitespace normalization. This method sends one deletion request and does not poll or request the returned location. It does not infer a job ID, completion status or deletion count from the body. Request failures return null and set `error`; a missing location or empty body in a successful response does not trigger another deletion request. Existing SDK transport and sample runner defaults are unchanged.
 
 ### Examples and Tests
 

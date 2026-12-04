@@ -99,6 +99,7 @@
         public const string CustomerList = MainHost + "/customers/list";
         public const string OptimizationProfiles = MainHost + "/optimization-profiles";
         public const string OptimizationProfilesDeleteEntities = OptimizationProfiles + "/delete-entities";
+        public const string OptimizationProfilesSaveEntities = OptimizationProfiles + "/save-entities";
 
         public const string Routes = MainHost + "/routes";
         public const string RouteDirections = Routes + "/{routeId}/directions";
@@ -116,6 +117,7 @@
         public const string RouteCustomDataBulk = MainHost + "/routes/custom-data/bulk";
         public const string RouteStatus = MainHost + "/route-status/{routeId}";
         public const string RouteStatusHistory = RouteStatus + "/history";
+        public const string RouteStatusRollback = RouteStatus + "/rollback";
         public const string PlannedRouteStatus = MainHost + "/route-status/planned";
 
         public const string TeamUsers = MainHost + "/team/users";

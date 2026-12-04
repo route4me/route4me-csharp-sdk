@@ -648,6 +648,105 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Address Book Selected Area Deletion
+
+        /// <summary>Queues deletion of address book contacts matching selected areas.</summary>
+        /// <param name="filter">The filter object, containing a nonempty selected_areas array.
+        /// Optional query and bounding_box values are sent unchanged.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The HTTP acknowledgment, including the unmodified Location header and response body.
+        /// A 202 response acknowledges a queued job, not completed deletion. Location is never requested by this method.</returns>
+        public AddressBookAreaDeletionResponse DeleteAddressBookContactsByAreas(JObject filter,
+            out ResultResponse resultResponse)
+        {
+            if (!(filter?["selected_areas"] is JArray areas) || areas.Count == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonempty selected_areas array is required.", nameof(filter)));
+                return null;
+            }
+
+            var body = new JObject { ["filter"] = filter.DeepClone() }.ToString(Formatting.None);
+            // Match the synchronous manager's worker boundary and exception/error handling.
+            var response = Task.Run(() =>
+            {
+                var value = DeleteAddressBookContactsByAreasCore(body, out var error);
+                return Tuple.Create(value, error);
+            }).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private AddressBookAreaDeletionResponse DeleteAddressBookContactsByAreasCore(string body,
+            out ResultResponse resultResponse)
+        {
+            resultResponse = null;
+            try
+            {
+                var query = new GenericParameters().Serialize(_mApiKey);
+                var uri = new Uri(R4MEInfrastructureSettingsV5.ContactsDeleteByAreas + query);
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                {
+                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    // Keep the existing DELETE client's timeout and full-response buffering.
+                    var responseTask = holder.HttpClient.SendAsync(request);
+                    responseTask.Wait();
+                    using (var response = responseTask.Result)
+                    {
+                        var bodyTask = response.Content?.ReadAsStringAsync();
+                        bodyTask?.Wait();
+                        var responseBody = bodyTask?.Result ?? string.Empty;
+
+                        if (response.IsSuccessStatusCode)
+                        {
+                            // TryGetValues formats parsed URI headers and can normalize their text.
+                            var location = response.Headers.Location?.OriginalString;
+                            if (location == null && response.Headers.TryGetValues("Location", out var locations))
+                                foreach (var value in locations)
+                                {
+                                    location = value;
+                                    break;
+                                }
+                            return new AddressBookAreaDeletionResponse(response.StatusCode, location, responseBody);
+                        }
+
+                        // Preserve the existing mutation transport's structured StreamContent errors
+                        // and raw-body fallback keys, without changing the shared transport.
+                        var isStreamContent = response.Content?.GetType() == typeof(StreamContent);
+                        if (isStreamContent)
+                        {
+                            try
+                            {
+                                using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(responseBody)))
+                                    resultResponse = stream.ReadObject<ResultResponse>();
+                            }
+                            catch
+                            {
+                                resultResponse = null;
+                            }
+                        }
+                        if (resultResponse?.Messages == null || resultResponse.Messages.Count == 0)
+                            resultResponse = new ResultResponse
+                            {
+                                Status = false,
+                                Messages = new Dictionary<string, string[]>
+                                {
+                                    { isStreamContent ? "Response" : "ErrorMessageContent", new[] { responseBody } }
+                                }
+                            };
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+            }
+            return null;
+        }
+
+        #endregion
+
         #region Member Configuration Settings
 
         /// <summary>Gets member configuration settings using this client's API key.</summary>
@@ -1507,6 +1606,78 @@ namespace Route4MeSDK
 
         #region Customers
 
+        /// <summary>Deletes a V5 customer by its 32-character hexadecimal ID.</summary>
+        /// <param name="customerId">The ID of the customer to delete.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>A successful result with Code 204, or null when deletion is not confirmed.</returns>
+        public ResultResponse DeleteCustomer(string customerId, out ResultResponse resultResponse)
+        {
+            if (customerId == null || customerId.Length != 32 || !Guid.TryParseExact(customerId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal customer ID is required.", nameof(customerId)));
+                return null;
+            }
+
+            var response = Task.Run(() => DeleteCustomerCoreAsync(customerId)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<ResultResponse, ResultResponse>> DeleteCustomerCoreAsync(string customerId)
+        {
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.Customers + "/" + Uri.EscapeDataString(customerId);
+                var uri = new Uri(endpoint + new GenericParameters().Serialize(_mApiKey));
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                {
+                    if (response.StatusCode == HttpStatusCode.NoContent)
+                        return Tuple.Create(new ResultResponse { Status = true, Code = 204 }, (ResultResponse)null);
+
+                    if (response.IsSuccessStatusCode)
+                        throw new HttpRequestException("Expected HTTP 204 for customer deletion but received HTTP " +
+                            ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ".");
+
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    ResultResponse error = null;
+                    if (response.Content is StreamContent)
+                    {
+                        try
+                        {
+                            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(body)))
+                                error = stream.ReadObject<ResultResponse>();
+                        }
+                        catch (Exception)
+                        {
+                            // Keep the response text when it does not match the existing error contract.
+                        }
+                    }
+
+                    if (error?.Messages == null || error.Messages.Count == 0)
+                    {
+                        error = new ResultResponse
+                        {
+                            Code = (int)response.StatusCode,
+                            Messages = new Dictionary<string, string[]>
+                            {
+                                { response.Content is StreamContent ? "Response" : "ErrorMessageContent", new[] { body } }
+                            }
+                        };
+                    }
+                    error.Status = false;
+                    return Tuple.Create((ResultResponse)null, error);
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((ResultResponse)null, BuildErrorResponse(exception));
+            }
+        }
+
         /// <summary>Gets a V5 customer by its 32-character hexadecimal ID.</summary>
         /// <param name="customerId">The customer ID returned by the API.</param>
         /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
@@ -1612,6 +1783,41 @@ namespace Route4MeSDK
         #endregion
 
         #region Custom Note Types
+
+        /// <summary>Creates a custom note type through the V5 API.</summary>
+        /// <param name="customType">The type name, sent unchanged for server validation.</param>
+        /// <param name="values">The allowed values, preserving order, empty arrays and nulls.</param>
+        /// <param name="resultResponse">The request or parsing error, if any.</param>
+        /// <returns>The complete response object without inferring success or an affected count.</returns>
+        public JObject CreateCustomNoteType(string customType, string[] values, out ResultResponse resultResponse)
+        {
+            var body = new JObject
+            {
+                ["type"] = customType,
+                ["values"] = values == null ? JValue.CreateNull() : (JToken)new JArray(values)
+            };
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.CustomNoteTypes,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
 
         /// <summary>Retrieves all custom note types using the V5 API.</summary>
         /// <param name="resultResponse">The request or parsing error, if any.</param>
@@ -1824,6 +2030,58 @@ namespace Route4MeSDK
             if (url == null) return null;
 
             return GetJsonObjectFromAPI<RouteStatusHistoryResponse>(new GenericParameters(),
+                url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
+        }
+
+        /// <summary>Updates the status of a route using the event coordinates and time.</summary>
+        /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
+        /// <param name="update">The requested status, coordinates and optional Unix timestamp.</param>
+        /// <param name="resultResponse">The error response when validation, the request or parsing fails.</param>
+        /// <returns>The resulting route status, or null on failure or a null response.</returns>
+        public RouteStatusResponse UpdateRouteStatus(string routeId, RouteStatusUpdateRequest update,
+            out ResultResponse resultResponse)
+        {
+            var url = GetRouteStatusUrl(routeId, R4MEInfrastructureSettingsV5.RouteStatus, out resultResponse);
+            if (url == null) return null;
+            if (update == null || string.IsNullOrWhiteSpace(update.Status))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A route status is required.", nameof(update)));
+                return null;
+            }
+            if (double.IsNaN(update.Latitude) || double.IsInfinity(update.Latitude) ||
+                double.IsNaN(update.Longitude) || double.IsInfinity(update.Longitude))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("Route coordinates must be finite numbers.", nameof(update)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["status"] = update.Status,
+                ["lat"] = update.Latitude,
+                ["lng"] = update.Longitude,
+                ["event_timestamp"] = update.EventTimestamp.HasValue
+                    ? new JValue(update.EventTimestamp.Value)
+                    : JValue.CreateNull()
+            };
+
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(), url, HttpMethodType.Post,
+                    content, false, out resultResponse, parseWithNewtonJson: true);
+            }
+        }
+
+        /// <summary>Requests a rollback to the previous status of a route.</summary>
+        /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
+        /// <param name="resultResponse">The error response when the request fails.</param>
+        /// <returns>The resulting route status, or null on failure or a null response.</returns>
+        public RouteStatusResponse RollbackRouteStatus(string routeId, out ResultResponse resultResponse)
+        {
+            var url = GetRouteStatusUrl(routeId, R4MEInfrastructureSettingsV5.RouteStatusRollback, out resultResponse);
+            if (url == null) return null;
+
+            return GetJsonObjectFromAPI<RouteStatusResponse>(new GenericParameters(),
                 url, HttpMethodType.Get, false, out resultResponse, parseWithNewtonJson: true);
         }
 
@@ -2352,6 +2610,53 @@ namespace Route4MeSDK
             using (var content = new ByteArrayContent(Array.Empty<byte>()))
                 return GetJsonObjectFromAPI<StatusResponse>(new GenericParameters(), endpoint,
                     HttpMethodType.Delete, content, out resultResponse);
+        }
+
+        #endregion
+
+        #region Optimization Profile Entity Saving
+
+        /// <summary>Saves optimization profile entities, including each entity's parts and nested JSON values.</summary>
+        /// <param name="entities">The entity objects sent in the items array; the caller's objects remain unchanged.</param>
+        /// <param name="resultResponse">The error response when the input is null, the request fails or JSON is invalid.</param>
+        /// <returns>The complete saved entity rows in their items envelope.</returns>
+        public OptimizationProfileEntitiesResponse SaveOptimizationProfileEntities(JObject[] entities,
+            out ResultResponse resultResponse)
+        {
+            if (entities == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(entities)));
+                return null;
+            }
+
+            var items = new JArray();
+            foreach (var entity in entities)
+                items.Add(entity == null ? JValue.CreateNull() : entity.DeepClone());
+            var body = new JObject { ["items"] = items };
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.OptimizationProfilesSaveEntities, HttpMethodType.Post,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<OptimizationProfileEntitiesResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         #endregion
