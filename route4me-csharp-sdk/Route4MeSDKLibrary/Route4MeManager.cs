@@ -2430,6 +2430,69 @@ namespace Route4MeSDK
             return response != null && response.Deleted ? true : false;
         }
 
+        /// <summary>Deletes route destinations using the legacy bulk action.</summary>
+        /// <param name="routeDestinationIds">A nonempty array of numeric IDs. Order and duplicates are preserved.</param>
+        /// <param name="errorString">An empty string when no input, request or parsing error occurred.</param>
+        /// <returns>The complete JSON response without interpreting its fields. Empty responses return null.</returns>
+        public JToken DeleteRouteDestinations(long[] routeDestinationIds, out string errorString)
+        {
+            if (routeDestinationIds == null || routeDestinationIds.Length == 0)
+            {
+                errorString = "At least one route destination ID is required.";
+                return null;
+            }
+
+            var ids = string.Join(",", routeDestinationIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+            var response = Task.Run(() => DeleteRouteDestinationsCore(ids)).GetAwaiter().GetResult();
+            errorString = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JToken, string>> DeleteRouteDestinationsCore(string ids)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                parameters.ParametersCollection.Add("format", "json");
+                var uri = new Uri(R4MEInfrastructureSettings.DeleteRouteDestinations + parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var body = new MultipartFormDataContent())
+                using (var field = new StringContent(ids, Encoding.UTF8))
+                {
+                    body.Add(field, "route_destination_ids");
+                    using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, body)
+                        .ConfigureAwait(false))
+                    using (response.RequestMessage)
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return Tuple.Create<JToken, string>(null, "Route destination deletion request failed.");
+
+                        var json = response.Content == null ? null :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        if (string.IsNullOrWhiteSpace(json))
+                            return Tuple.Create<JToken, string>(null, string.Empty);
+
+                        var result = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(result, string.Empty);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JToken, string>(null, "Route destination deletion response was not valid JSON.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JToken, string>(null, "Route destination deletion request failed.");
+            }
+        }
+
         /// <summary>
         ///     The response object from a route destination moving process.
         /// </summary>
