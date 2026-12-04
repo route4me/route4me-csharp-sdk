@@ -148,6 +148,19 @@ Replace the IDs with existing contacts from your account. The lookup sends `addr
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The lookup does not modify contacts. These examples do not use the legacy temporary-upload or save-geocoded workflow.
 
+### Run the legacy save-geocoded address example
+
+`Route4MeExamples.SaveGeocodedAddressesToDatabase` calls the existing legacy SDK method with an already available temporary optimization ID containing geocoded addresses. The [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/save_geocoded_addresses.sh) sends `POST /api/address_book/save_geocoded.php` with the API key in the query and a JSON string `optimization_problem_id` in the body, matching this SDK method.
+
+Use a test account and a temporary set of addresses you intend to save. Set `actualApiKey` in the example project's local `appsettings.json`, then select the method in `Route4MeSDKTest/Program.cs` and replace the empty string with that temporary ID:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.SaveGeocodedAddressesToDatabase);
+object[] executeParams = { "" };
+```
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`. Missing IDs and the all-zero placeholder from the cURL fixture cause the example to return without a request. It does not upload or geocode addresses, discover a temporary ID, or retry a save. Its output reports the existing method's true/false result or request failure without printing the ID, addresses, credentials or raw error text. A false result, including an absent response, does not confirm a save. The SDK request, API behavior and runner's default selection are unchanged.
+
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
 
