@@ -320,6 +320,37 @@ if (destination != null)
 
 The result is a `Newtonsoft.Json.Linq.JObject` with the API's field names and values, including nested fields, explicit nulls, and date-like strings. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### Create and update V5 customers
+
+`CreateCustomer` sends the [customer creation request](https://integrate.route4me.com/reference/create-customer), `POST /modules/api/v5.0/customers`. Supply the required string `name` and integer `accountable_person_id`:
+
+```csharp
+var customer = new Newtonsoft.Json.Linq.JObject
+{
+    ["name"] = "Delivery customer",
+    ["accountable_person_id"] = accountablePersonId,
+    ["status"] = 1
+};
+var created = route4MeV5.CreateCustomer(customer, out var error);
+if (error == null && created != null)
+    Console.WriteLine("Customer created.");
+```
+
+Use an existing member's ID for `accountablePersonId`. Each successful creation adds a new customer. The [update request](https://integrate.route4me.com/reference/update-customer) uses `PUT /modules/api/v5.0/customers/{customer_id}` and accepts partial fields:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["external_id"] = Newtonsoft.Json.Linq.JValue.CreateNull(),
+    ["status"] = 0
+};
+var updated = route4MeV5.UpdateCustomer(customerId, changes, out var error);
+if (error == null && updated != null)
+    Console.WriteLine("Customer updated.");
+```
+
+Set `customerId` to the existing customer's 32-character hexadecimal ID. Update does not require the creation fields; an empty object is passed to the API for validation. Both methods leave the caller's JSON unchanged and preserve explicit null, zero, false and nested values. Customer `status` is an integer (`0` or `1`). The returned `JObject` retains the complete customer resource, including contacts, contracts, facility details and additional fields; date-like strings remain strings. Validation, request or parsing failures return null and set `error`; an empty response or JSON null returns null without an error.
+
 ### Retrieve a V5 customer by ID
 
 `GetCustomerById` sends `GET /modules/api/v5.0/customers/{customer_id}` with the SDK's API key. Pass the 32-character hexadecimal ID returned by Route4Me. The method returns the complete customer JSON object. [Customer API reference](https://integrate.route4me.com/reference/get-customer).
@@ -405,6 +436,35 @@ if (facility != null)
 
 Replace the sample ID with an existing facility's 32-character hexadecimal ID. The returned `JObject` retains the complete facility resource, including the coordinate string, integer status, facility-type relations, custom data and additional fields. Date-like strings remain strings. Invalid IDs, request failures and malformed or non-object JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
 
+### Update a V5 facility
+
+`UpdateFacility` sends the supplied JSON to `PUT /modules/api/v5.0/facilities/{facility_id}` and returns the complete updated facility as a `JObject`. Pass the existing facility ID and all required fields. An explicit JSON null in `custom_data` removes that key. [Update facility reference](https://integrate.route4me.com/reference/update-facility).
+
+```csharp
+using Newtonsoft.Json.Linq;
+
+var facilityId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with a test facility ID.
+var payload = new JObject
+{
+    ["facility_alias"] = "East warehouse",
+    ["address"] = "123 Main Street",
+    ["coordinates"] = new JObject { ["lat"] = 40.71, ["lng"] = -74.01 },
+    // Replace 123 with a facility type ID from the test account.
+    ["facility_types"] = new JArray(new JObject { ["facility_type_id"] = 123, ["is_default"] = false }),
+    ["custom_data"] = new JObject { ["obsolete_code"] = JValue.CreateNull() }
+};
+var updatedFacility = route4MeV5.UpdateFacility(facilityId, payload, out var error);
+```
+
+### Delete a V5 facility
+
+`DeleteFacility` sends `DELETE /modules/api/v5.0/facilities/{facility_id}` with an empty body. It returns the server's facility array as `JObject[]`, including an empty array when the server returns one. [Delete facility reference](https://integrate.route4me.com/reference/delete-facility).
+
+```csharp
+var facilityId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with the test facility to delete.
+var facilities = route4MeV5.DeleteFacility(facilityId, out var error);
+```
+
 ### List production V5 telematics connections
 
 `Route4MeManagerV5.ListTelematicsConnections` uses the [documented production list endpoint](https://integrate.route4me.com/reference/list-telematics-connections), `GET /modules/api/v5.0/telematics/connections`, with optional pagination query values and no body.
@@ -436,6 +496,22 @@ if (suggestions != null)
 ```
 
 The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coordinates, bounding boxes, nullable fields, and additional response fields. An empty JSON array remains an empty array. HTTP, transport, and JSON parsing failures return `null` and set `error`.
+
+### Filter V5 team users
+
+`Route4MeManagerV5.ListTeamMembers` uses the [documented team-user list](https://integrate.route4me.com/reference/list-users), `GET /modules/api/v5.0/team/users`, with optional `query`, `drivers_only` and `optimization_problem_id` query parameters:
+
+```csharp
+var users = route4MeV5.ListTeamMembers(new Route4MeSDK.QueryTypes.V5.TeamMemberListParameters
+{
+    Query = "Dispatch",
+    DriversOnly = false
+}, out var error);
+if (error == null && users != null)
+    Console.WriteLine($"Matching users: {users.Length}");
+```
+
+Null filters are omitted; explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Request or parsing failures return null and set `error`; an empty array remains empty, while JSON null or an empty response returns null without an error. The existing typed `GetTeamMembers(out)` method is unchanged.
 
 ### Read driver review settings for the authenticated member
 
