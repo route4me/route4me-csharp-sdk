@@ -466,6 +466,22 @@ if (suggestions != null)
 
 The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coordinates, bounding boxes, nullable fields, and additional response fields. An empty JSON array remains an empty array. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### Filter V5 team users
+
+`Route4MeManagerV5.ListTeamMembers` uses the [documented team-user list](https://integrate.route4me.com/reference/list-users), `GET /modules/api/v5.0/team/users`, with optional `query`, `drivers_only` and `optimization_problem_id` query parameters:
+
+```csharp
+var users = route4MeV5.ListTeamMembers(new Route4MeSDK.QueryTypes.V5.TeamMemberListParameters
+{
+    Query = "Dispatch",
+    DriversOnly = false
+}, out var error);
+if (error == null && users != null)
+    Console.WriteLine($"Matching users: {users.Length}");
+```
+
+Null filters are omitted; explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Request or parsing failures return null and set `error`; an empty array remains empty, while JSON null or an empty response returns null without an error. The existing typed `GetTeamMembers(out)` method is unchanged.
+
 ### Read driver review settings for the authenticated member
 
 `Route4MeManagerV5.GetDriverReviewSettingsByMember` sends the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember.sh). The API key identifies the account member; the method takes no member ID and sends no request body.
