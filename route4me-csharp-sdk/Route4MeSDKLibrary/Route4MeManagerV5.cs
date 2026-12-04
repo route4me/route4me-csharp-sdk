@@ -786,6 +786,35 @@ namespace Route4MeSDK
             return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
         }
 
+        /// <summary>Queues an export of the specified address book contact IDs using an explicit filename.</summary>
+        /// <param name="addressIds">A nonempty array of contact IDs. Values, order and duplicates are retained.</param>
+        /// <param name="filename">The non-null filename, sent in the JSON body without trimming or adding an extension.</param>
+        /// <param name="resultResponse">The error response when the input or request fails.</param>
+        /// <returns>The actual HTTP status, original Location header and raw body.
+        /// HTTP 202 acknowledges queuing only. The method does not request that acknowledgment's Location.</returns>
+        public AddressBookExportResponse ExportAddressBookContactsByIds(long[] addressIds, string filename,
+            out ResultResponse resultResponse)
+        {
+            if (addressIds == null || addressIds.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonempty array of address IDs is required.", nameof(addressIds)));
+                return null;
+            }
+            if (filename == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(filename)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["ids"] = new JArray(addressIds),
+                ["filename"] = filename
+            }.ToString(Formatting.None);
+            return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
+        }
+
         /// <summary>Queues an address book export for contacts matching selected areas.</summary>
         /// <param name="filter">The filter object, including a nonempty selected_areas array.</param>
         /// <param name="resultResponse">The error response when the input or request fails.</param>
@@ -2192,8 +2221,34 @@ namespace Route4MeSDK
         public JObject GetNote(long noteId, out ResultResponse resultResponse)
         {
             var endpoint = R4MEInfrastructureSettingsV5.Notes + "/" + noteId.ToString(CultureInfo.InvariantCulture);
-            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint,
-                HttpMethodType.Get, out resultResponse);
+            return ReadRouteNoteResponse(endpoint, HttpMethodType.Get, null, out resultResponse);
+        }
+
+        /// <summary>Deletes a V5 route note by its ID.</summary>
+        /// <param name="noteId">The numeric or opaque note ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or response is invalid.</param>
+        /// <returns>The complete deletion result, including any status and note ID fields.</returns>
+        public JObject DeleteNote(string noteId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(noteId) || noteId == "." || noteId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A note ID other than a dot segment is required.", nameof(noteId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Notes + "/" + Uri.EscapeDataString(noteId);
+            using (var empty = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                return ReadRouteNoteResponse(endpoint, HttpMethodType.Delete, empty, out resultResponse);
+            }
+        }
+
+        private JObject ReadRouteNoteResponse(string endpoint, HttpMethodType method, HttpContent content,
+            out ResultResponse resultResponse)
+        {
+            var json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, method, content,
+                true, out resultResponse);
             if (json == null) return null;
 
             try
@@ -2307,6 +2362,51 @@ namespace Route4MeSDK
         {
             return GetJsonObjectFromAPI<CustomNoteTypeResponse[]>(new GenericParameters(),
                 R4MEInfrastructureSettingsV5.CustomNoteTypes, HttpMethodType.Get, out resultResponse);
+        }
+
+        #endregion
+
+        #region Driver Review JSON Patch
+
+        /// <summary>Updates a driver review using the published application/json PATCH request.</summary>
+        /// <param name="ratingId">The nonempty review ID, encoded as one path segment.</param>
+        /// <param name="changes">The JSON fields to send unchanged. The API validates individual fields.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON response is invalid.</param>
+        /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject PatchDriverReview(string ratingId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(ratingId) || ratingId == "." || ratingId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A review ID other than a dot segment is required.", nameof(ratingId)));
+                return null;
+            }
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + "/" + Uri.EscapeDataString(ratingId);
+            string json;
+            using (var content = new StringContent(changes.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Patch,
+                    content, true, out resultResponse, patchMediaType: "application/json");
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         #endregion
@@ -5561,13 +5661,15 @@ namespace Route4MeSDK
             out ResultResponse resultResponse,
             bool parseWithNewtonJson = false,
             string[] mandatoryFields = null,
-            string additionalQuery = null)
+            string additionalQuery = null,
+            string patchMediaType = "application/json-patch+json")
             where T : class
         {
             var response = Task.Run(() =>
             {
                 var value = GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
-                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields, additionalQuery);
+                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields, additionalQuery,
+                    patchMediaType);
                 return Tuple.Create(value, error);
             }).GetAwaiter().GetResult();
             resultResponse = response.Item2;
@@ -5582,7 +5684,8 @@ namespace Route4MeSDK
             out ResultResponse resultResponse,
             bool parseWithNewtonJson,
             string[] mandatoryFields,
-            string additionalQuery)
+            string additionalQuery,
+            string patchMediaType)
             where T : class
         {
             var result = default(T);
@@ -5653,7 +5756,7 @@ namespace Route4MeSDK
                             }
                             else if (isPatch)
                             {
-                                content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
+                                content.Headers.ContentType = new MediaTypeHeaderValue(patchMediaType);
                                 response = httpClientHolder.HttpClient.PatchAsync(uri.PathAndQuery, content);
                             }
                             else if (isDelete)

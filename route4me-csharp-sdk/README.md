@@ -913,6 +913,17 @@ if (error == null && notes?["data"] is Newtonsoft.Json.Linq.JArray rows)
 ```
 
 Pass the route ID without URL escaping. Each pagination argument may be null to leave it unset; supplied values must be at least one. The method makes one request and does not fetch further pages. The complete `JObject` retains the [published collection envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Notes/RouteNoteCollection.cs): `data`, `total`, `current_page`, `last_page` and `per_page`, including additional fields and nested note values. Date-like strings remain strings. Empty or JSON-null responses return null without an error; invalid input, request failures and malformed JSON return null and set `error`.
+\n### Delete a V5 route note
+
+`Route4MeManagerV5.DeleteNote` sends the [published bodyless DELETE](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/delete_note.sh). Use a note created in a test account when trying this example.
+
+```csharp
+var result = route4MeV5.DeleteNote(testNoteId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("The API returned a note deletion result.");
+```
+
+The response keeps the status, returned note ID and any additional fields.
 
 ### Read a V5 route note
 
@@ -981,6 +992,19 @@ if (error == null && settings != null)
 ```
 
 The returned `JObject` preserves the complete [bare settings response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember_RESPONSE.json), including additional fields and date-like strings. Request failures or invalid JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
+### Update a driver review with JSON PATCH
+
+`Route4MeManagerV5.PatchDriverReview` sends the [published PATCH request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/update_driver_review.sh) to `/modules/api/v5.0/driver-reviews/{rating_id}` with an `application/json` object. It changes an existing review; use an existing review from a test account:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject { ["review"] = "Updated test review" };
+var result = route4MeV5.PatchDriverReview(testReviewId, changes, out var error);
+if (error == null && result != null)
+    Console.WriteLine("A driver review response was returned.");
+```
+
+The [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/driver-reviews.json) defines the review ID as a string and describes `tracking_number`, `review` and `rating` without requiring individual fields. Supply the unescaped ID and a non-null JSON object; the API validates the fields. Supplied values, omitted fields and explicit nulls are preserved, and the caller's JSON is unchanged. The full response retains the bare review and additional fields; date-like strings remain strings. Empty or JSON-null responses return null without an error; failures return null and populate `error`. Existing `UpdateDriverReview` PUT/PATCH and `CreateDriverReview` behavior remains unchanged.
 
 ### Upload driver review settings as JSON
 
@@ -1646,6 +1670,17 @@ if (error == null && acknowledgment?.StatusCode == System.Net.HttpStatusCode.Acc
 ```
 
 Supply a nonempty `long[]`. ID order, duplicates and numeric values are sent unchanged for server validation. This method sends only `ids`, leaving filename and format selection to the service. HTTP 202 means the job was queued. `AddressBookExportResponse` retains the actual `StatusCode`, original `Location` (or null) and unparsed `RawBody`, including empty bodies. For a queued HTTP 202 response, the method does not request its Location, poll for completion or download a file. The shared client's existing HTTP redirect behavior is unchanged. Missing IDs or request failures return null and set `error`.
+
+To supply an export filename explicitly, use the overload below with contacts from your test account. It follows the JSON body used by the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/export_addresses_by_ids_data.json) and [PHP exporter](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/AddressBook/AddressBook.php):
+
+```csharp
+var acknowledgment = route4MeV5.ExportAddressBookContactsByIds(
+    contactIdsInTestAccount, "example-addresses.csv", out var error);
+if (error == null && acknowledgment?.StatusCode == System.Net.HttpStatusCode.Accepted)
+    Console.WriteLine("The export was queued.");
+```
+
+The filename is sent unchanged beside `ids` in the JSON body; it is not a local file path used by the SDK. No extension or filename query parameter is added. The original overload continues to send only `ids`. Both overloads retain the actual HTTP status, original `Location` and raw body, and do not request the `Location` returned in a queued HTTP 202 acknowledgment.
 
 ### Queue address book updates within selected areas
 
