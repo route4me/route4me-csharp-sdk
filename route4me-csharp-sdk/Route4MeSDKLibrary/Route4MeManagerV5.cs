@@ -2819,6 +2819,43 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Recurring Schedule Lookup
+
+        /// <summary>Gets a recurring schedule by its schedule UID.</summary>
+        /// <param name="scheduleUid">A nonempty schedule UID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including the data envelope and nested schedule values.</returns>
+        public JObject GetSchedule(string scheduleUid, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(scheduleUid) || scheduleUid == "." || scheduleUid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A schedule UID other than a dot segment is required.", nameof(scheduleUid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringSchedules + "/" + Uri.EscapeDataString(scheduleUid);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Avoidance Zones
 
         /// <summary>Retrieve V5 avoidance zones, optionally restricted to an area.</summary>
