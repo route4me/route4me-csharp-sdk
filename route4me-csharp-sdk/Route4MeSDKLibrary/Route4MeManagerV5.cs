@@ -2203,8 +2203,32 @@ namespace Route4MeSDK
         /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
         public JObject GetDriverReviewSettingsByMember(out ResultResponse resultResponse)
         {
-            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + "/settings/get-by-member";
-            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            return ReadDriverReviewSettings(new GenericParameters(), "/settings/get-by-member", out resultResponse);
+        }
+
+        /// <summary>Gets driver review settings for a tracking number.</summary>
+        /// <param name="trackingNumber">The tracking number associated with the delivery.</param>
+        /// <param name="resultResponse">The error response when the input, HTTP request or response is invalid.</param>
+        /// <returns>The complete settings response, including its data object.</returns>
+        public JObject GetDriverReviewSettingsByTrackingNumber(string trackingNumber, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(trackingNumber))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A tracking number is required.", nameof(trackingNumber)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("tracking_number", trackingNumber);
+            return ReadDriverReviewSettings(parameters, "/settings/get", out resultResponse);
+        }
+
+        private JObject ReadDriverReviewSettings(GenericParameters parameters, string settingsPath,
+            out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + settingsPath;
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
             if (json == null) return null;
 
             try
@@ -3861,6 +3885,67 @@ namespace Route4MeSDK
                 out resultResponse);
         }
 
+        /// <summary>Temporarily assigns a vehicle using a numeric member ID and Unix expiration seconds.</summary>
+        /// <param name="request">The required assignment fields and optional assignment settings.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete JSON response, retaining an object envelope or a bare array.</returns>
+        public JToken AssignVehicleToMember(VehicleAssignmentRequest request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            if (request.VehicleId == null || request.VehicleId.Length != 32 ||
+                !Guid.TryParseExact(request.VehicleId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A vehicle ID consisting of 32 hexadecimal characters is required.", nameof(request)));
+                return null;
+            }
+
+            if (!request.AssignedMemberId.HasValue || request.AssignedMemberId.Value < 0 ||
+                !request.ExpiresAt.HasValue || request.ExpiresAt.Value < 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonnegative member ID and expiration time in Unix seconds are required.", nameof(request)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["vehicle_id"] = request.VehicleId,
+                ["assigned_member_id"] = request.AssignedMemberId.Value,
+                ["expires_at"] = request.ExpiresAt.Value
+            };
+            if (request.VehicleLicensePlate != null) body["vehicle_license_plate"] = request.VehicleLicensePlate;
+            if (request.AcceptingNewTasks.HasValue) body["accepting_new_tasks"] = request.AcceptingNewTasks.Value;
+            if (request.ForceAssignment.HasValue) body["force-assignment"] = request.ForceAssignment.Value;
+
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                var json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.VehicleTemporary, HttpMethodType.Post, content, true,
+                    out resultResponse);
+                if (json == null) return null;
+
+                try
+                {
+                    return JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                }
+                catch (JsonException exception)
+                {
+                    resultResponse = BuildErrorResponse(exception);
+                    return null;
+                }
+            }
+        }
+
         /// <summary>
         ///     Creates temporary vehicle in the database.
         /// </summary>
@@ -4248,13 +4333,72 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var result = GetJsonObjectFromAPI<VehicleResponse>(
+            var json = GetStringResponseFromAPI(
                 vehicleParams,
                 R4MEInfrastructureSettingsV5.VehicleLicense,
                 HttpMethodType.Get,
                 out resultResponse);
 
-            return result;
+            if (json == null) return null;
+            try
+            {
+                var bytes = Encoding.UTF8.GetBytes(json);
+                using (var stream = new MemoryStream(bytes))
+                {
+                    // Keep the original serializer and wrapped response semantics.
+                    var result = stream.ReadObject<VehicleResponse>();
+                    if (result == null || result.Data != null || !HasBareVehicleLicenseFields(bytes))
+                        return result;
+
+                    stream.Position = 0;
+                    result.Data = new DataVehicle { Vehicle = stream.ReadObject<VehicleReduced>() };
+                    return result;
+                }
+            }
+            catch (Exception exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        private static bool HasBareVehicleLicenseFields(byte[] json)
+        {
+            // Use the same JSON reader and quotas as DataContractJsonSerializer.
+            // Inspect names only: values still reach the typed reader unchanged.
+            using (var reader = System.Runtime.Serialization.Json.JsonReaderWriterFactory.CreateJsonReader(
+                json, System.Xml.XmlDictionaryReaderQuotas.Max))
+            {
+                reader.MoveToContent();
+                if (reader.GetAttribute("type") != "object") return false;
+                reader.ReadStartElement();
+                var hasVehicleField = false;
+                while (reader.MoveToContent() == System.Xml.XmlNodeType.Element)
+                {
+                    // An explicit legacy envelope, including data:null, takes precedence.
+                    if (reader.LocalName == "data") return false;
+                    switch (reader.LocalName)
+                    {
+                        case "vehicle_id":
+                        case "vehicle_alias":
+                        case "vehicle_vin":
+                        case "vehicle_license_plate":
+                        case "vehicle_make":
+                        case "vehicle_model_year":
+                        case "vehicle_model":
+                        case "vehicle_year_acquired":
+                        case "vehicle_cost_new":
+                        case "purchased_new":
+                        case "license_start_date":
+                        case "license_end_date":
+                        case "is_operational":
+                            hasVehicleField = true;
+                            break;
+                    }
+                    reader.Skip();
+                }
+                return hasVehicleField;
+            }
         }
 
         /// <summary>Searches the specified vehicles by location and retains each complete response row.</summary>
