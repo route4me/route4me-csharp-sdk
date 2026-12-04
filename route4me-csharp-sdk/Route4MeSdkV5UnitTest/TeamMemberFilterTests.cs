@@ -199,8 +199,83 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SendsEachFacilityIdAsASeparateQueryValue(bool multiple)
+        {
+            const string first = "B97C3EEE6997A58B70C06E60EA0E5CF9";
+            const string second = "0123456789abcdef0123456789abcdef";
+            var ids = multiple ? new[] { first, second, first } : new[] { first };
+            using (var transport = new MemberTransport("[{\"member_id\":123}]"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var parameters = new TeamMemberListParameters { DriversOnly = false, FacilityIds = ids };
+
+                var member = Assert.Single(manager.ListTeamMembers(parameters, out var error));
+
+                Assert.Null(error);
+                Assert.Equal(123, member["member_id"].Value<int>());
+                AssertRequest(transport, driversOnly: false, facilityIds: ids);
+            }
+        }
+
+        [Fact]
+        public void EmptyFacilityIdListOmitsTheFilter()
+        {
+            using (var transport = new MemberTransport("[]"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var parameters = new TeamMemberListParameters { FacilityIds = Array.Empty<string>() };
+                Assert.Empty(manager.ListTeamMembers(parameters, out var error));
+
+                Assert.Null(error);
+                AssertRequest(transport);
+            }
+        }
+
+        [Fact]
+        public void FacilityIdsCanBeginAnOtherwiseEmptyQuery()
+        {
+            const string id = "0123456789ABCDEF0123456789ABCDEF";
+            using (var transport = new MemberTransport("[]"))
+            {
+                var manager = new Route4MeManagerV5(null, transport.Acquire);
+                var parameters = new TeamMemberListParameters { FacilityIds = new[] { id } };
+                Assert.Empty(manager.ListTeamMembers(parameters, out var error));
+
+                Assert.Null(error);
+                Assert.Equal("?facility_ids=" + id, transport.Uri.Query);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("0123456789ABCDEF0123456789ABCDE")]
+        [InlineData("0123456789ABCDEF0123456789ABCDEG")]
+        [InlineData("01234567-89ab-cdef-0123-456789abcdef")]
+        public void InvalidFacilityIdsFailBeforeTransport(string id)
+        {
+            using (var transport = new MemberTransport("[]"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var parameters = new TeamMemberListParameters
+                {
+                    FacilityIds = new[] { "0123456789ABCDEF0123456789ABCDEF", id }
+                };
+
+                Assert.Null(manager.ListTeamMembers(parameters, out var error));
+
+                Assert.False(error.Status);
+                Assert.Contains("32-character hexadecimal", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
         private static void AssertRequest(MemberTransport transport, string search = null, bool? driversOnly = null,
-            string optimizationId = null)
+            string optimizationId = null, string[] facilityIds = null)
         {
             Assert.Equal(1, transport.AcquireCount);
             Assert.Equal(1, transport.RequestCount);
@@ -210,7 +285,9 @@ namespace Route4MeSdkV5UnitTest
             Assert.Equal(string.Empty, transport.Uri.Fragment);
             Assert.False(transport.HasBody);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query);
-            Assert.Equal(1 + (search != null ? 1 : 0) + (driversOnly.HasValue ? 1 : 0) + (optimizationId != null ? 1 : 0), query.Count);
+            var expectedKeys = 1 + (search != null ? 1 : 0) + (driversOnly.HasValue ? 1 : 0) +
+                (optimizationId != null ? 1 : 0) + (facilityIds != null ? 1 : 0);
+            Assert.Equal(expectedKeys, query.Count);
             Assert.Equal("fixture-key", query["api_key"]);
             Assert.Equal(search, query["query"]);
             Assert.Equal(driversOnly.HasValue ? (driversOnly.Value ? "true" : "false") : null, query["drivers_only"]);
@@ -218,7 +295,7 @@ namespace Route4MeSdkV5UnitTest
             if (search != null) Assert.Single(query.GetValues("query"));
             if (driversOnly.HasValue) Assert.Single(query.GetValues("drivers_only"));
             if (optimizationId != null) Assert.Single(query.GetValues("optimization_problem_id"));
-            Assert.Null(query["facility_ids"]);
+            Assert.Equal(facilityIds, query.GetValues("facility_ids"));
             Assert.Null(query["order_by"]);
         }
 
