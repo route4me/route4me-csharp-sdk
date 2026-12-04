@@ -912,6 +912,21 @@ if (error == null && settings?["data"] != null)
     Console.WriteLine("Driver review settings were returned.");
 ```
 
+### List driver reviews with complete pagination
+
+`Route4MeManagerV5.ListDriverReviews` sends the [published GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/get_drivers_review_list.sh) to `/modules/api/v5.0/driver-reviews` and returns the full `JObject`, including `data`, `simple_pagination`, `total` and additional fields:
+
+```csharp
+var reviews = route4MeV5.ListDriverReviews(new Route4MeSDK.QueryTypes.V5.DriverReviewListOptions
+{
+    Page = 1, PerPage = 10, Start = "2026-12-01", End = "2026-12-03"
+}, out var error);
+if (error == null && reviews?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Review rows returned: {rows.Count}");
+```
+
+The four optional controls are `page`, `per_page`, `start` and `end`. Null options or properties omit them; supplied numeric values and empty date strings are sent unchanged for API validation. The method reads one response without following pagination links. Numeric, string and null pagination values are retained as supplied, and date-like strings remain strings. JSON null or an empty response returns null without an error; HTTP or parsing failures return null and populate `error`. The existing `GetDriverReviewList` method, its typed models and its query behavior remain unchanged.
+
 ### Read driver review settings for the authenticated member
 
 `Route4MeManagerV5.GetDriverReviewSettingsByMember` sends the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember.sh). The API key identifies the account member; the method takes no member ID and sends no request body.
