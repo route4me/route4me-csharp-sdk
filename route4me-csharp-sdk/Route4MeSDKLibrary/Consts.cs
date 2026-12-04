@@ -120,6 +120,8 @@
         public const string RouteStatusRollback = RouteStatus + "/rollback";
         public const string PlannedRouteStatus = MainHost + "/route-status/planned";
 
+        public const string RecurringSchedules = MainHost + "/recurring-routes/schedules";
+
         public const string TeamUsers = MainHost + "/team/users";
 
         public const string TeamUsersBulkCreate = MainHost + "/team/bulk-insert";

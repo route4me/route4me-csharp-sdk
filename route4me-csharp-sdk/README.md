@@ -573,6 +573,18 @@ if (error == null && settings != null)
 
 The returned `JObject` preserves the complete [bare settings response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember_RESPONSE.json), including additional fields and date-like strings. Request failures or invalid JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
 
+### Read a recurring schedule by UID
+
+`Route4MeManagerV5.GetSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/schedules/{schedule_uid}` request shown by the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_schedule.sh). It uses the manager's API key and returns the complete JSON object, including the `data` array used by the [official schedule response model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/ScheduleList.cs).
+
+```csharp
+var schedule = route4MeV5.GetSchedule(scheduleUid, out var error);
+if (error == null && schedule != null)
+    Console.WriteLine("Schedule response received.");
+```
+
+Set `scheduleUid` to an existing recurring schedule UID from your account. Nested schedule data, date strings, nulls and additional fields remain in their original JSON structure; the method does not unwrap or reinterpret the envelope. Empty or JSON-null responses return null. Invalid IDs, request failures and malformed JSON set `error`. This read does not create or update a schedule and does not change the legacy schedule-calendar method or sample runner defaults.
+
 ### List V5 address book groups
 
 `Route4MeManagerV5.GetAddressBookGroups` reads the [V5 group listing](https://integrate.route4me.com/reference/list-groups), retaining its `results` envelope. Group metadata is typed, and `Filter` is a `Newtonsoft.Json.Linq.JObject` containing the complete nested rules, including additional fields and nullable values.
