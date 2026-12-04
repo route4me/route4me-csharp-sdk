@@ -58,10 +58,11 @@ namespace Route4MeSDKLibrary
             }
         }
 
-        internal static HttpClient CreateHttpClient(string baseAddress, HttpMessageHandler handler = null)
+        internal static HttpClient CreateHttpClient(string baseAddress, HttpMessageHandler handler = null,
+            bool allowAutoRedirect = true)
         {
             var address = new Uri(baseAddress);
-            var result = new HttpClient(handler ?? CreateHttpMessageHandler(address))
+            var result = new HttpClient(handler ?? CreateHttpMessageHandler(address, allowAutoRedirect: allowAutoRedirect))
             {
                 BaseAddress = address,
                 Timeout = TimeSpan.FromMinutes(30)
@@ -74,17 +75,22 @@ namespace Route4MeSDKLibrary
             return result;
         }
 
-        internal static HttpMessageHandler CreateHttpMessageHandler(Uri baseAddress, Func<OSPlatform, bool> isOSPlatform = null)
+        internal static HttpMessageHandler CreateHttpMessageHandler(Uri baseAddress,
+            Func<OSPlatform, bool> isOSPlatform = null, bool allowAutoRedirect = true)
         {
 #if NETCOREAPP3_1
             if (isOSPlatform == null) isOSPlatform = RuntimeInformation.IsOSPlatform;
             if (UseSocketsHttpHandler(isOSPlatform))
             {
-                return new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(1) };
+                return new SocketsHttpHandler
+                {
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(1),
+                    AllowAutoRedirect = allowAutoRedirect
+                };
             }
 #endif
             ServicePointManager.FindServicePoint(baseAddress).ConnectionLeaseTimeout = 60 * 1000;
-            return new HttpClientHandler();
+            return new HttpClientHandler { AllowAutoRedirect = allowAutoRedirect };
         }
 
 #if NETCOREAPP3_1
