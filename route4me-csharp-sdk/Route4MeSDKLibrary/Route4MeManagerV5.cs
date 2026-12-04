@@ -783,10 +783,29 @@ namespace Route4MeSDK
             }
 
             var body = new JObject { ["ids"] = new JArray(addressIds) }.ToString(Formatting.None);
+            return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExport, out resultResponse);
+        }
+
+        /// <summary>Queues an address book export for contacts matching selected areas.</summary>
+        /// <param name="filter">The filter object, including a nonempty selected_areas array.</param>
+        /// <param name="resultResponse">The error response when the input or request fails.</param>
+        /// <returns>The HTTP acknowledgment. An HTTP 202 response retains the original status-checker location.</returns>
+        public AddressBookExportResponse ExportAddressBookContactsByAreas(JObject filter,
+            out ResultResponse resultResponse)
+        {
+            if (!ValidateAddressBookSelectedAreas(filter, out resultResponse)) return null;
+
+            var body = new JObject { ["filter"] = filter.DeepClone() }.ToString(Formatting.None);
+            return QueueAddressBookExport(body, R4MEInfrastructureSettingsV5.ContactsExportByAreas, out resultResponse);
+        }
+
+        private AddressBookExportResponse QueueAddressBookExport(string body, string endpoint,
+            out ResultResponse resultResponse)
+        {
             var response = Task.Run(() =>
             {
                 var value = SendAddressBookQueuedRequestCore<AddressBookExportResponse>(body,
-                    R4MEInfrastructureSettingsV5.ContactsExport, HttpMethod.Post,
+                    endpoint, HttpMethod.Post,
                     (status, location, rawBody) => new AddressBookExportResponse(status, location, rawBody),
                     out var error);
                 return Tuple.Create(value, error);
@@ -2937,6 +2956,53 @@ namespace Route4MeSDK
 
         #region Route Destinations
 
+        /// <summary>Marks one route destination as visited using the published V5 PUT request.</summary>
+        /// <param name="routeId">The route ID, retained as a JSON string.</param>
+        /// <param name="routeDestinationId">The destination ID, retained as a JSON integer.</param>
+        /// <param name="latitude">The visit latitude, retained as a decimal JSON number.</param>
+        /// <param name="longitude">The visit longitude, retained as a decimal JSON number.</param>
+        /// <param name="resultResponse">The error response when validation, the request or parsing fails.</param>
+        /// <returns>The complete updated destination object, or null on failure or an empty/null response.</returns>
+        public JObject MarkRouteDestinationVisited(string routeId, long routeDestinationId,
+            decimal latitude, decimal longitude, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A route ID is required.", nameof(routeId)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["route_id"] = routeId,
+                ["route_destination_id"] = routeDestinationId,
+                ["is_visited"] = true,
+                ["lat"] = latitude,
+                ["lng"] = longitude
+            };
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.RouteDestinations,
+                    HttpMethodType.Put, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Gets a V5 route destination by its numeric ID.</summary>
         /// <param name="id">The integer route destination ID.</param>
         /// <param name="resultResponse">The error response when the request fails.</param>
@@ -3809,13 +3875,33 @@ namespace Route4MeSDK
         public VehicleOrderResponse ExecuteVehicleOrder(VehicleOrderParameters vehOrderParams,
             out ResultResponse resultResponse)
         {
-            var result = GetJsonObjectFromAPI<VehicleOrderResponse>(
+            var result = GetJsonObjectFromAPI<VehicleOrderWireResponse>(
                 vehOrderParams,
                 R4MEInfrastructureSettingsV5.VehicleExecuteOrder,
                 HttpMethodType.Post,
                 out resultResponse);
 
-            return result;
+            return result == null ? null : new VehicleOrderResponse
+            {
+                VehicleId = result.VehicleId ?? result.LegacyVehicleId,
+                OrderId = result.OrderId ?? result.LegacyOrderId
+            };
+        }
+
+        [DataContract]
+        private sealed class VehicleOrderWireResponse
+        {
+            [DataMember(Name = "vehicle_id")]
+            public string VehicleId { get; set; }
+
+            [DataMember(Name = "order_id")]
+            public int? OrderId { get; set; }
+
+            [DataMember(Name = "VehicleId")]
+            public string LegacyVehicleId { get; set; }
+
+            [DataMember(Name = "OrderId")]
+            public int? LegacyOrderId { get; set; }
         }
 
         /// <summary>

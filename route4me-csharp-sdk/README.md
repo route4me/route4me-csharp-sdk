@@ -173,6 +173,18 @@ if (updated != null)
 
 Replace the ID, address and coordinates with the intended contact's values. Missing `address_1`, `cached_lat` or `cached_lng` properties are rejected locally; the API validates their values. Caller JSON is unchanged, including explicit false, zero, null and nested fields. The result is the complete contact JSON object, including facilities and additional fields. Failures return `null` and set `error`.
 
+### Queue an address-book export by selected areas
+
+`Route4MeManagerV5.ExportAddressBookContactsByAreas` sends the selected areas and any additional filter fields to the [published V5 export endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/export_addresses_by_areas.sh). Use a test-account area while trying the example.
+
+```csharp
+var queued = route4MeV5.ExportAddressBookContactsByAreas(selectedAreasFilter, out var error);
+if (error == null && queued != null)
+    Console.WriteLine($"Export request status: {(int)queued.StatusCode}");
+```
+
+Pass a `JObject` named `selectedAreasFilter` with a nonempty `selected_areas` array, following the [published filter example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/export_addresses_by_areas_data.json). HTTP 202 acknowledges queuing. The original status-checker header is available in `Location`.
+
 ### Check an asynchronous address-book job
 
 `Route4MeManagerV5.GetAddressBookJobStatus` requests the published status endpoint once using the job ID. A pending HTTP 200 response can include the running time in seconds. A completed HTTP 303 response exposes its original result location without following it. The complete response body is available in `RawBody`.
@@ -457,6 +469,19 @@ if (history?.Data != null)
 ```
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
+
+### Mark one V5 route destination as visited
+
+`Route4MeManagerV5.MarkRouteDestinationVisited` follows the [published single-stop request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited.bat): `PUT /modules/api/v5.0/route-destinations` with API-key authentication and JSON containing `route_id`, `route_destination_id`, `is_visited=true`, `lat` and `lng`. Use an intended destination in a test account:
+
+```csharp
+var destination = route4MeV5.MarkRouteDestinationVisited(routeIdInTestAccount,
+    destinationIdInTestAccount, visitLatitude, visitLongitude, out var error);
+if (error == null && destination != null)
+    Console.WriteLine("Destination update returned.");
+```
+
+Pass the destination ID as `long` and the visit coordinates as `decimal`; zero and fractional values are preserved as JSON numbers. The method returns the complete destination `JObject`, retaining additional fields, nulls and date-like strings. Empty or JSON-null responses return null without inferring success; request or parsing failures return null and set `error`. This operation marks one stop visited. Bulk updates, clearing visited status and the separate `/mark_visited` operation are outside this example. Existing legacy methods retain their behavior.
 
 ### Read a V5 route destination
 
@@ -1259,6 +1284,19 @@ if (error == null && history?["data"] is Newtonsoft.Json.Linq.JArray rows)
 ```
 
 The complete `JObject` preserves the published `data` array, string coordinates, 64-bit IDs and timestamps, and additional fields. Date-like strings remain strings. The member ID is formatted independently of culture and left to the service to validate. Optional export filters remain at service defaults. Empty or JSON-null responses return null without an error; request and parsing failures return null and set `error`. The example prints only the row count.
+
+### Run the V5 vehicle order example
+
+`ExecuteVehicleOrder` starts the associated route. Run this example with a test account, a test vehicle and the location to send for that vehicle.
+
+In `Route4MeSDKTest/Program.cs`, set the example selection and parameters.
+
+```csharp
+string executeOption = nameof(Route4MeExamples.ExecuteVehicleOrder);
+object[] executeParams = { "YOUR_TEST_VEHICLE_ID", 37.25, -122.5 };
+```
+
+The example sends the vehicle ID, latitude and longitude to the [published V5 vehicle execution endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/execute_vehicle_order.sh).
 
 ### Read a V5 vehicle track by date
 
