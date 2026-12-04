@@ -1199,6 +1199,18 @@ The optional query fields are `per_page`, `cursor`, `search_query` and indexed `
 
 The full `JObject` retains `data`, `next_page_cursor`, `total_items_count`, nested actions and additional fields. Date-like strings remain strings. To request another page, explicitly pass the returned cursor as `Cursor`; this method never fetches it automatically. Empty or JSON-null responses return null without an error; request or JSON failures populate `error`. This read does not change workflows.
 
+### Delete a proof-of-delivery workflow
+
+Use a workflow created in a test account for this example. `Route4MeManagerV5.DeletePodWorkflow` sends the [published bodyless DELETE](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/delete_pod_workflow.sh) to `/modules/api/v5.0/workflows/{workflow_guid}`. Supply the workflow's returned `workflow_guid`:
+
+```csharp
+var result = route4MeV5.DeletePodWorkflow(testWorkflowGuid, out var error);
+if (error == null && result?["status"] != null)
+    Console.WriteLine($"Deletion status from the API: {result["status"]}");
+```
+
+The returned object preserves all fields, including `status` when provided. Empty or JSON-null responses return null. Invalid input, HTTP failure and invalid JSON populate `error`.
+
 ### Read a proof-of-delivery workflow
 
 `Route4MeManagerV5.GetPodWorkflow` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/get_pod_workflow.sh) to `/modules/api/v5.0/workflows/{workflow_guid}`. Supply the returned `workflow_guid`, which is distinct from the workflow's `workflow_id` field. The nonempty GUID is encoded as one path segment; dot segments are rejected.
