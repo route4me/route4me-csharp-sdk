@@ -1489,6 +1489,19 @@ if (error == null && result != null)
 
 Supply the unescaped route ID. The complete `JToken` retains the response without deriving a status: the [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json) describes a boolean, while the [published PHP operation](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/RecurringRoutes/Schedules.php#L428) reads an object's `status` field. Both forms, additional object fields and false values remain intact. Date-like strings remain strings. JSON null is a null-valued token; an empty response is a null reference. Invalid IDs, request failures and malformed JSON set `error`. The method uses only the cURL endpoint above and does not create copies or change a schedule.
 
+### Run the route datatable configuration examples
+
+The console runner includes two parameterless configuration reads. Set the existing `actualApiKey` setting in `Route4MeSDKTest/appsettings.json`, then select one method in `Route4MeSDKTest/Program.cs`:
+
+```csharp
+string executeOption = nameof(Route4MeExamples.GetRouteDataTableConfig);
+object[] executeParams = null;
+```
+
+Use `nameof(Route4MeExamples.GetRouteDataTableFallbackConfig)` for the fallback configuration. The methods use the published bodyless GET requests to [`/modules/api/v5.0/routes/datatable/config`](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/get_route_datatable_config.sh) and [`/modules/api/v5.0/routes/fallback/datatable/config`](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/get_route_datatable_fallback_config.sh), respectively. They print returned field counts and available configuration flags, and handle missing configuration or request errors.
+
+Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads its settings. Each selection reads one configuration without changing routes. The hosted check compiles the runner and exercises both SDK requests using synthetic HTTP responses; it does not run the configured account examples.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
