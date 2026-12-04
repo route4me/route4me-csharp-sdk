@@ -31,6 +31,34 @@ if (error == null && noteTypes != null)
 
 The V5 response model retains nullable 64-bit IDs and string value arrays. Request or parsing failures return `null` and set `error`; an empty list remains an empty array. The existing `Route4MeManager.GetAllCustomNoteTypes` and its legacy response model remain unchanged.
 
+### Read and create custom types for V5 notes
+
+`GetNoteCustomTypes` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_note_custom_types.sh) to `/modules/api/v5.0/notes/custom-types`. It returns the complete object with `status`, `code`, `data` and additional fields:
+
+```csharp
+var collection = route4MeV5.GetNoteCustomTypes(out var error);
+if (error == null && collection?["data"] is Newtonsoft.Json.Linq.JArray types)
+    Console.WriteLine($"Note types returned: {types.Count}");
+```
+
+`CreateNoteCustomType` uses [POST to the same endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/create_note_custom_type.sh) with the caller's JSON body. Invoke creation explicitly in a test account:
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["note_custom_type"] = "Delivery condition",
+    ["note_custom_type_values"] = new Newtonsoft.Json.Linq.JArray("Intact", "Needs review"),
+    ["note_custom_field_type"] = 1
+};
+var collection = route4MeV5.CreateNoteCustomType(request, out var error);
+if (error == null && collection?["data"] is Newtonsoft.Json.Linq.JArray types)
+    Console.WriteLine($"Note types returned: {types.Count}");
+```
+
+The [published request](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Notes/NoteCustomTypeStoreRequest.cs) uses `note_custom_type` and `note_custom_type_values`; the optional `note_custom_field_type` supports values 1–4 in the cited SDK. Supply a non-null object; the API validates individual fields. The SDK sends supplied values and omissions unchanged and leaves the caller's object untouched. Both methods retain the full response, including `note_custom_field_type` within rows, literal date strings and nulls. Empty or JSON-null responses return null without an error; request or parsing failures populate `error`.
+
+These methods use the notes API's collection envelope. The existing `GetAllCustomNoteTypes` and `CreateCustomNoteType` methods continue to use `/modules/api/v5.0/custom-note-type` with their established contracts.
+
 ### Read V5 API configuration
 
 `Route4MeManagerV5.GetAuthHistoryApiConfiguration` follows the [official configuration request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberAuthentications/member_get_capabilities.bat): bodyless `GET https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf`, authenticated with the manager's API key in the query.
