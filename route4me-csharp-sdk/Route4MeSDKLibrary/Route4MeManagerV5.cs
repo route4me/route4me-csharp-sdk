@@ -1163,6 +1163,40 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Lists V5 team users with optional search, driver and optimization filters.</summary>
+        /// <param name="parameters">Optional scalar filters. Null leaves all filters unset.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>Complete member JSON rows, or null on failure or an empty/null response.</returns>
+        public JObject[] ListTeamMembers(TeamMemberListParameters parameters, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (parameters != null)
+            {
+                if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
+                if (parameters.DriversOnly.HasValue)
+                    request.ParametersCollection.Add("drivers_only", parameters.DriversOnly.Value ? "true" : "false");
+                if (parameters.OptimizationProblemId != null)
+                    request.ParametersCollection.Add("optimization_problem_id", parameters.OptimizationProblemId);
+            }
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.TeamUsers,
+                HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Retrieve a team member by the parameter UserId
         /// </summary>
