@@ -915,6 +915,23 @@ if (error == null && settings != null)
 
 The returned `JObject` preserves the complete [bare settings response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember_RESPONSE.json), including additional fields and date-like strings. Request failures or invalid JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
 
+### Upload driver review settings as JSON
+
+`Route4MeManagerV5.UploadDriverReviewSettings` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/upload_driver_review_settings.sh) to `/modules/api/v5.0/driver-reviews/settings/upload`, with the manager's API key in the query. This updates account settings; use a test account when trying the example:
+
+```csharp
+var settings = new Newtonsoft.Json.Linq.JObject
+{
+    ["question"] = "How was your test delivery?",
+    ["logo_background_color"] = "#FFFFFF"
+};
+var result = route4MeV5.UploadDriverReviewSettings(settings, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Driver review settings response received.");
+```
+
+The [published payload](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/upload_driver_review_settings_data.json) demonstrates those two string fields. Supply a non-null object; the service validates its fields. The caller's JSON is unchanged, including supplied false, zero, null and nested values. The method sends JSON without adding fields or multipart file parts. The complete response retains `status`, `code`, `exit_code`, `messages` and additional fields without deriving success from them. Date-like strings remain strings. Empty or JSON-null responses return null without an error; HTTP or parsing failures return null and set `error`. The existing POST deadline remains five minutes.
+
 ### Replace a route schedule
 
 `Route4MeManagerV5.ReplaceRouteSchedule` uses the [official replacement request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/replace_route_schedule.sh): `PUT /modules/api/v5.0/recurring-routes/route-schedules/replace/{routeId}`. This changes the route's schedule. Use a test account and its existing route, schedule, member and vehicle IDs when trying this example; choose appropriate dates and time zone for that account.
