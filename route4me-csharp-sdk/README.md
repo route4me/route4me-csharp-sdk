@@ -482,20 +482,25 @@ The returned `JObject` preserves the full response, including nullable capacity 
 
 Capacity profiles describe volume, weight, item and revenue limits. The existing `GetVehicleProfileById` method and vehicle-profile models continue to use the separate `/vehicle-profiles` resource.
 
-### List, create, retrieve or delete V5 vehicle profiles
+### List, create, retrieve, update or delete V5 vehicle profiles
 
-The `Route4MeSDKTest` console project includes four vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
+The `Route4MeSDKTest` console project includes five vehicle-profile examples. Configure its existing `actualApiKey` setting and choose one example in `Program.cs`. Set `executeOption` and `executeParams` to the matching pair, then run the console project from the `Route4MeSDKTest` directory.
 
 | `executeOption` | `executeParams` |
 | --- | --- |
 | `nameof(Route4MeExamples.GetVehicleProfiles)` | `null` |
 | `nameof(Route4MeExamples.CreateVehicleProfile)` | `new object[] { "Example profile" }` |
 | `nameof(Route4MeExamples.GetVehicleProfileById)` | `new object[] { 42 }` |
+| `nameof(Route4MeExamples.UpdateVehicleProfileName)` | `new object[] { 42L, "Updated profile name" }` |
 | `nameof(Route4MeExamples.DeleteVehicleProfile)` | `new object[] { 42 }` |
 
-For retrieval or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Deletion acts on the ID you supply.
+For retrieval, update or deletion, replace `42` with the ID of a test vehicle profile. The create example prints the new ID. Update and deletion act on the ID you supply.
 
 The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
+
+The name update example calls `PatchVehicleProfile(long vehicleProfileId, JObject changes, out ResultResponse error)` with only `name`, using the [documented PATCH /modules/api/v5.0/vehicle-profiles/{id}](https://integrate.route4me.com/reference/update-vehicle-profile) operation. Choose a name of 1–100 characters. The `application/json` body contains only the supplied properties: omitted fields stay omitted, and explicit null, false, zero and nested values are retained without modifying the caller's object. The API validates field values and the integer ID; a null changes object fails before transport, while an empty object is sent unchanged.
+
+The returned `JObject` keeps the complete updated resource, including additional fields and date-like strings. Empty or JSON-null responses return null without an error; request or parsing failures return null and set `error`. The existing typed `UpdateVehicleProfile` method keeps its behavior. The new example prints only an outcome message and does not change the runner's defaults.
 
 ### List facilities
 
