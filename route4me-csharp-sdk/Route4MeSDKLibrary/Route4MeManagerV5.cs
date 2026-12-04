@@ -654,7 +654,7 @@ namespace Route4MeSDK
         /// <param name="addressIds">A nonempty array of contact IDs. Values, order and duplicates are retained.</param>
         /// <param name="resultResponse">The error response when the input or request fails.</param>
         /// <returns>The actual HTTP status, original Location header and raw body.
-        /// HTTP 202 acknowledges queuing only. The method never requests the returned Location.</returns>
+        /// HTTP 202 acknowledges queuing only. The method does not request that acknowledgment's Location.</returns>
         public AddressBookExportResponse ExportAddressBookContactsByIds(long[] addressIds,
             out ResultResponse resultResponse)
         {
@@ -751,13 +751,19 @@ namespace Route4MeSDK
                 var query = new GenericParameters().Serialize(_mApiKey);
                 var uri = new Uri(endpoint + query);
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(method, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                using (var request = method == HttpMethod.Post
+                    ? null
+                    : new HttpRequestMessage(method, new Uri(uri.PathAndQuery, UriKind.Relative)))
+                using (var postContent = method == HttpMethod.Post
+                    ? new StringContent(body, Encoding.UTF8, "application/json")
+                    : null)
                 {
-                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    if (request != null)
+                        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
                     // POST retains the manager's five-minute deadline. PUT and DELETE keep the
                     // existing client's timeout. All paths buffer the complete response.
                     var responseTask = method == HttpMethod.Post
-                        ? holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, request.Content)
+                        ? holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, postContent)
                         : holder.HttpClient.SendAsync(request);
                     responseTask.Wait();
                     using (var response = responseTask.Result)
