@@ -2179,6 +2179,55 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Optimization Profile Updates
+
+        /// <summary>Updates an optimization profile, preserving the supplied JSON fields and complete response.</summary>
+        /// <param name="optimizationProfileId">The unescaped ID, encoded as one path segment.</param>
+        /// <param name="profile">The profile write payload, including the required string profile_name.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The updated profile JSON object, or null on failure or an empty/null response.</returns>
+        public JObject UpdateOptimizationProfile(string optimizationProfileId, JObject profile,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(optimizationProfileId) || optimizationProfileId == "." || optimizationProfileId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "An optimization profile ID other than a dot segment is required.", nameof(optimizationProfileId)));
+                return null;
+            }
+            if (profile == null || profile["profile_name"]?.Type != JTokenType.String)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A profile payload with a string profile_name is required.", nameof(profile)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.OptimizationProfiles + "/" + Uri.EscapeDataString(optimizationProfileId);
+            string json;
+            using (var content = new StringContent(profile.DeepClone().ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Put,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Optimization Profile Deletion
 
         /// <summary>Deletes an optimization profile by ID.</summary>

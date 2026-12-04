@@ -741,6 +741,25 @@ if (profile != null)
 
 Replace the sample ID with an existing profile ID, passed without URL escaping. The returned `JObject` retains the complete response: the documented bare resource or an existing `data` envelope, including nested settings and additional fields. Date-like strings remain strings. The method does not unwrap the response. Missing IDs, dot-segment IDs, request failures and invalid JSON return `null` and set `error`; a JSON `null` or empty response returns `null` without an error.
 
+### Update an optimization profile
+
+`Route4MeManagerV5.UpdateOptimizationProfile` sends the [documented profile write payload](https://integrate.route4me.com/reference/update-optimization-profile) to `PUT /modules/api/v5.0/optimization-profiles/{optimization_profile_id}`. Supply the existing profile ID and the required string `profile_name`:
+
+```csharp
+var profile = new Newtonsoft.Json.Linq.JObject
+{
+    ["profile_name"] = "Delivery profile",
+    ["is_default"] = false,
+    ["max_distance"] = 0,
+    ["vehicle_id"] = Newtonsoft.Json.Linq.JValue.CreateNull()
+};
+var updated = route4MeV5.UpdateOptimizationProfile(optimizationProfileId, profile, out var error);
+if (error == null && updated != null)
+    Console.WriteLine(updated["profile_name"]);
+```
+
+The ID is encoded as one path segment. Missing IDs, dot segments and absent or non-string `profile_name` values return an error before sending a request; detailed field validation remains with the API. The caller's JSON is unchanged, including explicit false, zero, null and nested values. The result retains the complete profile object and date-like strings. Request or parsing failures return `null` and set `error`; an empty response or JSON `null` returns `null` without an error.
+
 ### Delete an optimization profile by ID
 
 `Route4MeManagerV5.DeleteOptimizationProfile` sends the [documented DELETE request](https://integrate.route4me.com/reference/delete-optimization-profile) with no payload. Call it only with the ID of a profile you intend to delete; pass the ID without URL escaping.
