@@ -10,6 +10,7 @@ using System.Web;
 using Newtonsoft.Json.Linq;
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
+using Route4MeSDK.QueryTypes.V5;
 using Route4MeSDKLibrary;
 using Xunit;
 
@@ -233,17 +234,167 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
-        private static void AssertRequest(StatusTransport transport, string encodedRouteId)
+        [Theory]
+        [InlineData(9007199254740993L, 38.251698, -85.757308)]
+        [InlineData(0L, 0.0, 0.0)]
+        [InlineData(null, -33.8688, 151.2093)]
+        public void UpdatesStatusWithFourJsonFields(long? timestamp, double latitude, double longitude)
+        {
+            using (var transport = new StatusTransport(FullPayload))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var update = new RouteStatusUpdateRequest
+                {
+                    Status = "started",
+                    Latitude = latitude,
+                    Longitude = longitude,
+                    EventTimestamp = timestamp
+                };
+                var status = manager.UpdateRouteStatus("route /?#+%&=日本語", update, out var error);
+
+                Assert.Null(error);
+                Assert.Equal("started", status.Status);
+                Assert.Equal(9007199254740993L, status.StartedAt);
+                Assert.Equal(timestamp, update.EventTimestamp);
+                AssertRequest(transport, "route%20%2F%3F%23%2B%25%26%3D%E6%97%A5%E6%9C%AC%E8%AA%9E", HttpMethod.Post);
+                Assert.Equal("application/json", transport.MediaType);
+                var body = JObject.Parse(transport.Body);
+                Assert.Equal(4, body.Count);
+                Assert.Equal("started", (string)body["status"]);
+                Assert.Equal(latitude, (double)body["lat"]);
+                Assert.Equal(longitude, (double)body["lng"]);
+                if (timestamp.HasValue) Assert.Equal(timestamp.Value, (long)body["event_timestamp"]);
+                else Assert.Equal(JTokenType.Null, body["event_timestamp"].Type);
+            }
+        }
+
+        [Theory]
+        [InlineData("route-123", "route-123/rollback")]
+        [InlineData("route /?#+%&=日本語", "route%20%2F%3F%23%2B%25%26%3D%E6%97%A5%E6%9C%AC%E8%AA%9E/rollback")]
+        public void RollsBackThroughBodylessIdRoute(string id, string path)
+        {
+            using (var transport = new StatusTransport("{\"route_id\":\"route-123\",\"status\":\"planned\"}"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var status = manager.RollbackRouteStatus(id, out var error);
+
+                Assert.Null(error);
+                Assert.Equal("route-123", status.RouteId);
+                Assert.Equal("planned", status.Status);
+                Assert.Null(status.StartedAt);
+                AssertRequest(transport, path);
+                Assert.Null(transport.Body);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        [InlineData(".")]
+        [InlineData("..")]
+        public void UpdateAndRollbackRejectTheSameInvalidIds(string id)
+        {
+            using (var transport = new StatusTransport("{}"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                Assert.Null(manager.UpdateRouteStatus(id, new RouteStatusUpdateRequest { Status = "started" }, out var updateError));
+                Assert.Null(manager.RollbackRouteStatus(id, out var rollbackError));
+
+                Assert.False(updateError.Status);
+                Assert.False(rollbackError.Status);
+                Assert.Contains("route ID", Assert.Single(updateError.Messages["Error"]));
+                Assert.Equal(Assert.Single(updateError.Messages["Error"]), Assert.Single(rollbackError.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("missing", 0.0, 0.0)]
+        [InlineData(" ", 0.0, 0.0)]
+        [InlineData(null, 0.0, 0.0)]
+        [InlineData("started", double.NaN, 0.0)]
+        [InlineData("started", 0.0, double.PositiveInfinity)]
+        public void InvalidUpdatesNeverAcquireTransport(string status, double latitude, double longitude)
+        {
+            var update = status == "missing"
+                ? null
+                : new RouteStatusUpdateRequest { Status = status, Latitude = latitude, Longitude = longitude };
+            using (var transport = new StatusTransport("{}"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                Assert.Null(manager.UpdateRouteStatus("route-123", update, out var error));
+
+                Assert.False(error.Status);
+                var message = Assert.Single(error.Messages["Error"]);
+                Assert.Contains(status == "started" ? "finite" : "status", message);
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, "write-http")]
+        [InlineData(false, "invalid-json")]
+        [InlineData(false, "transport")]
+        [InlineData(false, "canceled")]
+        [InlineData(true, "http")]
+        [InlineData(true, "invalid-json")]
+        [InlineData(true, "transport")]
+        [InlineData(true, "canceled")]
+        public void MutationsReturnExistingErrorDetails(bool rollback, string failure)
+        {
+            var response = failure == "invalid-json" ? "{" : "{\"message\":\"Fixture rejected\"}";
+            using (var transport = new StatusTransport(response, failure))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                ResultResponse error;
+                var status = rollback
+                    ? manager.RollbackRouteStatus("route-123", out error)
+                    : manager.UpdateRouteStatus("route-123", new RouteStatusUpdateRequest { Status = "started" }, out error);
+
+                Assert.Null(status);
+                Assert.False(error.Status);
+                if (failure == "write-http") Assert.Equal(response, Assert.Single(error.Messages["ErrorMessageContent"]));
+                else Assert.False(string.IsNullOrEmpty(Assert.Single(error.Messages["Error"])));
+                AssertRequest(transport, rollback ? "route-123/rollback" : "route-123",
+                    rollback ? HttpMethod.Get : HttpMethod.Post);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void MutationsPreserveJsonNull(bool rollback)
+        {
+            using (var transport = new StatusTransport("null"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                ResultResponse error;
+                var status = rollback
+                    ? manager.RollbackRouteStatus("route-123", out error)
+                    : manager.UpdateRouteStatus("route-123", new RouteStatusUpdateRequest { Status = "started" }, out error);
+
+                Assert.Null(status);
+                Assert.Null(error);
+                AssertRequest(transport, rollback ? "route-123/rollback" : "route-123",
+                    rollback ? HttpMethod.Get : HttpMethod.Post);
+            }
+        }
+
+        private static void AssertRequest(StatusTransport transport, string encodedRouteId, HttpMethod method = null)
         {
             Assert.Equal(1, transport.AcquireCount);
             Assert.Equal(1, transport.RequestCount);
             Assert.Equal("https://wh.route4me.com", transport.Authority);
-            Assert.Equal(HttpMethod.Get, transport.Method);
+            var expectedMethod = method ?? HttpMethod.Get;
+            Assert.Equal(expectedMethod, transport.Method);
             Assert.Equal(StatusPath + encodedRouteId, transport.Uri.AbsolutePath);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query);
             Assert.Equal(1, query.Count);
             Assert.Equal("fixture-key", query["api_key"]);
-            Assert.False(transport.HasBody);
+            Assert.Equal(expectedMethod == HttpMethod.Post, transport.HasBody);
         }
 
         private sealed class StatusTransport : HttpMessageHandler
@@ -258,6 +409,8 @@ namespace Route4MeSdkV5UnitTest
             public HttpMethod Method { get; private set; }
             public Uri Uri { get; private set; }
             public bool HasBody { get; private set; }
+            public string MediaType { get; private set; }
+            public string Body { get; private set; }
 
             public StatusTransport(string payload, string failure = null)
             {
@@ -273,21 +426,30 @@ namespace Route4MeSdkV5UnitTest
                 return new HttpClientHolder(client, "offline.invalid");
             }
 
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 RequestCount++;
                 Method = request.Method;
                 Uri = request.RequestUri;
                 HasBody = request.Content != null;
-                if (failure == "transport")
-                    return Task.FromException<HttpResponseMessage>(new HttpRequestException("Fixture transport failed"));
-                if (failure == "canceled")
-                    return Task.FromCanceled<HttpResponseMessage>(new CancellationToken(true));
-                response = new HttpResponseMessage(failure == "http" ? HttpStatusCode.NotFound : HttpStatusCode.OK)
+                if (HasBody)
                 {
-                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(payload)))
+                    MediaType = request.Content.Headers.ContentType?.MediaType;
+                    Body = await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+                if (failure == "transport")
+                    throw new HttpRequestException("Fixture transport failed");
+                if (failure == "canceled")
+                    return await Task.FromCanceled<HttpResponseMessage>(new CancellationToken(true)).ConfigureAwait(false);
+                var statusCode = failure == "write-http" ? HttpStatusCode.NotAcceptable
+                    : failure == "http" ? HttpStatusCode.NotFound : HttpStatusCode.OK;
+                response = new HttpResponseMessage(statusCode)
+                {
+                    Content = failure == "write-http"
+                        ? (HttpContent)new StringContent(payload, Encoding.UTF8, "application/json")
+                        : new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(payload)))
                 };
-                return Task.FromResult(response);
+                return response;
             }
 
             protected override void Dispose(bool disposing)
