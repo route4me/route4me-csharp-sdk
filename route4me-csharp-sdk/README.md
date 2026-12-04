@@ -1123,6 +1123,21 @@ Replace the route ID, destination ID, barcode and coordinates with test data fro
 
 The example records the current UTC instant in both Unix-second timestamp fields and formats `scanned_at` as `yyyy-MM-dd HH:mm:ss`. It reports a true or false save status, an absent response, or request errors. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The runner's default selection remains unchanged until you select this example.
 
+### Update a V5 vehicle capacity profile
+
+`UpdateVehicleCapacityProfile` sends `PATCH /modules/api/v5.0/vehicle-capacity-profiles/{id}` with an `application/json` object, as shown in the [official update request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/update_vehicle_capacity_profile.sh). Use an existing test-account client and replace `42` with the capacity profile intended for update:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject { ["name"] = "Test capacity profile" };
+var updatedCapacityProfile = route4MeV5.UpdateVehicleCapacityProfile(42L, changes, out var error);
+if (error == null && updatedCapacityProfile != null)
+    Console.WriteLine("Capacity profile response received.");
+```
+
+The [published PATCH schema](https://integrate.route4me.com/reference/create-vehicle-capacity-profile) permits `name`, `max_weight`, `max_weight_unit`, `max_volume`, `max_volume_unit`, `max_revenue`, and `max_items_number`. The API validates supplied values and the integer ID. Only supplied properties are sent: omitted fields stay omitted and explicit null, zero and other JSON values are preserved without modifying the caller's object. A null changes object fails before transport; an empty object is sent for API validation.
+
+The method returns the complete `JObject`, retaining a bare resource or returned envelope, nulls, date strings and decimal precision. Empty or JSON-null responses return null without an error; request or parsing failures set `error`. Existing vehicle-profile PATCH methods and sample runner defaults remain unchanged. This method updates an existing capacity profile; it does not implement creation despite the title of the linked schema page.
+
 ### Delete a V5 vehicle capacity profile
 
 `DeleteVehicleCapacityProfile` sends the [documented DELETE /modules/api/v5.0/vehicle-capacity-profiles/{id}](https://integrate.route4me.com/reference/delete-vehicle-capacity-profile) request without a JSON body. Use an existing test-account client and replace `42` with the capacity profile intended for deletion:
