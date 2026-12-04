@@ -368,6 +368,18 @@ Set `routeId` to an existing route ID and supply dates as `YYYY-MM-DD`. Date str
 
 Empty or JSON-null responses return null. Invalid route IDs, request failures and malformed JSON set `error`.
 
+### List V5 route schedule assignments
+
+`Route4MeManagerV5.GetRouteSchedulesList` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules` request from the [current official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/list_route_schedules.sh), using only the manager's API key:
+
+```csharp
+var schedules = route4MeV5.GetRouteSchedulesList(out var error);
+if (error == null && schedules?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Route schedule assignments returned: {rows.Count}");
+```
+
+The complete `JObject` retains the [published `data` envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleList.cs). Each assignment can include `member_id`, `schedule_uid`, `route_id` and `vehicle_id`; additional fields, nulls and date strings remain intact. This method supplies no filter or pagination parameters and makes one request. Empty arrays remain empty, while empty or JSON-null responses return null. Request and parsing failures set `error`.
+
 ### Read a route's recurring schedule assignment
 
 `Route4MeManagerV5.GetRouteSchedule` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule.sh), using the manager's API key:
@@ -495,6 +507,20 @@ object[] executeParams = { "OPTIMIZATION_PROBLEM_ID", "717 5th Ave, New York, NY
 ```
 
 Replace the placeholder with an existing optimization ID. The second example adds the supplied stop to that optimization and prints the destination IDs. Use a test optimization when trying it.
+
+### List V5 vehicle capacity profiles
+
+`ListVehicleCapacityProfiles` sends the bodyless `GET /modules/api/v5.0/vehicle-capacity-profiles` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/list_vehicle_capacity_profiles.sh), using only the manager's API key:
+
+```csharp
+var capacityProfiles = route4MeV5.ListVehicleCapacityProfiles(out var error);
+if (error == null && capacityProfiles?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Capacity profile rows returned: {rows.Count}");
+```
+
+The complete `JObject` retains the [published collection response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleCapacityProfilesResponse.cs), including `data`, `links`, `meta`, nulls, date strings and additional fields. The request uses the server's default page and filters. This method does not select a page, merge pages, apply filters or follow returned links; the example reports only the rows actually returned.
+
+Empty or JSON-null responses return null without an error. Request or JSON parsing failures set `error`. Existing capacity-profile lookup, deletion and vehicle-profile APIs remain unchanged.
 
 ### Retrieve a V5 vehicle capacity profile
 
@@ -645,6 +671,18 @@ else
 The complete `JObject[]` retains the [published response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/Telematics%20Calls/get_telematics_vehicles_locations_RESPONSE.json), including the mixed field names `vehicle_id`, `EventDateTime`, `Speed`, `Latitude`, `Longitude`, and nested `custom_data`. Empty arrays stay empty; empty or JSON-null responses return null with an empty error string. Failures return null and a description that omits credentials, request URLs and response bodies. The example prints only the returned row count.
 
 This is the legacy gateway connection read. The production V5 `ListTelematicsConnections` and `GetVehicleLocations` operations keep their existing hosts, authentication and response models. Normal HTTPS certificate validation remains enabled.
+
+### Read errors from the legacy telematics gateway
+
+`Route4MeManager.GetTelematicsGatewayErrors` reads `GET /api/errors` from the legacy telematics gateway. Supply the gateway token from your application configuration. `page` and `limit` are optional query values. [Published gateway error request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/telematic_connections_errors.bat).
+
+```csharp
+var errors = route4Me.GetTelematicsGatewayErrors(apiToken, page: 1, limit: 25, errorString: out var error);
+if (string.IsNullOrEmpty(error) && errors?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Gateway error rows returned: {rows.Count}");
+```
+
+The returned `JObject` retains pagination and the diagnostic rows. The example prints only the row count. Failures return a credential-free error description.
 
 ### Autocomplete an address
 
@@ -851,6 +889,19 @@ string history = route4Me.GetDeviceLocationHistoryRaw(parameters, out string err
 ```
 
 The result preserves the response text, including whitespace and line endings. An empty response is an empty string; an HTTP or transport failure returns `null` and sets `error`. Omitting `Format` leaves the API's default in effect. For a typed JSON response, continue using `GetDeviceLocationHistory` with `Format = "json"`.
+
+### Read legacy order updates
+
+`Route4MeManager.GetOrdersUpdates` sends a bodyless `GET /api.v4/orders/changes.php` with the manager's API key and `last_known_ts`, as shown in the [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Orders/get_orders_updates.sh).
+
+```csharp
+long lastKnownTimestamp = 1767225600; // Replace with the last known Unix timestamp in seconds.
+var updates = route4Me.GetOrdersUpdates(lastKnownTimestamp, out var error);
+if (string.IsNullOrEmpty(error) && updates?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Order updates returned: {rows.Count}");
+```
+
+The full response is retained, including the [published `data` rows](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/OrdersUpdatesResponse.cs) with `order_id`, `updated_timestamp` and `EXT_FIELD_custom_data`. String timestamps stay strings, and additional or nested custom data is preserved. The 64-bit input is formatted independently of culture and sent without local range restrictions; the API validates it. Request and parsing failures return null with an error. An empty response or JSON null returns null with an empty error string.
 
 ### Run the legacy activity feed examples
 
@@ -1123,6 +1174,21 @@ object[] executeParams = { "TEST_ROUTE_ID", 42, "example-package-001", 40.7128, 
 Replace the route ID, destination ID, barcode and coordinates with test data from your account. Running this example saves one `QR-code` scan to that destination. The example requires finite, nonzero coordinates within latitude/longitude bounds because the SDK's existing serialization omits zero-valued coordinate fields. The SDK sends latitude as `lat` and longitude as `lng`.
 
 The example records the current UTC instant in both Unix-second timestamp fields and formats `scanned_at` as `yyyy-MM-dd HH:mm:ss`. It reports a true or false save status, an absent response, or request errors. Run `dotnet run --project Route4MeSDKTest.csproj` from the `route4me-csharp-sdk/Route4MeSDKTest` directory. The runner's default selection remains unchanged until you select this example.
+
+### Update a V5 vehicle capacity profile
+
+`UpdateVehicleCapacityProfile` sends `PATCH /modules/api/v5.0/vehicle-capacity-profiles/{id}` with an `application/json` object, as shown in the [official update request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/update_vehicle_capacity_profile.sh). Use an existing test-account client and replace `42` with the capacity profile intended for update:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject { ["name"] = "Test capacity profile" };
+var updatedCapacityProfile = route4MeV5.UpdateVehicleCapacityProfile(42L, changes, out var error);
+if (error == null && updatedCapacityProfile != null)
+    Console.WriteLine("Capacity profile response received.");
+```
+
+The [published PATCH schema](https://integrate.route4me.com/reference/create-vehicle-capacity-profile) permits `name`, `max_weight`, `max_weight_unit`, `max_volume`, `max_volume_unit`, `max_revenue`, and `max_items_number`. The API validates supplied values and the integer ID. Only supplied properties are sent: omitted fields stay omitted and explicit null, zero and other JSON values are preserved without modifying the caller's object. A null changes object fails before transport; an empty object is sent for API validation.
+
+The method returns the complete `JObject`, retaining a bare resource or returned envelope, nulls, date strings and decimal precision. Empty or JSON-null responses return null without an error; request or parsing failures set `error`. Existing vehicle-profile PATCH methods and sample runner defaults remain unchanged. This method updates an existing capacity profile; it does not implement creation despite the title of the linked schema page.
 
 ### Delete a V5 vehicle capacity profile
 
