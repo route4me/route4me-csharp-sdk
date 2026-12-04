@@ -15,6 +15,24 @@ if (error == null && noteTypes != null)
 
 The V5 response model retains nullable 64-bit IDs and string value arrays. Request or parsing failures return `null` and set `error`; an empty list remains an empty array. The existing `Route4MeManager.GetAllCustomNoteTypes` and its legacy response model remain unchanged.
 
+### Read V5 member configuration settings
+
+`Route4MeManagerV5.GetMemberConfigurationSettings` uses the client's API key for the [published GET operation](https://integrate.route4me.com/reference/list-member-configuration-settings), matching the [API-key-only cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberConfigurationSettings/get_config_settings.bat).
+
+```csharp
+var settings = route4MeV5.GetMemberConfigurationSettings(
+    new Route4MeSDK.QueryTypes.V5.MemberConfigurationSettingsOptions
+    {
+        ConfigKey = "EXAMPLE_SETTING"
+    }, out var error);
+if (error == null && settings != null)
+    Console.WriteLine("Configuration settings received.");
+```
+
+`Mcs` and `ConfigKey` are optional strings; `ConfigKey` accepts up to 64 characters according to the API contract. Null filters are omitted and explicit empty strings are sent for API validation. Passing null options omits both filters. Organization-wide retrieval with `organization_api_key` is not exposed by this method.
+
+The full response is returned as a `JObject`. Current documentation uses `status` while the published cURL response uses `result`; both remain separate wire fields, with the `data` rows and additional values preserved. Request and parsing failures return `null` and set `error`; JSON `null` or an empty response returns `null` without an error. The example deliberately avoids logging returned settings or values.
+
 ### HTTP client compatibility
 
 The package includes `netstandard2.0` and `netcoreapp3.1` assemblies with the same public API. NuGet selects the latter for .NET Core 3.1 and .NET 5 or later; .NET Framework and earlier compatible runtimes continue to use the .NET Standard assembly.
@@ -259,6 +277,19 @@ if (error == null && result?.Data != null)
 ```
 
 The `string[]` input is left unchanged. The returned `PlannedRouteStatusResponse.Data` contains the existing `RouteStatusResponse` model, including nullable coordinates and 64-bit Unix timestamps. A null input array returns an error before sending a request; empty arrays and individual ID values are sent for API validation. HTTP, transport and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
+
+### Read a page of V5 route directions
+
+`Route4MeManagerV5.GetRouteDirections` uses the [documented V5 directions endpoint](https://integrate.route4me.com/reference/list-route-directions), `GET /modules/api/v5.0/routes/{route_id}/directions`:
+
+```csharp
+var page = route4MeV5.GetRouteDirections(routeId,
+    new Route4MeSDK.QueryTypes.V5.RouteDirectionsParameters { Cursor = 0, Limit = 100 }, out var error);
+if (error == null && page != null)
+    Console.WriteLine($"Rows: {page.Data?.Length ?? 0}; cursor: {page.Cursor}");
+```
+
+Supply an existing route's 32-character hexadecimal ID. Pass null parameters or leave a property null to use service defaults. An explicit cursor must be at least zero, and the limit must be from 1 through 300. `RouteDirectionsResponse` exposes the nullable 64-bit cursor and complete `JObject` rows, retaining direction text, destination identifiers, coordinates, status strings, depot flags and additional fields. Date-like strings remain strings. This method returns one page without fetching more pages; the example prints only the row count and cursor. The existing V4 `GetRoute` directions flag keeps its current behavior.
 
 ### Read route status history
 
