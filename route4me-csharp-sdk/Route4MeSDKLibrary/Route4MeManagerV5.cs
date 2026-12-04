@@ -3722,6 +3722,67 @@ namespace Route4MeSDK
                 out resultResponse);
         }
 
+        /// <summary>Temporarily assigns a vehicle using a numeric member ID and Unix expiration seconds.</summary>
+        /// <param name="request">The required assignment fields and optional assignment settings.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete JSON response, retaining an object envelope or a bare array.</returns>
+        public JToken AssignVehicleToMember(VehicleAssignmentRequest request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            if (request.VehicleId == null || request.VehicleId.Length != 32 ||
+                !Guid.TryParseExact(request.VehicleId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A vehicle ID consisting of 32 hexadecimal characters is required.", nameof(request)));
+                return null;
+            }
+
+            if (!request.AssignedMemberId.HasValue || request.AssignedMemberId.Value < 0 ||
+                !request.ExpiresAt.HasValue || request.ExpiresAt.Value < 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonnegative member ID and expiration time in Unix seconds are required.", nameof(request)));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["vehicle_id"] = request.VehicleId,
+                ["assigned_member_id"] = request.AssignedMemberId.Value,
+                ["expires_at"] = request.ExpiresAt.Value
+            };
+            if (request.VehicleLicensePlate != null) body["vehicle_license_plate"] = request.VehicleLicensePlate;
+            if (request.AcceptingNewTasks.HasValue) body["accepting_new_tasks"] = request.AcceptingNewTasks.Value;
+            if (request.ForceAssignment.HasValue) body["force-assignment"] = request.ForceAssignment.Value;
+
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                var json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.VehicleTemporary, HttpMethodType.Post, content, true,
+                    out resultResponse);
+                if (json == null) return null;
+
+                try
+                {
+                    return JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                }
+                catch (JsonException exception)
+                {
+                    resultResponse = BuildErrorResponse(exception);
+                    return null;
+                }
+            }
+        }
+
         /// <summary>
         ///     Creates temporary vehicle in the database.
         /// </summary>
