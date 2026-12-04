@@ -246,6 +246,20 @@ if (status != null)
 
 The [response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json) includes the optimization ID, nullable coordinates, and nullable 64-bit Unix epoch times. `Status` remains a string so additional server statuses can be read. Supply the unescaped route ID; the method encodes it as one path segment. Request failures return `null` and set `error`.
 
+### Set routes to planned status
+
+`Route4MeManagerV5.SetPlannedRouteStatus` sends the [published POST request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteStatus/set_planned_route_status.sh) with a JSON `route_ids` array. Call it with routes whose status you intend to change:
+
+```csharp
+var result = route4MeV5.SetPlannedRouteStatus(routeIdsToMarkPlanned, out var error);
+if (error == null && result?.Data != null)
+    foreach (var status in result.Data)
+        if (status != null)
+            Console.WriteLine($"{status.RouteId}: {status.Status}");
+```
+
+The `string[]` input is left unchanged. The returned `PlannedRouteStatusResponse.Data` contains the existing `RouteStatusResponse` model, including nullable coordinates and 64-bit Unix timestamps. A null input array returns an error before sending a request; empty arrays and individual ID values are sent for API validation. HTTP, transport and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
