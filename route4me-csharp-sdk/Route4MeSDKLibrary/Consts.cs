@@ -38,6 +38,7 @@
         public const string Avoidance = MainHost + "/api.v4/avoidance.php";
         public const string Territory = MainHost + "/api.v4/territory.php";
         public const string Order = MainHost + "/api.v4/order.php";
+        public const string OrdersUpdates = MainHost + "/api.v4/orders/changes.php";
         public const string OrderCustomField = MainHost + "/api.v4/order_custom_user_fields.php";
         public const string MergeRoutes = MainHost + "/actions/merge_routes.php";
         public const string RouteReoptimize = MainHost + "/api.v3/route/reoptimize_2.php";

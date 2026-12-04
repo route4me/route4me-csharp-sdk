@@ -3260,6 +3260,33 @@ namespace Route4MeSDK
 
         #region Orders
 
+        /// <summary>Gets order updates after the supplied last-known Unix timestamp.</summary>
+        /// <param name="lastKnownTimestamp">The last known timestamp in seconds, sent unchanged for API validation.</param>
+        /// <param name="errorString">The error message, or an empty string on success.</param>
+        /// <returns>The complete updates JSON object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetOrdersUpdates(long lastKnownTimestamp, out string errorString)
+        {
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("last_known_ts", lastKnownTimestamp.ToString(CultureInfo.InvariantCulture));
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettings.OrdersUpdates,
+                HttpMethodType.Get, out errorString);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                errorString = exception.Message;
+                return null;
+            }
+        }
+
         /// <summary>
         ///     The response for the orders getting process.
         /// </summary>
