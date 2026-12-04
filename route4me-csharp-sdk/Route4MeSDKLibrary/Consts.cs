@@ -54,6 +54,7 @@
         public const string FastGeocoder = MainHost + "/actions/upload/json-geocode.php";
         public const string FilePreview = MainHost + "/actions/upload/csv-xls-preview.php";
         public const string SaveGeocodedAddresses = MainHost + "/api/address_book/save_geocoded.php";
+        public const string UploadedFileGeocoding = MainHost + "/actions/upload/csv-xls-geocode.php";
         public const string r4meValidator = "https://validator.route4me.com:443/";
         public const string RapidStreetData = "https://rapid.route4me.com/street_data";
         public const string RapidStreetZipcode = "https://rapid.route4me.com/street_data/zipcode";
