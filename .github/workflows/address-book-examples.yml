@@ -1,24 +1,30 @@
-name: Offline V5 address book example checks
+name: Offline address book example checks
 
 on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/BatchCreateAdressBookContacts.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/GetAddressBookContactsByIds.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/AddressBook/SaveGeocodedAddressesToDatabase.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/AddressBookContact.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookExamplesTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AsyncRequestBoundaryTests.cs
       - .github/workflows/address-book-examples.yml
   push:
     branches: [master]
     paths:
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/BatchCreateAdressBookContacts.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/GetAddressBookContactsByIds.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/AddressBook/SaveGeocodedAddressesToDatabase.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/AddressBookContact.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AddressBookExamplesTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/AsyncRequestBoundaryTests.cs
       - .github/workflows/address-book-examples.yml
 
 permissions:
@@ -45,11 +51,13 @@ jobs:
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.AddressBookExamplesTests'
+          $legacyMethod = 'Route4MeSdkV5UnitTest.AsyncRequestBoundaryTests.SaveGeocodedAddressesSerializesTheIdentifierAsAJsonString'
           $results = Join-Path $env:RUNNER_TEMP 'address-book-examples'
-          dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
+          dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite|FullyQualifiedName~$legacyMethod" --results-directory $results --logger 'trx;LogFileName=results.trx'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
+          if ($passed.Count -ne 13) { throw 'Expected 13 passing address book example cases.' }
           $expected = @{
             BatchCreateSendsContactsAndReadsTheStatus = 2
             BatchCreateReportsValidationErrors = 1
@@ -61,3 +69,5 @@ jobs:
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
             if ($cases.Count -ne $expected[$method]) { throw "Missing passing cases for $suite.$method" }
           }
+          $legacyCases = @($passed | Where-Object { $_.testName.StartsWith($legacyMethod) })
+          if ($legacyCases.Count -ne 3) { throw 'Expected three passing legacy save-geocoded request cases.' }
