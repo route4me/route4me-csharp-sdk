@@ -3164,6 +3164,34 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Vehicle Capacity Profile Listing
+
+        /// <summary>Lists vehicle capacity profiles using the API's default page and filters.</summary>
+        /// <param name="resultResponse">The error response when the request or response JSON is invalid.</param>
+        /// <returns>The complete collection object, including data, links and meta without following pagination links.</returns>
+        public JObject ListVehicleCapacityProfiles(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.VehicleCapacityProfiles, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Vehicles
 
         /// <summary>
