@@ -446,6 +446,19 @@ if (history?.Data != null)
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
 
+### Mark one V5 route destination as visited
+
+`Route4MeManagerV5.MarkRouteDestinationVisited` follows the [published single-stop request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited.bat): `PUT /modules/api/v5.0/route-destinations` with API-key authentication and JSON containing `route_id`, `route_destination_id`, `is_visited=true`, `lat` and `lng`. Use an intended destination in a test account:
+
+```csharp
+var destination = route4MeV5.MarkRouteDestinationVisited(routeIdInTestAccount,
+    destinationIdInTestAccount, visitLatitude, visitLongitude, out var error);
+if (error == null && destination != null)
+    Console.WriteLine("Destination update returned.");
+```
+
+Pass the destination ID as `long` and the visit coordinates as `decimal`; zero and fractional values are preserved as JSON numbers. The method returns the complete destination `JObject`, retaining additional fields, nulls and date-like strings. Empty or JSON-null responses return null without inferring success; request or parsing failures return null and set `error`. This operation marks one stop visited. Bulk updates, clearing visited status and the separate `/mark_visited` operation are outside this example. Existing legacy methods retain their behavior.
+
 ### Read a V5 route destination
 
 `Route4MeManagerV5.GetDestination` retrieves a destination by its numeric ID. It sends `GET /modules/api/v5.0/route-destinations/{Id}`. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json).
