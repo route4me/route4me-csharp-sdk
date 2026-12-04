@@ -436,6 +436,35 @@ if (facility != null)
 
 Replace the sample ID with an existing facility's 32-character hexadecimal ID. The returned `JObject` retains the complete facility resource, including the coordinate string, integer status, facility-type relations, custom data and additional fields. Date-like strings remain strings. Invalid IDs, request failures and malformed or non-object JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
 
+### Update a V5 facility
+
+`UpdateFacility` sends the supplied JSON to `PUT /modules/api/v5.0/facilities/{facility_id}` and returns the complete updated facility as a `JObject`. Pass the existing facility ID and all required fields. An explicit JSON null in `custom_data` removes that key. [Update facility reference](https://integrate.route4me.com/reference/update-facility).
+
+```csharp
+using Newtonsoft.Json.Linq;
+
+var facilityId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with a test facility ID.
+var payload = new JObject
+{
+    ["facility_alias"] = "East warehouse",
+    ["address"] = "123 Main Street",
+    ["coordinates"] = new JObject { ["lat"] = 40.71, ["lng"] = -74.01 },
+    // Replace 123 with a facility type ID from the test account.
+    ["facility_types"] = new JArray(new JObject { ["facility_type_id"] = 123, ["is_default"] = false }),
+    ["custom_data"] = new JObject { ["obsolete_code"] = JValue.CreateNull() }
+};
+var updatedFacility = route4MeV5.UpdateFacility(facilityId, payload, out var error);
+```
+
+### Delete a V5 facility
+
+`DeleteFacility` sends `DELETE /modules/api/v5.0/facilities/{facility_id}` with an empty body. It returns the server's facility array as `JObject[]`, including an empty array when the server returns one. [Delete facility reference](https://integrate.route4me.com/reference/delete-facility).
+
+```csharp
+var facilityId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with the test facility to delete.
+var facilities = route4MeV5.DeleteFacility(facilityId, out var error);
+```
+
 ### List production V5 telematics connections
 
 `Route4MeManagerV5.ListTelematicsConnections` uses the [documented production list endpoint](https://integrate.route4me.com/reference/list-telematics-connections), `GET /modules/api/v5.0/telematics/connections`, with optional pagination query values and no body.
