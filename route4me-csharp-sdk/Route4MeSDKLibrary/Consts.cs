@@ -124,6 +124,7 @@
 
         public const string AccountProfile = MainHost + "/profile-api";
         public const string Facilities = MainHost + "/facilities";
+        public const string Customers = MainHost + "/customers";
 
         public const string RouteDestinations = MainHost + "/route-destinations";
         public const string RouteDestinationsColumns = MainHost + "/route-destinations/columns";
@@ -243,6 +244,7 @@
 
         public const string AddressBarcodes = MainHost + "/address-barcodes";
         public const string OrderCustomUserFields = MainHost + "/order-custom-user-fields";
+        public const string OrdersHistory = MainHost + "/orders/history";
         public const string AvoidanceZones = MainHost + "/avoidance";
 
         #endregion

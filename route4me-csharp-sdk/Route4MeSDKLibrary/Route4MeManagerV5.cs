@@ -762,6 +762,35 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Updates an address book location type by its 32-character hexadecimal ID.</summary>
+        /// <param name="locationTypeId">The ID of the location type to update.</param>
+        /// <param name="request">The name, optional description and required parent/child flags.</param>
+        /// <param name="resultResponse">The error response when the ID, request or response is invalid.</param>
+        /// <returns>The updated location type, or null when the request fails.</returns>
+        public LocationTypeResponse UpdateLocationType(string locationTypeId, LocationTypeCreateRequest request,
+            out ResultResponse resultResponse)
+        {
+            if (locationTypeId == null || locationTypeId.Length != 32 ||
+                !Guid.TryParseExact(locationTypeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal location type ID is required.", nameof(locationTypeId)));
+                return null;
+            }
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.LocationTypes + "/" + Uri.EscapeDataString(locationTypeId);
+            using (var content = new StringContent(R4MeUtils.SerializeObjectToJson(request), Encoding.UTF8, "application/json"))
+            {
+                return GetJsonObjectFromAPI<LocationTypeResponse>(new GenericParameters(), endpoint,
+                    HttpMethodType.Put, content, false, out resultResponse, parseWithNewtonJson: true);
+            }
+        }
+
         /// <summary>Gets the server-selected page of unfiltered address book location types.</summary>
         /// <param name="resultResponse">The error response when the request fails.</param>
         /// <returns>The location types and their pagination metadata and links, or null when the request fails.</returns>
@@ -993,41 +1022,31 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Customer Listing
+        #region Order History
 
-        /// <summary>Retrieves a customer page while retaining the complete customer JSON rows.</summary>
-        /// <param name="parameters">Optional page settings; null sends an empty object and uses server defaults.</param>
-        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
-        /// <returns>The customer items envelope for the requested server page.</returns>
-        public CustomerListResponse ListCustomers(CustomerListParameters parameters, out ResultResponse resultResponse)
+        /// <summary>Gets the V5 history of an order, preserving the complete response object.</summary>
+        /// <param name="options">Optional identifiers. Null omits all identifiers; the API validates their combination.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetOrderHistory(OrderHistoryOptions options, out ResultResponse resultResponse)
         {
-            resultResponse = null;
-            if (parameters != null &&
-                ((parameters.Page.HasValue && parameters.Page.Value < 1) ||
-                 (parameters.PerPage.HasValue && (parameters.PerPage.Value < 1 || parameters.PerPage.Value > 500))))
+            var parameters = new GenericParameters();
+            if (options != null)
             {
-                resultResponse = BuildErrorResponse(new ArgumentException(
-                    "Page must be at least 1 and PerPage must be between 1 and 500."));
-                return null;
+                if (options.OrderId.HasValue)
+                    parameters.ParametersCollection.Add("order_id", options.OrderId.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.OrderUuid != null) parameters.ParametersCollection.Add("order_uuid", options.OrderUuid);
+                if (options.TrackingNumber != null) parameters.ParametersCollection.Add("tracking_number", options.TrackingNumber);
             }
 
-            var body = new JObject();
-            if (parameters?.Page != null) body["page"] = parameters.Page.Value;
-            if (parameters?.PerPage != null) body["per_page"] = parameters.PerPage.Value;
-
-            string json;
-            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
-            {
-                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.CustomerList,
-                    HttpMethodType.Post, content, true, out resultResponse);
-            }
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettingsV5.OrdersHistory,
+                HttpMethodType.Get, out resultResponse);
             if (json == null) return null;
 
             try
             {
-                return JsonConvert.DeserializeObject<CustomerListResponse>(json, new JsonSerializerSettings
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
                 {
-                    ContractResolver = new DataContractResolver(),
                     DateParseHandling = DateParseHandling.None,
                     FloatParseHandling = FloatParseHandling.Decimal
                 });
@@ -1366,6 +1385,90 @@ namespace Route4MeSDK
                 out resultResponse);
 
             return response;
+        }
+
+        #endregion
+
+        #region Customer Listing
+
+        /// <summary>Retrieves a customer page while retaining the complete customer JSON rows.</summary>
+        /// <param name="parameters">Optional page settings; null sends an empty object and uses server defaults.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>The customer items envelope for the requested server page.</returns>
+        public CustomerListResponse ListCustomers(CustomerListParameters parameters, out ResultResponse resultResponse)
+        {
+            resultResponse = null;
+            if (parameters != null &&
+                ((parameters.Page.HasValue && parameters.Page.Value < 1) ||
+                 (parameters.PerPage.HasValue && (parameters.PerPage.Value < 1 || parameters.PerPage.Value > 500))))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Page must be at least 1 and PerPage must be between 1 and 500."));
+                return null;
+            }
+
+            var body = new JObject();
+            if (parameters?.Page != null) body["page"] = parameters.Page.Value;
+            if (parameters?.PerPage != null) body["per_page"] = parameters.PerPage.Value;
+
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.CustomerList,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<CustomerListResponse>(json, new JsonSerializerSettings
+                {
+                    ContractResolver = new DataContractResolver(),
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Customers
+
+        /// <summary>Gets a V5 customer by its 32-character hexadecimal ID.</summary>
+        /// <param name="customerId">The customer ID returned by the API.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete customer JSON object, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetCustomerById(string customerId, out ResultResponse resultResponse)
+        {
+            if (customerId == null || customerId.Length != 32 || !Guid.TryParseExact(customerId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal customer ID is required.", nameof(customerId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Customers + "/" + Uri.EscapeDataString(customerId);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
         }
 
         #endregion
