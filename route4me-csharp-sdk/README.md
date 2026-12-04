@@ -630,6 +630,18 @@ if (error == null && connections != null)
 
 Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
 
+### Read one vehicle from the legacy telematics gateway
+
+`Route4MeManager.GetTelematicsGatewayVehicleInfo` uses the [official bodyless GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_telematics_vehicle.bat) at `https://production-api-telematics.route4me.com/api/info/vehicle/{vehicleId}`. Supply the gateway `apiToken` from secure application configuration and an existing gateway vehicle ID. Authentication uses only `api_token`; the manager's Route4Me API key is not sent.
+
+```csharp
+var vehicleInfo = route4Me.GetTelematicsGatewayVehicleInfo(apiToken, vehicleId, out var error);
+if (string.IsNullOrEmpty(error) && vehicleInfo != null)
+    Console.WriteLine("Vehicle information received.");
+```
+
+The returned `JObject` retains the gateway's mixed field types, nullable vehicle details, coordinates, timestamps, nested `custom_data` and `vin_data`, and additional fields. Date-like strings stay strings. IDs and tokens are escaped separately; blank values and dot-segment IDs fail before transport. Request and parsing failures return null with a credential-free error message. Empty or JSON-null responses return null with an empty error string. Existing V5 vehicle reads and SwaggerHub constants retain their current behavior.
+
 ### Read vehicle locations from the legacy telematics gateway
 
 `Route4MeManager.GetTelematicsGatewayVehicleLocations` calls the [official gateway request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/Telematics%20Calls/get_telematics_vehicles_locations.bat): `GET https://production-api-telematics.route4me.com/api/connections/{connectionToken}/vehicles/locations`. Supply the separate gateway `apiToken` and `connectionToken` from your secure application configuration. This request uses only `api_token` authentication; it does not send the manager's Route4Me API key.
