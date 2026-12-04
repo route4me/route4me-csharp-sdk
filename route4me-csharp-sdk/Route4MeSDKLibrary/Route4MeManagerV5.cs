@@ -1493,6 +1493,25 @@ namespace Route4MeSDK
                 parseWithNewtonJson: true);
         }
 
+        /// <summary>Sets the specified routes to planned status.</summary>
+        /// <param name="routeIds">Route IDs to include in the JSON body. The array is not modified.</param>
+        /// <param name="resultResponse">The error response when the array is null or the request fails.</param>
+        /// <returns>The status collection, or null on failure or a JSON null response.</returns>
+        public PlannedRouteStatusResponse SetPlannedRouteStatus(string[] routeIds, out ResultResponse resultResponse)
+        {
+            if (routeIds == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(routeIds)));
+                return null;
+            }
+
+            var body = new JObject { ["route_ids"] = new JArray(routeIds) };
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                return GetJsonObjectFromAPI<PlannedRouteStatusResponse>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.PlannedRouteStatus, HttpMethodType.Post, content,
+                    false, out resultResponse, parseWithNewtonJson: true);
+        }
+
         /// <summary>Gets the current status of a route.</summary>
         /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
         /// <param name="resultResponse">The error response when the request fails.</param>
