@@ -2163,8 +2163,32 @@ namespace Route4MeSDK
         /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
         public JObject GetDriverReviewSettingsByMember(out ResultResponse resultResponse)
         {
-            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + "/settings/get-by-member";
-            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            return ReadDriverReviewSettings(new GenericParameters(), "/settings/get-by-member", out resultResponse);
+        }
+
+        /// <summary>Gets driver review settings for a tracking number.</summary>
+        /// <param name="trackingNumber">The tracking number associated with the delivery.</param>
+        /// <param name="resultResponse">The error response when the input, HTTP request or response is invalid.</param>
+        /// <returns>The complete settings response, including its data object.</returns>
+        public JObject GetDriverReviewSettingsByTrackingNumber(string trackingNumber, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(trackingNumber))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A tracking number is required.", nameof(trackingNumber)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("tracking_number", trackingNumber);
+            return ReadDriverReviewSettings(parameters, "/settings/get", out resultResponse);
+        }
+
+        private JObject ReadDriverReviewSettings(GenericParameters parameters, string settingsPath,
+            out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.DriverReview + settingsPath;
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out resultResponse);
             if (json == null) return null;
 
             try
