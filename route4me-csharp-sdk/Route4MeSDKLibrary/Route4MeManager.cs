@@ -4317,6 +4317,30 @@ namespace Route4MeSDK
                 "Legacy telematics gateway returned invalid vehicle information JSON.", out errorString);
         }
 
+        /// <summary>Gets a vehicle's tracking points from the legacy telematics gateway.</summary>
+        /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
+        /// <param name="vehicleId">The vehicle ID, encoded as a single path segment.</param>
+        /// <param name="errorString">An empty string on success; otherwise a credential-free error description.</param>
+        /// <returns>The complete tracking rows, including timestamps, coordinates, speed and additional fields.</returns>
+        public JObject[] GetTelematicsGatewayVehicleTrack(string apiToken, string vehicleId, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(apiToken))
+            {
+                errorString = "A telematics gateway API token is required.";
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(vehicleId) || vehicleId == "." || vehicleId == "..")
+            {
+                errorString = "A telematics vehicle ID other than a dot segment is required.";
+                return null;
+            }
+
+            return GetTelematicsGatewayJson<JObject[]>(
+                () => new Uri(R4MEInfrastructureSettings.TelematicsGatewayVehicleInfo + "/" +
+                    Uri.EscapeDataString(vehicleId) + "/track?api_token=" + Uri.EscapeDataString(apiToken)),
+                "Legacy telematics gateway returned invalid vehicle tracking JSON.", out errorString);
+        }
+
         /// <summary>Gets vehicle locations for a connection from the legacy telematics gateway.</summary>
         /// <param name="apiToken">The gateway API token, separate from the manager's Route4Me API key.</param>
         /// <param name="connectionToken">The connection token, encoded as a single path segment.</param>
