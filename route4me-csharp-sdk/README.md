@@ -354,6 +354,18 @@ var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5
 
 For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
 
+### Delete a route's schedule assignment
+
+`DeleteRouteSchedule` sends the [official bodyless DELETE request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/delete_route_schedule.sh) to `/modules/api/v5.0/recurring-routes/route-schedules/{route_id}`, using the manager's API key. Choose a route in your test account whose schedule assignment you intend to remove:
+
+```csharp
+var result = route4MeV5.DeleteRouteSchedule(routeId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Schedule deletion response received.");
+```
+
+The complete `JObject` preserves the returned `status`, optional status metadata and additional fields. A returned false status stays false. Empty or JSON-null responses return null without a synthesized success value; invalid route IDs and request or parsing failures set `error`.
+
 ### Preview a route's recurring schedule
 
 `Route4MeManagerV5.GetRouteSchedulePreview` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}/preview` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule_preview.sh), with `start` and `end` in the query and the manager's API key:
@@ -684,6 +696,18 @@ The complete `JObject[]` retains the [published response](https://github.com/rou
 
 This is the legacy gateway connection read. The production V5 `ListTelematicsConnections` and `GetVehicleLocations` operations keep their existing hosts, authentication and response models. Normal HTTPS certificate validation remains enabled.
 
+### List connection accounts from the legacy telematics gateway
+
+`Route4MeManager.ListTelematicsGatewayConnections` sends the [official bodyless GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/show_telematic_connections_accounts.bat) to `https://production-api-telematics.route4me.com/api/connections`. Supply the gateway token from secure application configuration. The request uses only `api_token`, with no filters or pagination parameters.
+
+```csharp
+var connections = route4Me.ListTelematicsGatewayConnections(apiToken, out var error);
+if (string.IsNullOrEmpty(error) && connections != null)
+    Console.WriteLine($"Gateway connection rows returned: {connections.Length}");
+```
+
+The complete `JObject[]` preserves the published connection fields, their mixed value types, nullable attributes, account details and additional metadata. Date-like strings stay strings. Empty arrays remain empty; empty or JSON-null responses return null with an empty error string. Failures return null and a credential-free error description. The example prints only the row count. Historical V4 and SwaggerHub methods, the production V5 list, and connection-specific location reads retain their existing behavior.
+
 ### Read errors from the legacy telematics gateway
 
 `Route4MeManager.GetTelematicsGatewayErrors` reads `GET /api/errors` from the legacy telematics gateway. Supply the gateway token from your application configuration. `page` and `limit` are optional query values. [Published gateway error request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/telematic_connections_errors.bat).
@@ -926,6 +950,22 @@ if (string.IsNullOrEmpty(error) && updates?["data"] is Newtonsoft.Json.Linq.JArr
 ```
 
 The full response is retained, including the [published `data` rows](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/OrdersUpdatesResponse.cs) with `order_id`, `updated_timestamp` and `EXT_FIELD_custom_data`. String timestamps stay strings, and additional or nested custom data is preserved. The 64-bit input is formatted independently of culture and sent without local range restrictions; the API validates it. Request and parsing failures return null with an error. An empty response or JSON null returns null with an empty error string.
+
+### List vehicles from the legacy telematics gateway
+
+`Route4MeManager.ListTelematicsGatewayVehicles` reads the vehicle inventory with `GET https://production-api-telematics.route4me.com/api/info/vehicles`, following the [official request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_telematics_vehicles.bat). Supply the gateway token from your secure application configuration. The request sends only `api_token`, with no body or additional query options.
+
+```csharp
+var vehicles = route4Me.ListTelematicsGatewayVehicles(apiToken, out var error);
+if (string.IsNullOrEmpty(error) && vehicles != null)
+    Console.WriteLine($"Gateway vehicle rows returned: {vehicles.Length}");
+else
+    Console.WriteLine("Gateway vehicle inventory was not returned.");
+```
+
+The complete `JObject[]` retains the [published vehicle rows](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_telematics_vehicles_RESPONSE.json), including identifiers, aliases, coordinates, nullable attributes, timestamps and additional fields. Numeric and string values retain their JSON types. Empty arrays stay empty; empty or JSON-null responses return null with an empty error string. Failures return null and a description that excludes credentials, request URLs and response bodies. The example prints only the returned row count.
+
+This inventory read is separate from connection-specific vehicle locations, single-vehicle lookup and the production V5 vehicle APIs. Existing gateway methods, timeout settings and normal HTTPS validation remain unchanged.
 
 ### Run the legacy activity feed examples
 
