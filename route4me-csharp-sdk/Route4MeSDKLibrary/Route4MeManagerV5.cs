@@ -2842,6 +2842,37 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Vehicle Capacity Profiles
+
+        /// <summary>Gets a vehicle capacity profile by its integer ID.</summary>
+        /// <param name="vehicleCapacityProfileId">The capacity profile ID, validated by the API.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete capacity profile JSON response without reshaping its fields or envelope.</returns>
+        public JObject GetVehicleCapacityProfileById(long vehicleCapacityProfileId, out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.VehicleCapacityProfiles + "/" +
+                vehicleCapacityProfileId.ToString(CultureInfo.InvariantCulture);
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Vehicles
 
         /// <summary>
