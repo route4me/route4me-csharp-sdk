@@ -902,6 +902,18 @@ if (error == null && users != null)
 
 Explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. Each supplied 32-character hexadecimal facility ID is sent as a separate `facility_ids` value. An empty facility ID array omits the filter. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Validation, request and parsing failures return null and set `error`. An empty response array remains empty. JSON null or an empty response returns null without an error.
 
+### List one page of notes for a route
+
+`Route4MeManagerV5.GetNotesByRoute` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_notes_by_route.sh) to `/modules/api/v5.0/notes/route/{route_id}`, with the manager's API key and any supplied `page` and `per_page` query values:
+
+```csharp
+var notes = route4MeV5.GetNotesByRoute(routeId, 1, 100, out var error);
+if (error == null && notes?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Notes returned in this page: {rows.Count}");
+```
+
+Pass the route ID without URL escaping. Each pagination argument may be null to leave it unset; supplied values must be at least one. The method makes one request and does not fetch further pages. The complete `JObject` retains the [published collection envelope](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Notes/RouteNoteCollection.cs): `data`, `total`, `current_page`, `last_page` and `per_page`, including additional fields and nested note values. Date-like strings remain strings. Empty or JSON-null responses return null without an error; invalid input, request failures and malformed JSON return null and set `error`.
+
 ### Read a V5 route note
 
 `Route4MeManagerV5.GetNote` uses the [published V5 note request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_note.sh) to read one note by its numeric ID. The response keeps the full note, including any additional fields.
@@ -921,6 +933,21 @@ var settings = route4MeV5.GetDriverReviewSettingsByTrackingNumber(trackingNumber
 if (error == null && settings?["data"] != null)
     Console.WriteLine("Driver review settings were returned.");
 ```
+
+### List driver reviews with complete pagination
+
+`Route4MeManagerV5.ListDriverReviews` sends the [published GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/get_drivers_review_list.sh) to `/modules/api/v5.0/driver-reviews` and returns the full `JObject`, including `data`, `simple_pagination`, `total` and additional fields:
+
+```csharp
+var reviews = route4MeV5.ListDriverReviews(new Route4MeSDK.QueryTypes.V5.DriverReviewListOptions
+{
+    Page = 1, PerPage = 10, Start = "2026-12-01", End = "2026-12-03"
+}, out var error);
+if (error == null && reviews?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Review rows returned: {rows.Count}");
+```
+
+The four optional controls are `page`, `per_page`, `start` and `end`. Null options or properties omit them; supplied numeric values and empty date strings are sent unchanged for API validation. The method reads one response without following pagination links. Numeric, string and null pagination values are retained as supplied, and date-like strings remain strings. JSON null or an empty response returns null without an error; HTTP or parsing failures return null and populate `error`. The existing `GetDriverReviewList` method, its typed models and its query behavior remain unchanged.
 
 ### Read driver review settings for the authenticated member
 
@@ -1012,6 +1039,26 @@ if (error == null && copies != null)
 Supply existing IDs from your account and a route date as `YYYY-MM-DD`. Values are sent unchanged in the JSON body; null fields are omitted, while empty strings remain for server validation. The manager's API key is sent in the query. This read does not create copies or alter a schedule.
 
 The returned `JObject` retains the [published response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleCopiesResponse.cs): `parent_route_id` and `scheduled_routes` rows containing `schedule_uid`, `child_route_id` and `route_date`, plus any additional fields. Empty arrays, nulls and date strings keep their meanings. Empty or JSON-null responses return null; request and parsing failures set `error`.
+
+### List a page of proof-of-delivery workflows
+
+`Route4MeManagerV5.GetPodWorkflows` makes one bodyless GET to `/modules/api/v5.0/workflows`, matching the [official list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/PodWorkflows/list_pod_workflows.sh):
+
+```csharp
+var options = new Route4MeSDK.QueryTypes.V5.PodWorkflowListOptions
+{
+    PerPage = 10,
+    SearchQuery = "Example delivery",
+    OrderBy = new[] { new[] { "title", "asc" } }
+};
+var page = route4MeV5.GetPodWorkflows(options, out var error);
+if (error == null && page?["data"] is Newtonsoft.Json.Linq.JArray workflows)
+    Console.WriteLine($"Workflows returned: {workflows.Count}");
+```
+
+The optional query fields are `per_page`, `cursor`, `search_query` and indexed `order_by` field/direction pairs, as published by the [PHP list method](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/PodWorkflows/PodWorkflows.php#L65) and [Node request](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/proof-of-delivery-workflow.js#L82). Pass null options to omit them and use server defaults. Explicit empty cursor/search values and supplied integer page sizes remain intact; sorting pairs preserve their order.
+
+The full `JObject` retains `data`, `next_page_cursor`, `total_items_count`, nested actions and additional fields. Date-like strings remain strings. To request another page, explicitly pass the returned cursor as `Cursor`; this method never fetches it automatically. Empty or JSON-null responses return null without an error; request or JSON failures populate `error`. This read does not change workflows.
 
 ### Read a proof-of-delivery workflow
 
