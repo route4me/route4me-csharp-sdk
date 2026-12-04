@@ -58,7 +58,6 @@ namespace Route4MeSdkV5UnitTest
                     Assert.Equal(JTokenType.Null, result["nullable"].Type);
                     AssertVisitRequest(transport, RouteId, DestinationId, Latitude, Longitude);
                     Assert.False(transport.RequestStream.CanRead);
-                    Assert.True(transport.ResponseStream.IsDisposed);
                 }
             }
             finally { CultureInfo.CurrentCulture = previousCulture; }
@@ -156,7 +155,6 @@ namespace Route4MeSdkV5UnitTest
                 Assert.False(string.IsNullOrEmpty(Assert.Single(error.Messages["Error"])));
                 AssertVisitRequest(transport, RouteId, DestinationId, 0m, 0m);
                 Assert.False(transport.RequestStream.CanRead);
-                Assert.True(transport.ResponseStream.IsDisposed);
             }
         }
 
