@@ -2555,6 +2555,27 @@ namespace Route4MeSDK
 
         #region Facilities
 
+        /// <summary>Lists facilities with optional search and pagination.</summary>
+        /// <param name="options">Optional search text, page number and page size.</param>
+        /// <param name="resultResponse">The error response when the request fails or JSON is invalid.</param>
+        /// <returns>The complete facility collection, including its pagination information.</returns>
+        public JObject GetFacilities(FacilityListOptions options, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (options != null)
+            {
+                if (options.SearchQuery != null) request.ParametersCollection.Add("search_query", options.SearchQuery);
+                if (options.Page.HasValue)
+                    request.ParametersCollection.Add("page", options.Page.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.PerPage.HasValue)
+                    request.ParametersCollection.Add("per_page", options.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.Facilities, HttpMethodType.Get,
+                out resultResponse);
+            return ReadFacilityResponse(json, ref resultResponse);
+        }
+
         /// <summary>Gets a facility by its 32-character hexadecimal ID.</summary>
         /// <param name="facilityId">The facility ID returned by the API.</param>
         /// <param name="resultResponse">The error response when the ID is invalid, the request fails or JSON is invalid.</param>
@@ -2570,6 +2591,11 @@ namespace Route4MeSDK
 
             var endpoint = R4MEInfrastructureSettingsV5.Facilities + "/" + Uri.EscapeDataString(facilityId);
             var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get, out resultResponse);
+            return ReadFacilityResponse(json, ref resultResponse);
+        }
+
+        private static JObject ReadFacilityResponse(string json, ref ResultResponse resultResponse)
+        {
             if (json == null) return null;
 
             try

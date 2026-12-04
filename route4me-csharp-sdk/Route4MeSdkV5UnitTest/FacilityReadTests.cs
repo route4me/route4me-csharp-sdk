@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Specialized;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -10,6 +11,7 @@ using System.Web;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Route4MeSDK;
+using Route4MeSDK.QueryTypes.V5;
 using Route4MeSDKLibrary;
 using Xunit;
 
@@ -135,6 +137,102 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Fact]
+        public void ListsFacilitiesWithSearchAndPagination()
+        {
+            const string search = "Café + East & West";
+            const string payload = "{\"data\":[{\"facility_id\":\"0123456789ABCDEF0123456789ABCDEF\"," +
+                "\"facility_alias\":\"East depot\",\"custom_data\":{\"created\":\"2025-05-01T12:30:00Z\"}}]," +
+                "\"total\":2147483650,\"meta\":{\"current_page\":2,\"per_page\":15}," +
+                "\"links\":{\"next\":null},\"future_field\":[false,0,null]}";
+            using (var transport = new FacilityTransport(payload))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var result = manager.GetFacilities(new FacilityListOptions
+                {
+                    SearchQuery = search,
+                    Page = 2,
+                    PerPage = 15
+                }, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(ParseJson(payload), result));
+                Assert.Equal(2147483650L, result["total"].Value<long>());
+                Assert.Equal(JTokenType.String, result["data"][0]["custom_data"]["created"].Type);
+                var query = AssertFacilityRequest(transport, "/modules/api/v5.0/facilities");
+                Assert.Equal(4, query.Count);
+                Assert.Equal(search, query["search_query"]);
+                Assert.Equal("2", query["page"]);
+                Assert.Equal("15", query["per_page"]);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UnsetListOptionsUseTheServerDefaults(bool useNull)
+        {
+            using (var transport = new FacilityTransport("{\"data\":[],\"total\":0}"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var result = manager.GetFacilities(useNull ? null : new FacilityListOptions(), out var error);
+
+                Assert.Null(error);
+                Assert.Empty((JArray)result["data"]);
+                Assert.Single(AssertFacilityRequest(transport, "/modules/api/v5.0/facilities").AllKeys);
+            }
+        }
+
+        [Fact]
+        public void ExplicitListOptionsArePassedThroughForServerValidation()
+        {
+            using (var transport = new FacilityTransport("{}"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                manager.GetFacilities(new FacilityListOptions { SearchQuery = "", Page = 0, PerPage = 0 }, out var error);
+
+                Assert.Null(error);
+                var query = AssertFacilityRequest(transport, "/modules/api/v5.0/facilities");
+                Assert.Equal("", query["search_query"]);
+                Assert.Equal("0", query["page"]);
+                Assert.Equal("0", query["per_page"]);
+            }
+        }
+
+        [Theory]
+        [InlineData("{\"data\":[],\"total\":0,\"links\":null}")]
+        [InlineData("{}")]
+        [InlineData("null")]
+        public void ListPreservesEmptyMissingAndNullResponses(string json)
+        {
+            using (var transport = new FacilityTransport(json))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var result = manager.GetFacilities(null, out var error);
+
+                Assert.Null(error);
+                if (json == "null") Assert.Null(result);
+                else Assert.True(JToken.DeepEquals(ParseJson(json), result));
+            }
+        }
+
+        [Theory]
+        [InlineData("validation")]
+        [InlineData("transport")]
+        [InlineData("malformed")]
+        public void ListFailuresUseTheExistingSdkErrorFormat(string failure)
+        {
+            using (var transport = new FacilityTransport(failure == "malformed" ? "{" : "{}", failure))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                Assert.Null(manager.GetFacilities(null, out var error));
+                Assert.NotNull(error);
+                Assert.False(error.Status);
+                Assert.False(string.IsNullOrEmpty(Assert.Single(error.Messages["Error"])));
+                AssertFacilityRequest(transport, "/modules/api/v5.0/facilities");
+            }
+        }
+
         private static JToken ParseJson(string json)
         {
             using (var text = new StringReader(json))
@@ -147,16 +245,22 @@ namespace Route4MeSdkV5UnitTest
 
         private static void AssertRequest(FacilityTransport transport, string id)
         {
+            var query = AssertFacilityRequest(transport, "/modules/api/v5.0/facilities/" + id);
+            Assert.Single(query.AllKeys);
+        }
+
+        private static NameValueCollection AssertFacilityRequest(FacilityTransport transport, string path)
+        {
             Assert.Equal(1, transport.AcquireCount);
             Assert.Equal(1, transport.RequestCount);
             Assert.Equal("https://wh.route4me.com", transport.Authority);
             Assert.Equal(HttpMethod.Get, transport.Method);
-            Assert.Equal("/modules/api/v5.0/facilities/" + id, transport.Uri.AbsolutePath);
+            Assert.Equal(path, transport.Uri.AbsolutePath);
             Assert.Equal(string.Empty, transport.Uri.Fragment);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query);
-            Assert.Equal(1, query.Count);
             Assert.Equal("fixture-key", query["api_key"]);
             Assert.False(transport.HasBody);
+            return query;
         }
 
         private sealed class FacilityTransport : HttpMessageHandler

@@ -335,6 +335,22 @@ For retrieval or deletion, replace `42` with the ID of a test vehicle profile. T
 
 The listing example requests the first page of ten profiles from the [current vehicle-profile listing endpoint](https://integrate.route4me.com/reference/list-vehicle-profiles). It prints the pagination summary and each profile's ID and name, and handles empty results and request failures. It does not change any profiles.
 
+### List facilities
+
+`Route4MeManagerV5.GetFacilities` accepts search text, a page number, and a page size. The returned object includes `data`, `total`, `meta`, and `links` when supplied by the server. [API reference](https://integrate.route4me.com/reference/list-facilities).
+
+```csharp
+var facilities = route4MeV5.GetFacilities(new Route4MeSDK.QueryTypes.V5.FacilityListOptions
+{
+    SearchQuery = "Warehouse",
+    Page = 1,
+    PerPage = 25
+}, out var error);
+if (facilities?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    foreach (var facility in rows)
+        Console.WriteLine(facility["facility_alias"]);
+```
+
 ### Retrieve a facility by ID
 
 `Route4MeManagerV5.GetFacility` uses the [documented facility lookup](https://integrate.route4me.com/reference/get-facility) at `GET /modules/api/v5.0/facilities/{facility_id}`.
