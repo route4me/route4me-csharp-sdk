@@ -1262,6 +1262,26 @@ if (profile != null)
 
 Replace the sample ID with an existing profile ID, passed without URL escaping. The returned `JObject` retains the complete response: the documented bare resource or an existing `data` envelope, including nested settings and additional fields. Date-like strings remain strings. The method does not unwrap the response. Missing IDs, dot-segment IDs, request failures and invalid JSON return `null` and set `error`; a JSON `null` or empty response returns `null` without an error.
 
+### Create an optimization profile
+
+`Route4MeManagerV5.CreateOptimizationProfile` sends the [documented JSON POST](https://integrate.route4me.com/reference/create-optimization-profile.md) to `/modules/api/v5.0/optimization-profiles` with the manager's API key in the query. This creates configuration in the account; use a test account when trying the example.
+
+```csharp
+var profile = new Newtonsoft.Json.Linq.JObject
+{
+    ["profile_name"] = "Test delivery profile",
+    ["is_default"] = false,
+    ["ignore_time_windows"] = false,
+    ["max_distance"] = 0,
+    ["vehicle_id"] = Newtonsoft.Json.Linq.JValue.CreateNull()
+};
+var result = route4MeV5.CreateOptimizationProfile(profile, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Optimization profile creation response received.");
+```
+
+A nonempty string `profile_name` is required. Supplied names and other settings are sent unchanged, including explicit false, zero, null and nested values; the service validates detailed settings. The caller's object is not modified. The complete `JObject` retains the current documented bare resource or an older `data` envelope without unwrapping it. Date-like strings remain strings. Empty or JSON-null responses return null without an error; validation, request and parsing failures return null and set `error`. The existing POST transport retains its five-minute timeout, and existing profile operations keep their behavior.
+
 ### Update an optimization profile
 
 `Route4MeManagerV5.UpdateOptimizationProfile` sends the [documented profile write payload](https://integrate.route4me.com/reference/update-optimization-profile) to `PUT /modules/api/v5.0/optimization-profiles/{optimization_profile_id}`. Supply the existing profile ID and the required string `profile_name`:
