@@ -122,6 +122,7 @@
 
         public const string AccountProfile = MainHost + "/profile-api";
         public const string Facilities = MainHost + "/facilities";
+        public const string Customers = MainHost + "/customers";
 
         public const string RouteDestinations = MainHost + "/route-destinations";
         public const string RouteDestinationsColumns = MainHost + "/route-destinations/columns";
