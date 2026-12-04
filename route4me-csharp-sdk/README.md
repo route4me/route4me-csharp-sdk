@@ -115,6 +115,20 @@ On Windows, Linux and macOS with .NET Core 3.1 or modern .NET, the shared client
 The .NET Core 3.1 native-handler opt-out is respected. Mobile, browser, unrecognized platforms and platforms that report no `SocketsHttpHandler` support keep their default HTTP handler. Building the library from source continues to work with the .NET Core 3.1 SDK.
 
 
+### Search optimization profiles
+
+`Route4MeManagerV5.SearchOptimizationProfiles` sends the [documented GET request](https://integrate.route4me.com/reference/list-optimization-profiles) to `/modules/api/v5.0/optimization-profiles` with an `application/json` body containing `query_search`. The manager's API key remains a query parameter:
+
+```csharp
+var profiles = route4MeV5.SearchOptimizationProfiles("Test profile", out var error);
+if (error == null && profiles?["items"] is Newtonsoft.Json.Linq.JArray items)
+    Console.WriteLine($"Matching profiles returned: {items.Count}");
+```
+
+Pass null to send an empty object with `query_search` omitted; an empty string is sent explicitly. The response retains the complete JSON object, including profile rows, additional fields, nulls and date-like strings. Empty or JSON-null responses return null without an error. HTTP, transport and parsing failures return null and set `error`. This method makes one request, uses the existing GET client timeout, and disposes its request and response. It adds no paging controls or alternate endpoint. The existing `GetOptimizationProfiles` method continues to send its bodyless request.
+
+This operation requires an HTTP handler that supports GET request bodies. The [.NET Framework HTTP handler](https://github.com/microsoft/referencesource/blob/main/System/net/System/Net/Http/HttpClientHandler.cs) uses `HttpWebRequest`, which rejects GET bodies; this method returns an error on that runtime. The bodyless list remains available there.
+
 ### List optimization profiles
 
 `Route4MeManagerV5.GetOptimizationProfiles` sends the default, bodyless `GET /modules/api/v5.0/optimization-profiles` request from the [current list contract](https://integrate.route4me.com/reference/list-optimization-profiles). It uses the manager's API key and leaves filtering and defaults to the service.
