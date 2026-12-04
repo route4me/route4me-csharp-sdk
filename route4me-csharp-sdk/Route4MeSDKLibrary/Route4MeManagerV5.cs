@@ -2195,6 +2195,25 @@ namespace Route4MeSDK
 
         #region Route Notes
 
+        /// <summary>Creates a V5 route note using the supplied JSON fields.</summary>
+        /// <param name="note">The note object, normally including route_id and strNoteContents.</param>
+        /// <param name="resultResponse">The error response if the request or response is invalid.</param>
+        /// <returns>The complete created note object, or null for an empty or JSON-null response.</returns>
+        public JObject CreateNote(JObject note, out ResultResponse resultResponse)
+        {
+            if (note == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(note)));
+                return null;
+            }
+
+            using (var content = new StringContent(note.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                return ReadRouteNoteResponse(R4MEInfrastructureSettingsV5.Notes, HttpMethodType.Post,
+                    content, out resultResponse);
+            }
+        }
+
         /// <summary>Gets a V5 route note by its numeric ID.</summary>
         /// <param name="noteId">The numeric ID of the note.</param>
         /// <param name="resultResponse">The error response when the request fails or the JSON is invalid.</param>
@@ -4017,6 +4036,68 @@ namespace Route4MeSDK
             try
             {
                 return JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region POD Workflow Creation and Update
+
+        /// <summary>Creates a proof-of-delivery workflow from the supplied JSON object.</summary>
+        /// <param name="workflow">The workflow fields, sent without adding or removing values.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including the data envelope when supplied.</returns>
+        public JObject CreatePodWorkflow(JObject workflow, out ResultResponse resultResponse)
+        {
+            return SendPodWorkflow(workflow, R4MEInfrastructureSettingsV5.PodWorkflows,
+                HttpMethodType.Post, out resultResponse);
+        }
+
+        /// <summary>Updates a proof-of-delivery workflow identified by its returned workflow GUID.</summary>
+        /// <param name="workflowGuid">A nonempty workflow GUID, encoded as one path segment.</param>
+        /// <param name="workflow">The workflow fields, sent without adding or removing values.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including the data envelope when supplied.</returns>
+        public JObject UpdatePodWorkflow(string workflowGuid, JObject workflow, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(workflowGuid) || workflowGuid == "." || workflowGuid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A workflow GUID other than a dot segment is required.", nameof(workflowGuid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.PodWorkflows + "/" + Uri.EscapeDataString(workflowGuid);
+            return SendPodWorkflow(workflow, endpoint, HttpMethodType.Put, out resultResponse);
+        }
+
+        private JObject SendPodWorkflow(JObject workflow, string endpoint, HttpMethodType method,
+            out ResultResponse resultResponse)
+        {
+            if (workflow == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(workflow)));
+                return null;
+            }
+
+            string json;
+            using (var content = new StringContent(workflow.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, method, content, true,
+                    out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
                 {
                     DateParseHandling = DateParseHandling.None,
                     FloatParseHandling = FloatParseHandling.Decimal
