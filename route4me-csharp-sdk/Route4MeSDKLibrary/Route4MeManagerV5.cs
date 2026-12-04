@@ -603,6 +603,44 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Address Book Job Result
+
+        /// <summary>Reads the result of an asynchronous address-book job.</summary>
+        /// <param name="jobId">The opaque job ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
+        /// <returns>The complete job-result object without inferring a status from an empty response.</returns>
+        public JObject GetAddressBookJobResult(string jobId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(jobId) || jobId == "." || jobId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A job ID other than a dot segment is required.", nameof(jobId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.ContactsGetAsyncJobResult
+                .Replace("{job_id}", Uri.EscapeDataString(jobId));
+            var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
+                out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Address Book Batch Update
 
         /// <summary>Applies the supplied field changes to the specified address book contacts.</summary>
@@ -2492,6 +2530,56 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Update
+
+        /// <summary>Updates the schedule assignment for an existing route.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="changes">The JSON fields to send, such as schedule_uid, member_id and vehicle_id.</param>
+        /// <param name="resultResponse">The error response when the ID, payload, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including its data array and additional fields.</returns>
+        /// <remarks>Only supplied fields are sent. Explicit nulls and zero values are preserved.</remarks>
+        public JObject UpdateRouteSchedule(string routeId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes),
+                    "Route schedule changes are required."));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
+            var payload = changes.ToString(Formatting.None);
+            string json;
+            using (var content = new StringContent(payload, Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Put,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Preview
 
         /// <summary>Gets a route schedule preview for the supplied date window.</summary>
@@ -2595,6 +2683,54 @@ namespace Route4MeSDK
             var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
             var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
                 out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Route Schedule Replacement
+
+        /// <summary>Replaces a route schedule using the supplied JSON body.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="replacement">The replacement payload. The published request encodes schedule as a JSON string.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete returned data envelope, or null on failure or an empty/null response.</returns>
+        public JObject ReplaceRouteSchedule(string routeId, JObject replacement, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+            if (replacement == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(replacement)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/replace/" + Uri.EscapeDataString(routeId);
+            string json;
+            using (var content = new StringContent(replacement.ToString(Formatting.None),
+                Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Put,
+                    content, true, out resultResponse);
+            }
             if (json == null) return null;
 
             try
