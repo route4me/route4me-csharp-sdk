@@ -863,6 +863,22 @@ if (string.IsNullOrEmpty(error) && updates?["data"] is Newtonsoft.Json.Linq.JArr
 
 The full response is retained, including the [published `data` rows](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/OrdersUpdatesResponse.cs) with `order_id`, `updated_timestamp` and `EXT_FIELD_custom_data`. String timestamps stay strings, and additional or nested custom data is preserved. The 64-bit input is formatted independently of culture and sent without local range restrictions; the API validates it. Request and parsing failures return null with an error. An empty response or JSON null returns null with an empty error string.
 
+### List vehicles from the legacy telematics gateway
+
+`Route4MeManager.ListTelematicsGatewayVehicles` reads the vehicle inventory with `GET https://production-api-telematics.route4me.com/api/info/vehicles`, following the [official request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_telematics_vehicles.bat). Supply the gateway token from your secure application configuration. The request sends only `api_token`, with no body or additional query options.
+
+```csharp
+var vehicles = route4Me.ListTelematicsGatewayVehicles(apiToken, out var error);
+if (string.IsNullOrEmpty(error) && vehicles != null)
+    Console.WriteLine($"Gateway vehicle rows returned: {vehicles.Length}");
+else
+    Console.WriteLine("Gateway vehicle inventory was not returned.");
+```
+
+The complete `JObject[]` retains the [published vehicle rows](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_telematics_vehicles_RESPONSE.json), including identifiers, aliases, coordinates, nullable attributes, timestamps and additional fields. Numeric and string values retain their JSON types. Empty arrays stay empty; empty or JSON-null responses return null with an empty error string. Failures return null and a description that excludes credentials, request URLs and response bodies. The example prints only the returned row count.
+
+This inventory read is separate from connection-specific vehicle locations, single-vehicle lookup and the production V5 vehicle APIs. Existing gateway methods, timeout settings and normal HTTPS validation remain unchanged.
+
 ### Run the legacy activity feed examples
 
 The `Route4MeSDKTest` console project includes `GetActivityFeed` and `GetAnalytics` examples under `Examples/Activities`. Both SDK methods retrieve activity entries from `GET /api.v4/activity_feed.php`; `GetAnalytics` uses the same response type. The existing `GetActivities` example uses `/api/get_activities.php`.
