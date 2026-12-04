@@ -1066,6 +1066,18 @@ if (error == null && result != null)
 
 The ID is a `long`, and the API validates its allowed range. Supply only the fields to change; the method preserves omitted fields, explicit false, zero, null and nested JSON without modifying the caller's object. The [current reference](https://integrate.route4me.com/reference/update-user) describes a bare member object, while an [older published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/team-management.json) describes an array. The returned `JToken` retains the actual JSON shape and additional fields, with date-like strings unchanged. Empty responses return null; JSON null remains a JSON-null token. Invalid input, request failures and malformed JSON return null and set `error`. Avoid printing the member payload or returned account details.
 
+### Read a complete V5 team member
+
+`Route4MeManagerV5.GetTeamMemberByIdRaw` sends the [documented bodyless GET](https://integrate.route4me.com/reference/get-user) to `/modules/api/v5.0/team/users/{id}` with the manager's API key. Use an existing member ID from your account:
+
+```csharp
+var member = route4MeV5.GetTeamMemberByIdRaw(memberId, out var error);
+if (error == null && member != null)
+    Console.WriteLine("A member response was returned.");
+```
+
+The `long` ID is sent as an invariant integer; the API validates its range. The complete `JObject` preserves nullable values, nested fields, date-like strings and additional properties. In particular, the current reference declares `display_max_routes_future_days` as a nullable boolean, while the [published response example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/TeamManagement/get_userbyid_RESPONSE.json) supplies a number. This method retains either representation without conversion. The existing `GetTeamMemberById` method and its integer property remain unchanged. Empty or JSON-null responses return null without an error; request failures and invalid JSON return null and set `error`. Avoid printing the member payload or account details.
+
 ### Filter V5 team users
 
 `Route4MeManagerV5.ListTeamMembers` sends `GET /modules/api/v5.0/team/users` with optional `query`, `drivers_only`, `optimization_problem_id` and `facility_ids` filters. [Team-user list reference](https://integrate.route4me.com/reference/list-users).
