@@ -2242,6 +2242,46 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Driver Review Settings Upload
+
+        /// <summary>Uploads driver review settings using the published JSON POST request.</summary>
+        /// <param name="settings">The JSON settings to send unchanged. The API validates individual fields.</param>
+        /// <param name="resultResponse">The error response when the payload, request or JSON response is invalid.</param>
+        /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject UploadDriverReviewSettings(JObject settings, out ResultResponse resultResponse)
+        {
+            if (settings == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(settings)));
+                return null;
+            }
+
+            string json;
+            using (var content = new StringContent(settings.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.DriverReview + "/settings/upload",
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Driver Review
 
         /// <summary>Gets driver review settings for the member authenticated by the API key.</summary>
