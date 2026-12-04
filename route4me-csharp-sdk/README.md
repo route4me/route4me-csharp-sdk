@@ -937,6 +937,19 @@ if (error == null && settings != null)
 
 The returned `JObject` preserves the complete [bare settings response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember_RESPONSE.json), including additional fields and date-like strings. Request failures or invalid JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
 
+### Update a driver review with JSON PATCH
+
+`Route4MeManagerV5.PatchDriverReview` sends the [published PATCH request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/update_driver_review.sh) to `/modules/api/v5.0/driver-reviews/{rating_id}` with an `application/json` object. It changes an existing review; use an existing review from a test account:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject { ["review"] = "Updated test review" };
+var result = route4MeV5.PatchDriverReview(testReviewId, changes, out var error);
+if (error == null && result != null)
+    Console.WriteLine("A driver review response was returned.");
+```
+
+The [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/driver-reviews.json) defines the review ID as a string and describes `tracking_number`, `review` and `rating` without requiring individual fields. Supply the unescaped ID and a non-null JSON object; the API validates the fields. Supplied values, omitted fields and explicit nulls are preserved, and the caller's JSON is unchanged. The full response retains the bare review and additional fields; date-like strings remain strings. Empty or JSON-null responses return null without an error; failures return null and populate `error`. Existing `UpdateDriverReview` PUT/PATCH and `CreateDriverReview` behavior remains unchanged.
+
 ### Upload driver review settings as JSON
 
 `Route4MeManagerV5.UploadDriverReviewSettings` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/upload_driver_review_settings.sh) to `/modules/api/v5.0/driver-reviews/settings/upload`, with the manager's API key in the query. This updates account settings; use a test account when trying the example:
