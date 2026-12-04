@@ -2392,6 +2392,40 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Note Custom Types
+
+        /// <summary>Retrieves custom types through the notes API and retains the complete collection object.</summary>
+        /// <param name="resultResponse">The error response when the request or JSON response is invalid.</param>
+        /// <returns>The complete status, code and data envelope, or null for an empty or JSON-null response.</returns>
+        public JObject GetNoteCustomTypes(out ResultResponse resultResponse)
+        {
+            return ReadRouteNoteResponse(R4MEInfrastructureSettingsV5.Notes + "/custom-types",
+                HttpMethodType.Get, null, out resultResponse);
+        }
+
+        /// <summary>Creates a custom type through the notes API using the supplied JSON fields.</summary>
+        /// <param name="noteCustomType">The object containing note_custom_type, note_custom_type_values
+        /// and optionally note_custom_field_type. The API validates individual fields.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON response is invalid.</param>
+        /// <returns>The complete collection object without inferring success from its fields.</returns>
+        public JObject CreateNoteCustomType(JObject noteCustomType, out ResultResponse resultResponse)
+        {
+            if (noteCustomType == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(noteCustomType)));
+                return null;
+            }
+
+            using (var content = new StringContent(noteCustomType.ToString(Formatting.None),
+                Encoding.UTF8, "application/json"))
+            {
+                return ReadRouteNoteResponse(R4MEInfrastructureSettingsV5.Notes + "/custom-types",
+                    HttpMethodType.Post, content, out resultResponse);
+            }
+        }
+
+        #endregion
+
         #region Driver Review Settings Upload
 
         /// <summary>Uploads driver review settings using the published JSON POST request.</summary>
