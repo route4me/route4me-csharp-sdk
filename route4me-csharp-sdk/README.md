@@ -173,6 +173,18 @@ if (updated != null)
 
 Replace the ID, address and coordinates with the intended contact's values. Missing `address_1`, `cached_lat` or `cached_lng` properties are rejected locally; the API validates their values. Caller JSON is unchanged, including explicit false, zero, null and nested fields. The result is the complete contact JSON object, including facilities and additional fields. Failures return `null` and set `error`.
 
+### Queue an address-book export by selected areas
+
+`Route4MeManagerV5.ExportAddressBookContactsByAreas` sends the selected areas and any additional filter fields to the [published V5 export endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/export_addresses_by_areas.sh). Use a test-account area while trying the example.
+
+```csharp
+var queued = route4MeV5.ExportAddressBookContactsByAreas(selectedAreasFilter, out var error);
+if (error == null && queued != null)
+    Console.WriteLine($"Export request status: {(int)queued.StatusCode}");
+```
+
+Pass a `JObject` named `selectedAreasFilter` with a nonempty `selected_areas` array, following the [published filter example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/AddressBook/export_addresses_by_areas_data.json). HTTP 202 acknowledges queuing. The original status-checker header is available in `Location`.
+
 ### Check an asynchronous address-book job
 
 `Route4MeManagerV5.GetAddressBookJobStatus` requests the published status endpoint once using the job ID. A pending HTTP 200 response can include the running time in seconds. A completed HTTP 303 response exposes its original result location without following it. The complete response body is available in `RawBody`.
