@@ -608,19 +608,20 @@ The result is an array of `Newtonsoft.Json.Linq.JObject` values, retaining coord
 
 ### Filter V5 team users
 
-`Route4MeManagerV5.ListTeamMembers` uses the [documented team-user list](https://integrate.route4me.com/reference/list-users), `GET /modules/api/v5.0/team/users`, with optional `query`, `drivers_only` and `optimization_problem_id` query parameters:
+`Route4MeManagerV5.ListTeamMembers` sends `GET /modules/api/v5.0/team/users` with optional `query`, `drivers_only`, `optimization_problem_id` and `facility_ids` filters. [Team-user list reference](https://integrate.route4me.com/reference/list-users).
 
 ```csharp
 var users = route4MeV5.ListTeamMembers(new Route4MeSDK.QueryTypes.V5.TeamMemberListParameters
 {
     Query = "Dispatch",
-    DriversOnly = false
+    DriversOnly = false,
+    FacilityIds = new[] { "0123456789ABCDEF0123456789ABCDEF" } // Replace with an existing facility ID.
 }, out var error);
 if (error == null && users != null)
     Console.WriteLine($"Matching users: {users.Length}");
 ```
 
-Null filters are omitted; explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Request or parsing failures return null and set `error`; an empty array remains empty, while JSON null or an empty response returns null without an error. The existing typed `GetTeamMembers(out)` method is unchanged.
+Explicit `false`, `true` and empty strings are sent. Pass null parameters to leave all filters unset. Each supplied 32-character hexadecimal facility ID is sent as a separate `facility_ids` value. An empty facility ID array omits the filter. The returned `JObject[]` retains complete member rows, including permissions, custom data, nullable values and date-like strings. Validation, request and parsing failures return null and set `error`. An empty response array remains empty. JSON null or an empty response returns null without an error.
 
 ### Read driver review settings for the authenticated member
 
