@@ -1262,13 +1262,14 @@ namespace Route4MeSDK
             return result;
         }
 
-        /// <summary>Lists V5 team users with optional search, driver and optimization filters.</summary>
-        /// <param name="parameters">Optional scalar filters. Null leaves all filters unset.</param>
-        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <summary>Lists V5 team users with optional search, driver, optimization and facility filters.</summary>
+        /// <param name="parameters">Optional filters. Null leaves all filters unset.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
         /// <returns>Complete member JSON rows, or null on failure or an empty/null response.</returns>
         public JObject[] ListTeamMembers(TeamMemberListParameters parameters, out ResultResponse resultResponse)
         {
             var request = new GenericParameters();
+            StringBuilder facilityQuery = null;
             if (parameters != null)
             {
                 if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
@@ -1276,10 +1277,23 @@ namespace Route4MeSDK
                     request.ParametersCollection.Add("drivers_only", parameters.DriversOnly.Value ? "true" : "false");
                 if (parameters.OptimizationProblemId != null)
                     request.ParametersCollection.Add("optimization_problem_id", parameters.OptimizationProblemId);
+                foreach (var facilityId in parameters.FacilityIds ?? Array.Empty<string>())
+                {
+                    if (facilityId == null || facilityId.Length != 32 || !Guid.TryParseExact(facilityId, "N", out _))
+                    {
+                        resultResponse = BuildErrorResponse(new ArgumentException(
+                            "Facility IDs must be 32-character hexadecimal strings.", nameof(parameters)));
+                        return null;
+                    }
+                    // Build the repeated keys explicitly because some target runtimes join multiple values.
+                    if (facilityQuery == null) facilityQuery = new StringBuilder();
+                    else facilityQuery.Append('&');
+                    facilityQuery.Append("facility_ids=").Append(facilityId);
+                }
             }
 
-            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.TeamUsers,
-                HttpMethodType.Get, out resultResponse);
+            var json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.TeamUsers,
+                HttpMethodType.Get, null, true, out resultResponse, additionalQuery: facilityQuery?.ToString());
             if (json == null) return null;
             try
             {
@@ -4062,13 +4076,14 @@ namespace Route4MeSDK
             bool isString,
             out ResultResponse resultResponse,
             bool parseWithNewtonJson = false,
-            string[] mandatoryFields = null)
+            string[] mandatoryFields = null,
+            string additionalQuery = null)
             where T : class
         {
             var response = Task.Run(() =>
             {
                 var value = GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
-                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields);
+                    httpContent, isString, out var error, parseWithNewtonJson, mandatoryFields, additionalQuery);
                 return Tuple.Create(value, error);
             }).GetAwaiter().GetResult();
             resultResponse = response.Item2;
@@ -4082,13 +4097,16 @@ namespace Route4MeSDK
             bool isString,
             out ResultResponse resultResponse,
             bool parseWithNewtonJson,
-            string[] mandatoryFields)
+            string[] mandatoryFields,
+            string additionalQuery)
             where T : class
         {
             var result = default(T);
             resultResponse = default;
 
             var parametersURI = optimizationParameters.Serialize(_mApiKey);
+            if (!string.IsNullOrEmpty(additionalQuery))
+                parametersURI += (parametersURI.Length > 1 ? "&" : string.Empty) + additionalQuery;
             var uri = new Uri($"{url}{parametersURI}");
 
             try
