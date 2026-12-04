@@ -1288,7 +1288,7 @@ if (error == null && acknowledgment?.StatusCode == System.Net.HttpStatusCode.Acc
     Console.WriteLine($"Export queued for {contactIdsInTestAccount.Length} supplied IDs.");
 ```
 
-Supply a nonempty `long[]`. ID order, duplicates and numeric values are sent unchanged for server validation. This method sends only `ids`, leaving filename and format selection to the service. HTTP 202 means the job was queued. `AddressBookExportResponse` retains the actual `StatusCode`, original `Location` (or null) and unparsed `RawBody`, including empty bodies. It sends one export request and never follows the returned location, polls for completion or downloads a file. Missing IDs or request failures return null and set `error`.
+Supply a nonempty `long[]`. ID order, duplicates and numeric values are sent unchanged for server validation. This method sends only `ids`, leaving filename and format selection to the service. HTTP 202 means the job was queued. `AddressBookExportResponse` retains the actual `StatusCode`, original `Location` (or null) and unparsed `RawBody`, including empty bodies. For a queued HTTP 202 response, the method does not request its Location, poll for completion or download a file. The shared client's existing HTTP redirect behavior is unchanged. Missing IDs or request failures return null and set `error`.
 
 ### Queue address book updates within selected areas
 

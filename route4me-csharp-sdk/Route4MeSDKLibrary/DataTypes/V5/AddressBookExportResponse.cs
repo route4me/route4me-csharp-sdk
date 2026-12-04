@@ -15,7 +15,8 @@ namespace Route4MeSDK.DataTypes.V5
         /// <summary>The actual HTTP status. Accepted (202) acknowledges a queued export, not a completed file.</summary>
         public HttpStatusCode StatusCode { get; }
 
-        /// <summary>The original Location header, or null when absent. The SDK does not request this location.</summary>
+        /// <summary>The original Location header, or null when absent.
+        /// For a queued (202) acknowledgment, the SDK does not request this location.</summary>
         public string Location { get; }
 
         /// <summary>The decoded response body without JSON parsing or whitespace normalization.</summary>
