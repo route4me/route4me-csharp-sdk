@@ -3076,6 +3076,47 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Optimization Profile Creation
+
+        /// <summary>Creates an optimization profile from the supplied JSON settings.</summary>
+        /// <param name="profile">The profile payload, including a nonempty string profile_name.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject CreateOptimizationProfile(JObject profile, out ResultResponse resultResponse)
+        {
+            if (profile == null || profile["profile_name"]?.Type != JTokenType.String ||
+                string.IsNullOrWhiteSpace((string)profile["profile_name"]))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A profile payload with a nonempty string profile_name is required.", nameof(profile)));
+                return null;
+            }
+
+            string json;
+            using (var content = new StringContent(profile.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.OptimizationProfiles,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Optimization Profile Updates
 
         /// <summary>Updates an optimization profile, preserving the supplied JSON fields and complete response.</summary>
