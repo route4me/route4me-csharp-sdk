@@ -3229,6 +3229,61 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Searches the specified vehicles by location and retains each complete response row.</summary>
+        /// <param name="searchParams">Vehicle IDs and the latitude/longitude used for the search.</param>
+        /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
+        /// <returns>Rows containing vehicle, vehicleLocation, distance and any additional response fields.</returns>
+        public JObject[] SearchVehiclesByLocation(VehicleSearchParameters searchParams, out ResultResponse resultResponse)
+        {
+            if (searchParams?.VehicleIDs == null || !searchParams.Latitude.HasValue || !searchParams.Longitude.HasValue)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "VehicleIDs, Latitude and Longitude are required.", nameof(searchParams)));
+                return null;
+            }
+            if (double.IsNaN(searchParams.Latitude.Value) || double.IsInfinity(searchParams.Latitude.Value) ||
+                double.IsNaN(searchParams.Longitude.Value) || double.IsInfinity(searchParams.Longitude.Value))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Latitude and Longitude must be finite numbers.", nameof(searchParams)));
+                return null;
+            }
+            foreach (var id in searchParams.VehicleIDs)
+                if (id == null || id.Length != 32 || !Guid.TryParseExact(id, "N", out _))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Each vehicle ID must be a 32-character hexadecimal string.", nameof(searchParams)));
+                    return null;
+                }
+
+            var body = new JObject
+            {
+                ["vehicle_ids"] = new JArray(searchParams.VehicleIDs),
+                ["lat"] = searchParams.Latitude.Value,
+                ["lng"] = searchParams.Longitude.Value
+            };
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.VehicleSearch,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Search vehicles by sending request body.
         /// </summary>
