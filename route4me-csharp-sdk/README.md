@@ -277,6 +277,20 @@ Replace the IDs with existing contacts from your account. The lookup sends `addr
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The lookup does not modify contacts. These examples do not use the legacy temporary-upload or save-geocoded workflow.
 
+### Read complete address book contacts by ID
+
+`Route4MeManagerV5.GetAddressBookContactsByIdsRaw` uses the same [POST `/modules/api/v5.0/address-book/addresses/show` operation](https://integrate.route4me.com/reference/get-addresses) and returns its complete JSON object. Use this variant when contacts can contain mixed blacklist dates and date ranges, or when you need additional response fields:
+
+```csharp
+var contacts = route4MeV5.GetAddressBookContactsByIdsRaw(new long[] { 123, 456 }, out var error);
+if (error == null && contacts?["results"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Received {rows.Count} contact rows.");
+```
+
+Replace the IDs with contacts from your account. The method sends `address_ids` as JSON numbers, retaining 64-bit values, ordering and duplicates. A null array omits the optional field, while an empty array sends `[]`; the API validates the supplied values. Neither form is interpreted as a request for all contacts.
+
+The result retains `results`, `total`, facilities, custom fields and additional JSON values. Mixed `schedule_blacklist` date strings and nested ranges remain intact, and date-like strings stay strings. JSON null or an empty response returns null without an error; request or parsing failures return null and set `error`. The existing typed `GetAddressBookContactsByIds(int[], out ResultResponse)` and its public models remain unchanged.
+
 ### Upload file bytes through the legacy API
 
 `Route4MeManager.UploadFile` sends the [published multipart POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file.sh) to `https://api.route4me.com/actions/upload/upload.php`. The query contains only `api_key` and `format=json`; the body contains one file part named `strFilename`.
