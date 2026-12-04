@@ -3032,6 +3032,34 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Listing
+
+        /// <summary>Gets the V5 list of route schedule assignments without filters or pagination parameters.</summary>
+        /// <param name="resultResponse">The error response when the request or JSON is invalid.</param>
+        /// <returns>The complete response object, including data rows and additional server fields.</returns>
+        public JObject GetRouteSchedulesList(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.RecurringRouteSchedules, HttpMethodType.Get, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Recurring Schedule Lookup
 
         /// <summary>Gets a recurring schedule by its schedule UID.</summary>
@@ -3094,6 +3122,88 @@ namespace Route4MeSDK
 
         #region Vehicle Capacity Profiles
 
+        /// <summary>Updates the supplied fields of a V5 vehicle capacity profile.</summary>
+        /// <param name="vehicleCapacityProfileId">The integer capacity profile ID, validated by the API.</param>
+        /// <param name="changes">The JSON fields to update. Omitted fields remain omitted and explicit nulls are retained.</param>
+        /// <param name="resultResponse">The error response when the input, request or response JSON is invalid.</param>
+        /// <returns>The complete response object without unwrapping a resource or envelope.</returns>
+        public JObject UpdateVehicleCapacityProfile(long vehicleCapacityProfileId, JObject changes,
+            out ResultResponse resultResponse)
+        {
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var response = Task.Run(() => UpdateVehicleCapacityProfileCoreAsync(vehicleCapacityProfileId, changes))
+                .GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> UpdateVehicleCapacityProfileCoreAsync(
+            long vehicleCapacityProfileId, JObject changes)
+        {
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.VehicleCapacityProfiles + "/" +
+                    vehicleCapacityProfileId.ToString(CultureInfo.InvariantCulture);
+                var uri = new Uri(endpoint + new GenericParameters().Serialize(_mApiKey));
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                // The generic PATCH helper uses json-patch+json; this operation requires application/json.
+                using (var request = new HttpRequestMessage(new HttpMethod("PATCH"), new Uri(uri.PathAndQuery, UriKind.Relative))
+                {
+                    Content = new StringContent(changes.DeepClone().ToString(Formatting.None), Encoding.UTF8, "application/json")
+                })
+                using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                {
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var result = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(result, (ResultResponse)null);
+                    }
+
+                    ResultResponse error = null;
+                    if (response.Content is StreamContent)
+                    {
+                        try
+                        {
+                            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(body)))
+                                error = stream.ReadObject<ResultResponse>();
+                        }
+                        catch (Exception)
+                        {
+                            // Retain response text that does not match the existing error contract.
+                        }
+                    }
+                    if (error?.Messages == null || error.Messages.Count == 0)
+                    {
+                        error = new ResultResponse
+                        {
+                            Code = (int)response.StatusCode,
+                            Messages = new Dictionary<string, string[]>
+                            {
+                                { response.Content is StreamContent ? "Response" : "ErrorMessageContent", new[] { body } }
+                            }
+                        };
+                    }
+                    error.Status = false;
+                    return Tuple.Create((JObject)null, error);
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((JObject)null, BuildErrorResponse(exception));
+            }
+        }
+
         /// <summary>Gets a vehicle capacity profile by its integer ID.</summary>
         /// <param name="vehicleCapacityProfileId">The capacity profile ID, validated by the API.</param>
         /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
@@ -3104,6 +3214,34 @@ namespace Route4MeSDK
                 vehicleCapacityProfileId.ToString(CultureInfo.InvariantCulture);
             var json = GetStringResponseFromAPI(new GenericParameters(), endpoint, HttpMethodType.Get,
                 out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Vehicle Capacity Profile Listing
+
+        /// <summary>Lists vehicle capacity profiles using the API's default page and filters.</summary>
+        /// <param name="resultResponse">The error response when the request or response JSON is invalid.</param>
+        /// <returns>The complete collection object, including data, links and meta without following pagination links.</returns>
+        public JObject ListVehicleCapacityProfiles(out ResultResponse resultResponse)
+        {
+            var json = GetStringResponseFromAPI(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.VehicleCapacityProfiles, HttpMethodType.Get, out resultResponse);
             if (json == null) return null;
 
             try
