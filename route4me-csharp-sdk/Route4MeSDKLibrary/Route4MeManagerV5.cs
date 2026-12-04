@@ -1543,6 +1543,41 @@ namespace Route4MeSDK
 
         #region Custom Note Types
 
+        /// <summary>Creates a custom note type through the V5 API.</summary>
+        /// <param name="customType">The type name, sent unchanged for server validation.</param>
+        /// <param name="values">The allowed values, preserving order, empty arrays and nulls.</param>
+        /// <param name="resultResponse">The request or parsing error, if any.</param>
+        /// <returns>The complete response object without inferring success or an affected count.</returns>
+        public JObject CreateCustomNoteType(string customType, string[] values, out ResultResponse resultResponse)
+        {
+            var body = new JObject
+            {
+                ["type"] = customType,
+                ["values"] = values == null ? JValue.CreateNull() : (JToken)new JArray(values)
+            };
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.CustomNoteTypes,
+                    HttpMethodType.Post, content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Retrieves all custom note types using the V5 API.</summary>
         /// <param name="resultResponse">The request or parsing error, if any.</param>
         /// <returns>The custom note type array, or null on failure or a JSON null response.</returns>
