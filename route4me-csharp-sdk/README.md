@@ -354,6 +354,18 @@ var status = route4MeV5.UpdateRouteStatus(routeId, new Route4MeSDK.QueryTypes.V5
 
 For a rollback, call `route4MeV5.RollbackRouteStatus(routeId, out var error)`. The server determines which transitions and rollbacks are allowed.
 
+### Delete a route's schedule assignment
+
+`DeleteRouteSchedule` sends the [official bodyless DELETE request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/delete_route_schedule.sh) to `/modules/api/v5.0/recurring-routes/route-schedules/{route_id}`, using the manager's API key. Choose a route in your test account whose schedule assignment you intend to remove:
+
+```csharp
+var result = route4MeV5.DeleteRouteSchedule(routeId, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Schedule deletion response received.");
+```
+
+The complete `JObject` preserves the returned `status`, optional status metadata and additional fields. A returned false status stays false. Empty or JSON-null responses return null without a synthesized success value; invalid route IDs and request or parsing failures set `error`.
+
 ### Preview a route's recurring schedule
 
 `Route4MeManagerV5.GetRouteSchedulePreview` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}/preview` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule_preview.sh), with `start` and `end` in the query and the manager's API key:
@@ -744,6 +756,20 @@ if (error == null && settings != null)
 ```
 
 The returned `JObject` preserves the complete [bare settings response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/DriverRating/DriverReviewSettings/get_driver_review_settings_bymember_RESPONSE.json), including additional fields and date-like strings. Request failures or invalid JSON return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
+
+### Read copies of a scheduled route
+
+`Route4MeManagerV5.GetRouteScheduleCopies` retrieves routes already copied from a scheduled route using `POST /modules/api/v5.0/recurring-routes/scheduled-routes/get-copies`. The [current official cURL body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_scheduled_routes_copies_data.json) and [published request model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Schedules/GetRouteScheduleCopiesRequest.cs) use `route_id`, `schedule_id` and `route_date`:
+
+```csharp
+var copies = route4MeV5.GetRouteScheduleCopies(routeId, scheduleId, "2030-01-01", out var error);
+if (error == null && copies != null)
+    Console.WriteLine("Scheduled route copies response received.");
+```
+
+Supply existing IDs from your account and a route date as `YYYY-MM-DD`. Values are sent unchanged in the JSON body; null fields are omitted, while empty strings remain for server validation. The manager's API key is sent in the query. This read does not create copies or alter a schedule.
+
+The returned `JObject` retains the [published response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleCopiesResponse.cs): `parent_route_id` and `scheduled_routes` rows containing `schedule_uid`, `child_route_id` and `route_date`, plus any additional fields. Empty arrays, nulls and date strings keep their meanings. Empty or JSON-null responses return null; request and parsing failures set `error`.
 
 ### Read a recurring schedule by UID
 
