@@ -98,6 +98,7 @@
         public const string ActivityFeed = MainHost + "/activity/feed";
         public const string CustomerList = MainHost + "/customers/list";
         public const string OptimizationProfiles = MainHost + "/optimization-profiles";
+        public const string OptimizationProfilesDeleteEntities = OptimizationProfiles + "/delete-entities";
 
         public const string Routes = MainHost + "/routes";
         public const string RouteDirections = Routes + "/{routeId}/directions";
