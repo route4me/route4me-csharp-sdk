@@ -289,6 +289,17 @@ if (destination != null)
 
 The result is a `Newtonsoft.Json.Linq.JObject` with the API's field names and values, including nested fields, explicit nulls, and date-like strings. HTTP, transport, and JSON parsing failures return `null` and set `error`.
 
+### Retrieve a V5 customer by ID
+
+`GetCustomerById` sends `GET /modules/api/v5.0/customers/{customer_id}` with the SDK's API key. Pass the 32-character hexadecimal ID returned by Route4Me. The method returns the complete customer JSON object. [Customer API reference](https://integrate.route4me.com/reference/get-customer).
+
+```csharp
+var customerId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with an existing customer ID.
+var customer = route4MeV5.GetCustomerById(customerId, out var error);
+if (customer != null)
+    Console.WriteLine(customer["name"]);
+```
+
 ### Predict optimization duration
 
 `GetOptimizationPrediction` posts the existing `OptimizationParameters` to `/api.v4/predict-optimization-time.php`, as used by the [official C# SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L230) and [Java SDK](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/predict/optimization/time/PredictOptimizationTimeManager.java#L28). Supply the route parameters and addresses you want to evaluate.
@@ -574,6 +585,25 @@ if (locationType != null)
 
 Replace the sample ID with the 32-character hexadecimal ID of an existing location type. The method returns the existing `LocationTypeResponse` model, including parent/child flags and root member ID. Invalid IDs are rejected before sending a request; request and parsing failures return `null` and set `error`.
 
+### Update an address book location type
+
+`Route4MeManagerV5.UpdateLocationType` sends the [documented update request](https://integrate.route4me.com/reference/update-location-type), `PUT /modules/api/v5.0/address-book/locations/types/{location_type_id}`.
+
+```csharp
+var locationType = route4MeV5.UpdateLocationType("0123456789ABCDEF0123456789ABCDEF",
+    new Route4MeSDK.QueryTypes.V5.LocationTypeCreateRequest
+    {
+        Name = "Warehouse",
+        Description = "Dispatch location",
+        IsParentType = true,
+        IsChildType = false
+    }, out var error);
+if (locationType != null)
+    Console.WriteLine(locationType.Name);
+```
+
+Replace the sample ID with the 32-character hexadecimal ID of the location type you intend to update. Creation and update accept the same request fields, so both use `LocationTypeCreateRequest`: supply the required name (up to 128 characters) and both flags. Both `true` and `false` are sent. A null description omits the field; an empty description is sent as an empty string (maximum length 255). The existing `LocationTypeResponse` is returned, and validation, request or parsing failures set `error`.
+
 ### Delete an address book location type
 
 `Route4MeManagerV5.DeleteLocationType` uses the [documented deletion endpoint](https://integrate.route4me.com/reference/delete-location-type): `DELETE /modules/api/v5.0/address-book/locations/types/{location_type_id}` with an empty request body.
@@ -585,6 +615,21 @@ if (result != null)
 ```
 
 Replace the sample ID with a location type you intend to delete. The method requires a 32-character hexadecimal ID and preserves the API's true or false `status`. Invalid IDs and request/parsing failures return `null` and set `error`.
+
+### Read V5 order history
+
+`Route4MeManagerV5.GetOrderHistory` sends the [documented V5 GET request](https://integrate.route4me.com/reference/get-order-history) with optional `order_id`, `order_uuid` and `tracking_number` query parameters:
+
+```csharp
+var history = route4MeV5.GetOrderHistory(new Route4MeSDK.QueryTypes.V5.OrderHistoryOptions
+{
+    TrackingNumber = orderTrackingNumber
+}, out var error);
+if (error == null && history?["order_barcode"]?.Type == Newtonsoft.Json.Linq.JTokenType.String)
+    Console.WriteLine((string)history["order_barcode"]);
+```
+
+`OrderId` is a nullable 64-bit integer, `OrderUuid` is a 32-character hexadecimal string, and `TrackingNumber` is a string. Null values are omitted; the API validates supplied identifiers and their combination. The returned `JObject` retains the full `order_barcode` and `results` response, nested differences and order snapshots, additional fields, and date-like strings. HTTP, transport and parsing failures return `null` and set `error`; JSON `null` or an empty response returns `null` without an error.
 
 ### Read V5 order custom fields
 
