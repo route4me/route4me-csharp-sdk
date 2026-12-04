@@ -1108,6 +1108,22 @@ if (page?.Results != null)
 
 All filters are optional. `Team = null` omits the filter; explicit `false` and `true` are sent unchanged. Numeric filters use decimals to accommodate the contract's `number` types and are formatted independently of the caller's culture. Results retain each activity as a `Newtonsoft.Json.Linq.JObject`, including numeric IDs, nullable destination/note IDs, nested member information and additional fields. HTTP, transport and JSON parsing failures return `null` and set `error`.
 
+### Update a route's schedule assignment
+
+`Route4MeManagerV5.UpdateRouteSchedule` uses the [published PUT request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/update_route_schedule.sh) at `/modules/api/v5.0/recurring-routes/route-schedules/{routeId}`. Choose an existing route assignment and schedule UID in your test account that you intend to change:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["schedule_uid"] = scheduleUidInTestAccount
+};
+var result = route4MeV5.UpdateRouteSchedule(routeIdInTestAccount, changes, out var error);
+if (error == null && result != null)
+    Console.WriteLine("Route schedule update response received.");
+```
+
+The [update contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json) has optional `schedule_uid` (string), `member_id` (integer) and `vehicle_id` (string) fields. Supply only the fields you intend to send; the server validates their values and determines the effect of omission or explicit null. The method clones the supplied `JObject`, preserving zero and null values. It returns the complete JSON object, including the `data` array and additional fields, without unwrapping a row or inferring success. Empty or JSON-null responses return null; invalid IDs, a null payload, request failures and parsing errors set `error`. This changes the route's assignment through the update endpoint, not the separate schedule replacement or schedule-definition endpoints.
+
 ### List a page of V5 customers
 
 `Route4MeManagerV5.ListCustomers` sends the documented page controls as JSON to [POST /modules/api/v5.0/customers/list](https://integrate.route4me.com/reference/list-customers).

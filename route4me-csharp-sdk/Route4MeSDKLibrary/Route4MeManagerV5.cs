@@ -2492,6 +2492,56 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Update
+
+        /// <summary>Updates the schedule assignment for an existing route.</summary>
+        /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
+        /// <param name="changes">The JSON fields to send, such as schedule_uid, member_id and vehicle_id.</param>
+        /// <param name="resultResponse">The error response when the ID, payload, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including its data array and additional fields.</returns>
+        /// <remarks>Only supplied fields are sent. Explicit nulls and zero values are preserved.</remarks>
+        public JObject UpdateRouteSchedule(string routeId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes),
+                    "Route schedule changes are required."));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" + Uri.EscapeDataString(routeId);
+            var payload = changes.ToString(Formatting.None);
+            string json;
+            using (var content = new StringContent(payload, Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(new GenericParameters(), endpoint, HttpMethodType.Put,
+                    content, true, out resultResponse);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Preview
 
         /// <summary>Gets a route schedule preview for the supplied date window.</summary>
