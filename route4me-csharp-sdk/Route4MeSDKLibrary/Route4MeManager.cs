@@ -2430,6 +2430,69 @@ namespace Route4MeSDK
             return response != null && response.Deleted ? true : false;
         }
 
+        /// <summary>Deletes route destinations using the legacy bulk action.</summary>
+        /// <param name="routeDestinationIds">A nonempty array of numeric IDs. Order and duplicates are preserved.</param>
+        /// <param name="errorString">An empty string when no input, request or parsing error occurred.</param>
+        /// <returns>The complete JSON response without interpreting its fields. Empty responses return null.</returns>
+        public JToken DeleteRouteDestinations(long[] routeDestinationIds, out string errorString)
+        {
+            if (routeDestinationIds == null || routeDestinationIds.Length == 0)
+            {
+                errorString = "At least one route destination ID is required.";
+                return null;
+            }
+
+            var ids = string.Join(",", routeDestinationIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+            var response = Task.Run(() => DeleteRouteDestinationsCore(ids)).GetAwaiter().GetResult();
+            errorString = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JToken, string>> DeleteRouteDestinationsCore(string ids)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                parameters.ParametersCollection.Add("format", "json");
+                var uri = new Uri(R4MEInfrastructureSettings.DeleteRouteDestinations + parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var body = new MultipartFormDataContent())
+                using (var field = new StringContent(ids, Encoding.UTF8))
+                {
+                    body.Add(field, "route_destination_ids");
+                    using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, body)
+                        .ConfigureAwait(false))
+                    using (response.RequestMessage)
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return Tuple.Create<JToken, string>(null, "Route destination deletion request failed.");
+
+                        var json = response.Content == null ? null :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        if (string.IsNullOrWhiteSpace(json))
+                            return Tuple.Create<JToken, string>(null, string.Empty);
+
+                        var result = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(result, string.Empty);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JToken, string>(null, "Route destination deletion response was not valid JSON.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JToken, string>(null, "Route destination deletion request failed.");
+            }
+        }
+
         /// <summary>
         ///     The response object from a route destination moving process.
         /// </summary>
@@ -2796,6 +2859,64 @@ namespace Route4MeSDK
             }
 
             return response;
+        }
+
+        private sealed class AddressBookDisplaySearchRequest : GenericParameters
+        {
+            [HttpQueryMemberAttribute(Name = "api_key", EmitDefaultValue = false)]
+            public string ApiKey { get; set; }
+        }
+
+        /// <summary>Searches selected legacy address-book fields with an explicit routing display filter.</summary>
+        /// <param name="parameters">The fields and display filter, with optional search text, offset and limit.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description on failure.</param>
+        /// <returns>The complete response object, or null on failure or an empty or JSON-null response.</returns>
+        public JObject SearchAddressBookLocationsByDisplay(AddressBookParameters parameters, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(parameters?.Fields))
+            {
+                errorString = "Address book search fields are required.";
+                return null;
+            }
+
+            var display = parameters.Display;
+            if (display != "all" && display != "routed" && display != "unrouted")
+            {
+                errorString = "Address book display must be all, routed or unrouted.";
+                return null;
+            }
+
+            var request = new AddressBookDisplaySearchRequest
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            request.ParametersCollection.Add("fields", parameters.Fields);
+            request.ParametersCollection.Add("display", display);
+            if (parameters.Query != null)
+                request.ParametersCollection.Add("query", parameters.Query);
+            if (parameters.Offset.HasValue)
+                request.ParametersCollection.Add("offset", parameters.Offset.Value.ToString(CultureInfo.InvariantCulture));
+            if (parameters.Limit.HasValue)
+                request.ParametersCollection.Add("limit", parameters.Limit.Value.ToString(CultureInfo.InvariantCulture));
+
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettings.AddressBook,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Address book search request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Address book search response was not a JSON object.";
+                return null;
+            }
         }
 
         internal static List<AddressBookContact> MapAddressBookSearchContacts(
@@ -4273,6 +4394,85 @@ namespace Route4MeSDK
             Thread.SpinWait(5000);
 
             return result?.Status ?? false;
+        }
+
+        #endregion
+
+        #region Multipart File Geocoding
+
+        /// <summary>Sends file bytes and an upload ID through the legacy multipart geocoding endpoint.</summary>
+        /// <param name="uploadId">The existing upload ID, sent without trimming or pre-encoding.</param>
+        /// <param name="contents">The file bytes. Keep the array unchanged until the call returns.</param>
+        /// <param name="fileName">The file basename without directory separators, quotes or line breaks.</param>
+        /// <param name="statusCode">The HTTP status of the returned response, or null if no response was obtained.
+        /// The existing client redirect behavior applies.</param>
+        /// <param name="errorString">An empty string for a successful HTTP response; otherwise a fixed error description.</param>
+        /// <returns>The complete response bytes, including non-success HTTP bodies. Empty bodies remain empty arrays.
+        /// Returns null for invalid input or a transport failure. The body is not parsed or decoded.</returns>
+        public byte[] UploadFileForGeocoding(string uploadId, byte[] contents, string fileName,
+            out HttpStatusCode? statusCode, out string errorString)
+        {
+            statusCode = null;
+            if (string.IsNullOrWhiteSpace(uploadId))
+            {
+                errorString = "An upload ID is required.";
+                return null;
+            }
+            if (contents == null || contents.Length == 0)
+            {
+                errorString = "File contents are required.";
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(fileName) || fileName == "." || fileName == ".." ||
+                fileName.IndexOf('/') >= 0 || fileName.IndexOf('\\') >= 0 ||
+                fileName.IndexOf('"') >= 0 || fileName.IndexOf('\r') >= 0 || fileName.IndexOf('\n') >= 0)
+            {
+                errorString = "A file name without a path, quotes or line breaks is required.";
+                return null;
+            }
+
+            var result = Task.Run(() => UploadFileForGeocodingCore(uploadId, contents, fileName))
+                .GetAwaiter().GetResult();
+            statusCode = result.Item2;
+            errorString = result.Item3;
+            return result.Item1;
+        }
+
+        private async Task<Tuple<byte[], HttpStatusCode?, string>> UploadFileForGeocodingCore(
+            string uploadId, byte[] contents, string fileName)
+        {
+            HttpStatusCode? statusCode = null;
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                parameters.ParametersCollection.Add("strUploadID", uploadId);
+                var uri = new Uri(R4MEInfrastructureSettings.MainHost + "/actions/upload/csv-xls-geocode.php" +
+                    parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var body = new MultipartFormDataContent())
+                using (var file = new ByteArrayContent(contents))
+                {
+                    file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                    body.Add(file, "strFilename", fileName);
+                    using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, body)
+                        .ConfigureAwait(false))
+                    using (response.RequestMessage)
+                    {
+                        statusCode = response.StatusCode;
+                        var bytes = response.Content == null ? Array.Empty<byte>() :
+                            await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                        return Tuple.Create(bytes, statusCode, response.IsSuccessStatusCode
+                            ? string.Empty : "File geocoding request failed.");
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<byte[], HttpStatusCode?, string>(null, statusCode,
+                    "File geocoding request failed.");
+            }
         }
 
         #endregion

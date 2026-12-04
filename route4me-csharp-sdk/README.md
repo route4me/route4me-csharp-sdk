@@ -180,6 +180,26 @@ if (page?.Results != null)
 
 Unset properties are omitted; a null request sends `{}`. Empty arrays, explicit false/zero filter values and nested geographic filters retain their JSON shapes. The request object is not changed. The result uses the same `AddressBookContactsPage` as GET pagination, retaining contact JSON rows and page metadata. Request or parsing failures return `null` and set `error`.
 
+### Search selected legacy address-book fields by routing status
+
+`Route4MeManager.SearchAddressBookLocationsByDisplay` sends the [published GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/Addressbook_search_with_display.sh) to `/api.v4/address_book.php` with selected fields and an explicit `all`, `routed` or `unrouted` display filter.
+
+```csharp
+var search = new Route4MeSDK.QueryTypes.AddressBookParameters
+{
+    Query = "Example",
+    Fields = "first_name,address_email",
+    Display = "routed",
+    Offset = 0,
+    Limit = 10
+};
+var result = route4Me.SearchAddressBookLocationsByDisplay(search, out var error);
+if (string.IsNullOrEmpty(error) && result?["results"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Search returned {rows.Count} rows.");
+```
+
+Supply a comma-separated list of fields. Null search text, offset and limit leave those options unset. The complete JSON object retains the selected-field rows, field names, total and additional values. An empty or JSON-null response returns null. If you want full contact records, use `GetAddressBookContacts` with the `Display` parameter.
+
 ### Update one V5 address book contact
 
 `Route4MeManagerV5.UpdateAddressBookContactById` sends the [documented contact write payload](https://integrate.route4me.com/reference/update-address) to the contact's ID path. Include the required address and coordinates, even when changing another field.
@@ -309,6 +329,25 @@ object[] executeParams = { "" };
 ```
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`. Missing IDs and the all-zero placeholder from the cURL fixture cause the example to return without a request. It does not upload or geocode addresses, discover a temporary ID, or retry a save. Its output reports the existing method's true/false result or request failure without printing the ID, addresses, credentials or raw error text. A false result, including an absent response, does not confirm a save. The SDK request, API behavior and runner's default selection are unchanged.
+
+### Send file bytes with a legacy geocoding request
+
+`Route4MeManager.UploadFileForGeocoding` follows the [published multipart request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file_for_geocoding.sh): POST to `https://api.route4me.com/actions/upload/csv-xls-geocode.php`, with encoded `api_key` and `strUploadID` query values and one file part named `strFilename`. It adds no `format` parameter. Use an existing upload ID, file bytes and account reserved for testing:
+
+```csharp
+var body = route4Me.UploadFileForGeocoding(testUploadId, testFileBytes, "test-addresses.csv",
+    out var statusCode, out var error);
+if (body != null && statusCode.HasValue)
+    Console.WriteLine($"HTTP {(int)statusCode.Value}; response bytes: {body.Length}");
+else
+    Console.WriteLine("A complete geocoding response was not returned.");
+```
+
+The [official Python operation](https://github.com/route4me/route4me-python-sdk/blob/200aa4a649907a4799d42239f7c25a1d2e0c784a/route4me/file_uploading.py) returns raw response bytes. This method likewise returns the complete body without JSON parsing, text decoding or an assumed response shape. Empty bodies remain empty arrays. Non-success HTTP responses retain their body and status and set a fixed `error`; 2xx responses have an empty error string, without interpreting any application-level status in the body. Treat response contents as potentially sensitive and do not print them.
+
+`statusCode` is nullable: invalid input or a request that fails before returning a response leaves it null. The existing client's redirect behavior applies, so the value describes the response returned by that client. No polling or follow-up API operation is added. The five-minute POST deadline includes sending and response buffering, and the method disposes its request content and response.
+
+Supply a nonblank upload ID, nonempty bytes and a basename without directory separators, quotes or line breaks. The SDK reads no local file and does not copy or modify the supplied byte array; keep it unchanged until the call returns. This multipart operation is separate from ordinary file upload and geocoding by upload ID alone.
 
 ### What does the Route4Me SDK permit me to do?
 This SDK makes it easier for you use the Route4Me API, which creates optimally sequenced driving routes for many drivers. 
@@ -537,6 +576,20 @@ if (history?.Data != null)
 ```
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
+
+### Delete route destinations through the legacy bulk action
+
+This operation deletes destinations. Use only IDs from a test account that you intend to remove. `Route4MeManager.DeleteRouteDestinations` sends the [published POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/delete_route_destinations_action.sh) to `https://api.route4me.com/actions/route/delete_route_destination.php`:
+
+```csharp
+var response = route4Me.DeleteRouteDestinations(testDestinationIds, out var error);
+if (string.IsNullOrEmpty(error) && response != null)
+    Console.WriteLine("Destination deletion response received.");
+```
+
+Supply a nonempty `long[]` of numeric destination IDs. The method preserves their order and duplicates, formats them independently of the current culture and sends one multipart text field, `route_destination_ids`, containing comma-separated values. Only `api_key` and `format=json` are in the query. The API validates the ID values. This follows the [published PHP operation](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Address.php#L213); the existing single-destination and optimization-destination DELETE methods retain their separate contracts.
+
+The result is the complete JSON value as a `JToken`; no response fields, success flag or deleted count are inferred. Objects, arrays, primitive values and JSON null retain their meaning, and date-like strings remain strings. An empty body returns a null reference without an error. Input, HTTP, transport and parsing failures return null with a fixed error description. The request uses the established five-minute POST deadline and disposes its multipart content and response.
 
 ### Mark one V5 route destination as visited
 
