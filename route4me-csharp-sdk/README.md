@@ -1748,6 +1748,14 @@ Supply existing IDs from your account and a route date as `YYYY-MM-DD`. Values a
 
 The returned `JObject` retains the [published response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteScheduleCopiesResponse.cs): `parent_route_id` and `scheduled_routes` rows containing `schedule_uid`, `child_route_id` and `route_date`, plus any additional fields. Empty arrays, nulls and date strings keep their meanings. Empty or JSON-null responses return null; request and parsing failures set `error`.
 
+### Read scheduled route copies by schedule UID
+
+`Route4MeManagerV5.GetScheduledRouteCopiesByUid` sends `POST /modules/api/v5.0/recurring-routes/scheduled-routes/get-copies` with the manager's API key in the query and the three provided strings as JSON `route_id`, `schedule_uid` and `route_date`. For HTTP 200, 201, 202 or 204 it returns the original body bytes, including an empty array for an empty body. [PHP request](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/RecurringRoutes/Schedules.php#L450) and [Go response handling](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/routing/scheduled_route_copies_uid.go#L1)
+
+```csharp
+var body = route4MeV5.GetScheduledRouteCopiesByUid(routeId, scheduleUid, "2030-01-01", out var error);
+```
+
 ### List one page of notes for a route destination
 
 `Route4MeManagerV5.GetNotesByDestination` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes/get_notes_by_destination.sh) to `/modules/api/v5.0/notes/destination/{route_destination_id}`:
