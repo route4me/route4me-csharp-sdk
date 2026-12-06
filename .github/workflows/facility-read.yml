@@ -6,6 +6,8 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Facilities/FacilityListOptions.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Facilities/ListFacilitiesV5.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/FacilityReadTests.cs
       - .github/workflows/facility-read.yml
   push:
@@ -14,6 +16,8 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Facilities/FacilityListOptions.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Facilities/ListFacilitiesV5.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/FacilityReadTests.cs
       - .github/workflows/facility-read.yml
 
@@ -26,6 +30,7 @@ jobs:
     timeout-minutes: 15
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      EXAMPLE_PROJECT: route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       TEST_PROJECT: route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -38,6 +43,8 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
+      - name: Compile the example runner
+        run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
       - name: Run offline facility read cases
         shell: pwsh
         run: |
@@ -47,13 +54,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 31) { throw "Expected thirty-one passing facility read cases." }
+          if ($passed.Count -ne 37) { throw "Expected 37 passing facility read cases." }
           $expected = @{
             PreservesTheBareFacilityAndItsCompleteJsonFields = 2
             RejectsIdsOutsideTheDocumentedHex32FormatBeforeTransport = 8
             PreservesMissingEmptyAndNullResponseValues = 4
             FailuresReturnTheExistingErrorResponse = 7
             ListsFacilitiesWithSearchAndPagination = 1
+            ListsFacilitiesWithStatusAndSortAlongsideSearchAndPagination = 1
+            SerializesExplicitStatusAsAnInvariantScalar = 2
+            SerializesEachSortFieldAsItsOwnQueryParameter = 1
+            EmptySortMapUsesTheServerDefaults = 1
+            FacilityListFilterValidationUsesTheExistingErrorResponse = 1
             UnsetListOptionsUseTheServerDefaults = 2
             ExplicitListOptionsArePassedThroughForServerValidation = 1
             ListPreservesEmptyMissingAndNullResponses = 3

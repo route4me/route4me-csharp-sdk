@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.IO;
@@ -164,6 +165,116 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal(search, query["search_query"]);
                 Assert.Equal("2", query["page"]);
                 Assert.Equal("15", query["per_page"]);
+            }
+        }
+
+        [Fact]
+        public void ListsFacilitiesWithStatusAndSortAlongsideSearchAndPagination()
+        {
+            const string payload = "{\"data\":[{\"facility_id\":\"0123456789ABCDEF0123456789ABCDEF\"," +
+                "\"facility_alias\":\"North Depot\",\"status\":1}],\"total\":1,\"meta\":{\"current_page\":2}," +
+                "\"links\":{\"next\":null},\"future_field\":true}";
+            using (var transport = new FacilityTransport(payload))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                var result = manager.GetFacilities(new FacilityListOptions
+                {
+                    SearchQuery = "Café & East",
+                    Page = 2,
+                    PerPage = 10,
+                    Status = 1,
+                    OrderBy = new Dictionary<string, string> { ["facility_alias"] = "asc" }
+                }, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(ParseJson(payload), result));
+                var query = AssertFacilityRequest(transport, "/modules/api/v5.0/facilities");
+                Assert.Equal(6, query.Count);
+                Assert.Equal("Café & East", query["search_query"]);
+                Assert.Equal("2", query["page"]);
+                Assert.Equal("10", query["per_page"]);
+                Assert.Equal("1", Assert.Single(query.GetValues("filters[status]")));
+                Assert.Equal("asc", Assert.Single(query.GetValues("order_by[facility_alias]")));
+            }
+        }
+
+        [Theory]
+        [InlineData(0, "0")]
+        [InlineData(-1, "-1")]
+        public void SerializesExplicitStatusAsAnInvariantScalar(int status, string expected)
+        {
+            var previousCulture = CultureInfo.CurrentCulture;
+            var customCulture = (CultureInfo)CultureInfo.GetCultureInfo("fr-FR").Clone();
+            customCulture.NumberFormat.NegativeSign = "minus";
+            try
+            {
+                CultureInfo.CurrentCulture = customCulture;
+                using (var transport = new FacilityTransport("{\"data\":[]}"))
+                {
+                    var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                    manager.GetFacilities(new FacilityListOptions { Status = status }, out var error);
+
+                    Assert.Null(error);
+                    var query = AssertFacilityRequest(transport, "/modules/api/v5.0/facilities");
+                    Assert.Equal(2, query.Count);
+                    Assert.Equal(expected, Assert.Single(query.GetValues("filters[status]")));
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+            }
+        }
+
+        [Fact]
+        public void SerializesEachSortFieldAsItsOwnQueryParameter()
+        {
+            using (var transport = new FacilityTransport("{\"data\":[]}"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                manager.GetFacilities(new FacilityListOptions
+                {
+                    OrderBy = new Dictionary<string, string> { ["facility_alias"] = "desc", ["status"] = "asc" }
+                }, out var error);
+
+                Assert.Null(error);
+                var query = AssertFacilityRequest(transport, "/modules/api/v5.0/facilities");
+                Assert.Equal(3, query.Count);
+                Assert.Equal("desc", Assert.Single(query.GetValues("order_by[facility_alias]")));
+                Assert.Equal("asc", Assert.Single(query.GetValues("order_by[status]")));
+            }
+        }
+
+        [Fact]
+        public void EmptySortMapUsesTheServerDefaults()
+        {
+            using (var transport = new FacilityTransport("{\"data\":[]}"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                manager.GetFacilities(new FacilityListOptions
+                {
+                    OrderBy = new Dictionary<string, string>()
+                }, out var error);
+
+                Assert.Null(error);
+                var query = AssertFacilityRequest(transport, "/modules/api/v5.0/facilities");
+                Assert.Single(query.AllKeys);
+            }
+        }
+
+        [Fact]
+        public void FacilityListFilterValidationUsesTheExistingErrorResponse()
+        {
+            using (var transport = new FacilityTransport("{}", "validation"))
+            {
+                var manager = new Route4MeManagerV5("fixture-key", transport.Acquire);
+                Assert.Null(manager.GetFacilities(new FacilityListOptions { Status = -1 }, out var error));
+
+                Assert.NotNull(error);
+                Assert.False(error.Status);
+                Assert.False(string.IsNullOrEmpty(Assert.Single(error.Messages["Error"])));
+                var query = AssertFacilityRequest(transport, "/modules/api/v5.0/facilities");
+                Assert.Equal("-1", Assert.Single(query.GetValues("filters[status]")));
             }
         }
 
