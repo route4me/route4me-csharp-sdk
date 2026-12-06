@@ -233,18 +233,34 @@ namespace Route4MeSDK
         public JToken GetLocationsExportColumns(JObject request, out ResultResponse resultResponse)
         {
             var body = request ?? new JObject { ["filters"] = new JObject() };
-            var response = Task.Run(() => ReadLocationsExportColumnsAsync(body)).GetAwaiter().GetResult();
+            var response = Task.Run(() => ReadAddressBookLocationJsonAsync(body,
+                R4MEInfrastructureSettingsV5.AddressBookLocationExportColumns, "Location export columns", allowArray: true))
+                .GetAwaiter().GetResult();
             resultResponse = response.Item2;
             return response.Item1;
         }
 
-        private async Task<Tuple<JToken, ResultResponse>> ReadLocationsExportColumnsAsync(JObject body)
+        /// <summary>Reads the heatmap for V5 address-book locations.</summary>
+        /// <param name="request">Optional location filters and a top-level zoom from 0 through 22.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete heatmap with its data rows and field names, or null on failure or an absent response.</returns>
+        public JObject GetLocationsHeatmap(JObject request, out ResultResponse resultResponse)
         {
-            const string requestName = "Location export columns request";
+            var response = Task.Run(() => ReadAddressBookLocationJsonAsync(request ?? new JObject(),
+                R4MEInfrastructureSettingsV5.AddressBookLocationHeatmap, "Location heatmap", allowArray: false))
+                .GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return (JObject)response.Item1;
+        }
+
+        private async Task<Tuple<JToken, ResultResponse>> ReadAddressBookLocationJsonAsync(JObject body,
+            string endpoint, string operation, bool allowArray)
+        {
+            var requestName = operation + " request";
             try
             {
                 var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
-                var uri = new Uri(R4MEInfrastructureSettingsV5.AddressBookLocationExportColumns + query);
+                var uri = new Uri(endpoint + query);
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
                 using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
@@ -263,24 +279,24 @@ namespace Route4MeSDK
                         await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (string.IsNullOrWhiteSpace(json)) return Tuple.Create<JToken, ResultResponse>(null, null);
 
-                    var columns = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                    var result = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
                     {
                         DateParseHandling = DateParseHandling.None,
                         FloatParseHandling = FloatParseHandling.Decimal
                     });
-                    if (columns == null || columns.Type == JTokenType.Null)
+                    if (result == null || result.Type == JTokenType.Null)
                         return Tuple.Create<JToken, ResultResponse>(null, null);
-                    if (columns is JObject || columns is JArray)
-                        return Tuple.Create(columns, (ResultResponse)null);
+                    if (result is JObject || (allowArray && result is JArray))
+                        return Tuple.Create(result, (ResultResponse)null);
 
-                    throw new JsonSerializationException("Expected column metadata as a JSON object or array.");
+                    throw new JsonSerializationException();
                 }
             }
             catch (JsonException)
             {
+                var expected = allowArray ? "a JSON object or array." : "a JSON object.";
                 return Tuple.Create<JToken, ResultResponse>(null,
-                    BuildErrorResponse(new JsonSerializationException(
-                        "Location export columns response was not a JSON object or array.")));
+                    BuildErrorResponse(new JsonSerializationException(operation + " response was not " + expected)));
             }
             catch (OperationCanceledException)
             {
