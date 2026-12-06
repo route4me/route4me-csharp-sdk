@@ -4254,6 +4254,45 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Gets a page of route destinations that match the supplied filters.</summary>
+        /// <param name="request">A JSON request containing a filters object and optional listing controls.</param>
+        /// <param name="resultResponse">The error response when validation, transport or response parsing fails.</param>
+        /// <returns>The complete response, including destination items and pagination metadata.</returns>
+        public JObject GetDestinationsList(JObject request, out ResultResponse resultResponse)
+        {
+            if (!(request?["filters"] is JObject))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A destination filters object is required.", nameof(request)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RouteDestinations + "/list";
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            string json;
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Post, content, true,
+                    out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         #endregion
 
         #region Optimization Profiles
