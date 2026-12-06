@@ -1270,6 +1270,40 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Combined Locations
+
+        /// <summary>Lists V5 address-book locations with their display column configuration.</summary>
+        /// <param name="request">Optional filters, pagination, sorting and selected fields. Null uses server defaults.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete location data and configuration, or null on failure or an absent response.</returns>
+        public JObject GetLocationsCombined(JObject request, out ResultResponse resultResponse)
+        {
+            var reply = Task.Run(() => SendV5ResourceAsync(HttpMethod.Post,
+                R4MEInfrastructureSettingsV5.AddressBookLocationsCombined, request ?? new JObject()))
+                .GetAwaiter().GetResult();
+            if (reply.Item2 == null && reply.Item3 == HttpStatusCode.OK)
+            {
+                resultResponse = null;
+                return reply.Item1;
+            }
+
+            const string requestFailed = "Combined locations request failed";
+            if (reply.Item3.HasValue && reply.Item3.Value != HttpStatusCode.OK)
+            {
+                var code = (int)reply.Item3.Value;
+                resultResponse = BuildErrorResponse(new HttpRequestException(requestFailed + " (HTTP " +
+                    code.ToString(CultureInfo.InvariantCulture) + ")."));
+                resultResponse.Code = code;
+            }
+            else
+            {
+                resultResponse = BuildErrorResponse(new HttpRequestException(requestFailed + "."));
+            }
+            return null;
+        }
+
+        #endregion
+
         #region Address Book Location Types
 
         /// <summary>Deletes an address book location type by its 32-character hexadecimal ID.</summary>
@@ -2646,12 +2680,13 @@ namespace Route4MeSDK
                     parameters.ParametersCollection.Add("api_key", _mApiKey);
                 var uri = new Uri(endpoint + parameters.Serialize());
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(method, uri.PathAndQuery)
-                {
-                    Content = requestBody == null ? null :
-                        new StringContent(requestBody.ToString(Formatting.None), Encoding.UTF8, "application/json")
-                })
-                using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                using (var content = requestBody == null ? null :
+                    new StringContent(requestBody.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var request = method == HttpMethod.Post ? null :
+                    new HttpRequestMessage(method, uri.PathAndQuery) { Content = content })
+                using (var response = await (request == null
+                    ? holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
+                    : holder.HttpClient.SendAsync(request)).ConfigureAwait(false))
                 {
                     statusCode = response.StatusCode;
                     var body = response.Content == null ? string.Empty :
