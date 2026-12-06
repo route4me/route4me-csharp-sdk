@@ -5582,6 +5582,54 @@ namespace Route4MeSDK
 
         #region Vehicle Capacity Profiles
 
+        /// <summary>Creates a V5 vehicle capacity profile from the supplied JSON object.</summary>
+        /// <param name="profile">Profile fields such as name, maximum loads and their units. The API validates field values.</param>
+        /// <param name="resultResponse">The error response when the input, request or response JSON is invalid.</param>
+        /// <returns>The complete response object, or null on failure, JSON null or an empty response.</returns>
+        public JObject CreateVehicleCapacityProfile(JObject profile, out ResultResponse resultResponse)
+        {
+            if (profile == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(profile)));
+                return null;
+            }
+
+            var response = Task.Run(() => CreateVehicleCapacityProfileCoreAsync(profile)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> CreateVehicleCapacityProfileCoreAsync(JObject profile)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+                var uri = new Uri(R4MEInfrastructureSettingsV5.VehicleCapacityProfiles + parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var content = new StringContent(profile.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
+                    .ConfigureAwait(false))
+                {
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                        return Tuple.Create((JObject)null, ReadV5WriteError(body, response.StatusCode));
+
+                    var created = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                    return Tuple.Create(created, (ResultResponse)null);
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((JObject)null, BuildErrorResponse(exception));
+            }
+        }
+
         /// <summary>Updates the supplied fields of a V5 vehicle capacity profile.</summary>
         /// <param name="vehicleCapacityProfileId">The integer capacity profile ID, validated by the API.</param>
         /// <param name="changes">The JSON fields to update. Omitted fields remain omitted and explicit nulls are retained.</param>
