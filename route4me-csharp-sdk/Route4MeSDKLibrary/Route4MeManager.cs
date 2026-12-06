@@ -2861,7 +2861,7 @@ namespace Route4MeSDK
             return response;
         }
 
-        private sealed class AddressBookDisplaySearchRequest : GenericParameters
+        private sealed class AddressBookRequestWithApiKey : GenericParameters
         {
             [HttpQueryMemberAttribute(Name = "api_key", EmitDefaultValue = false)]
             public string ApiKey { get; set; }
@@ -2886,7 +2886,7 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var request = new AddressBookDisplaySearchRequest
+            var request = new AddressBookRequestWithApiKey
             {
                 ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
             };
@@ -2915,6 +2915,52 @@ namespace Route4MeSDK
             catch (JsonException)
             {
                 errorString = "Address book search response was not a JSON object.";
+                return null;
+            }
+        }
+
+        /// <summary>Searches legacy address book groups using the supplied JSON filters and fields.</summary>
+        /// <param name="options">The query body. The service validates the individual fields.</param>
+        /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
+        /// <param name="appVersion">The optional app_version query value. Null omits it.</param>
+        /// <returns>The complete result object, or null for a failure or empty or JSON-null response.</returns>
+        public JObject SearchAddressBookGroups(JObject options, out string errorString, string appVersion = null)
+        {
+            if (options == null)
+            {
+                errorString = "Address book group search options are required.";
+                return null;
+            }
+
+            var request = new AddressBookRequestWithApiKey
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            if (appVersion != null)
+                request.ParametersCollection.Add("app_version", appVersion);
+
+            string json;
+            string transportError;
+            using (var content = new StringContent(options.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettings.AddressBook,
+                    HttpMethodType.Post, content, true, out transportError);
+            }
+
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Address book group search request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Address book group search response was not a JSON object.";
                 return null;
             }
         }
