@@ -46,12 +46,15 @@ namespace Route4MeSDK
 
         private const string OaHost = "https://oa.route4me.com";
         private const string OaActivityFeedPath = "/api/v1/feed";
+        private const string OaDepotPath = "/api/v1/depot/";
         private static readonly Lazy<HttpClient> OaActivityVisibilityClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(OaHost, allowAutoRedirect: false));
+        private static readonly Lazy<HttpClient> OaDepotClient = new Lazy<HttpClient>(() =>
+            HttpClientHolderManager.CreateHttpClient(OaHost, allowAutoRedirect: false, useCookies: false));
 
         private readonly string _mApiKey;
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
-        private readonly HttpClient _oaActivityVisibilityClient;
+        private readonly HttpClient _oaClientOverride;
         private bool _parseWithNewtonJson;
 
         #endregion
@@ -71,11 +74,11 @@ namespace Route4MeSDK
         }
 
         internal Route4MeManager(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
-            HttpClient oaActivityVisibilityClient)
+            HttpClient oaClientOverride)
         {
             _mApiKey = apiKey;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
-            _oaActivityVisibilityClient = oaActivityVisibilityClient;
+            _oaClientOverride = oaClientOverride;
             _parseWithNewtonJson = false;
         }
 
@@ -2685,7 +2688,7 @@ namespace Route4MeSDK
             {
                 var endpoint = OaHost + OaActivityFeedPath + "/event/" + Uri.EscapeDataString(eventId) +
                     request.Serialize();
-                var client = _oaActivityVisibilityClient ?? OaActivityVisibilityClient.Value;
+                var client = _oaClientOverride ?? OaActivityVisibilityClient.Value;
 
                 // OA applies the visibility change on GET. Use a client with redirects disabled.
                 using (var response = await client.GetAsync(endpoint).ConfigureAwait(false))
@@ -5939,6 +5942,93 @@ namespace Route4MeSDK
         public JObject GetOaVendors(out string errorString)
         {
             return GetOaDirectoryResponse("https://oa.route4me.com/api/v1/vendors", "OA vendors", out errorString);
+        }
+
+        /// <summary>Reads one depot from Route4Me Operational Assessment.</summary>
+        /// <param name="depotId">The depot ID, encoded as a single path segment.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete JSON response, including its data and metadata, or null when unavailable.</returns>
+        public JObject GetOaDepot(string depotId, out string errorString)
+        {
+            if (string.IsNullOrEmpty(depotId) || depotId == "." || depotId == "..")
+            {
+                errorString = "An OA depot ID other than a dot segment is required.";
+                return null;
+            }
+
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            return ReadOaDepot(() => OaDepotPath + Uri.EscapeDataString(depotId), query, out errorString);
+        }
+
+        /// <summary>Lists depots for a member in Route4Me Operational Assessment.</summary>
+        /// <param name="memberId">The member ID, including any leading zeros.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <param name="algorithmId">The optional algorithm ID. Null omits the filter.</param>
+        /// <returns>The complete JSON response containing the depots, or null when unavailable.</returns>
+        public JObject GetOaDepots(string memberId, out string errorString, string algorithmId = null)
+        {
+            if (string.IsNullOrEmpty(memberId))
+            {
+                errorString = "An OA depot member ID is required.";
+                return null;
+            }
+
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            query.ParametersCollection.Add("member_id", memberId);
+            if (algorithmId != null) query.ParametersCollection.Add("algo_id", algorithmId);
+
+            return ReadOaDepot(() => OaDepotPath, query, out errorString);
+        }
+
+        private JObject ReadOaDepot(Func<string> path, LegacyEncodedQueryParameters query, out string errorString)
+        {
+            if (string.IsNullOrEmpty(_mApiKey))
+            {
+                errorString = "A Route4Me API key is required.";
+                return null;
+            }
+
+            return CompleteAsyncRequest(() => ReadOaDepotAsync(path, query), out errorString);
+        }
+
+        private async Task<Tuple<JObject, string>> ReadOaDepotAsync(Func<string> path,
+            LegacyEncodedQueryParameters query)
+        {
+            try
+            {
+                var client = _oaClientOverride ?? OaDepotClient.Value;
+                using (var request = new HttpRequestMessage(HttpMethod.Get, OaHost + path() + query.Serialize()))
+                {
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    using (var response = await client.SendAsync(request).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return Tuple.Create<JObject, string>(null, "OA depot request failed (HTTP " +
+                                ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                        var body = response.Content == null ? string.Empty :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var result = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(result, string.Empty);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JObject, string>(null, "OA depot response was not a JSON object.");
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JObject, string>(null, "OA depot request was canceled or timed out.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JObject, string>(null, "OA depot request failed.");
+            }
         }
 
         private JObject GetOaDirectoryResponse(string endpoint, string operation, out string errorString)
