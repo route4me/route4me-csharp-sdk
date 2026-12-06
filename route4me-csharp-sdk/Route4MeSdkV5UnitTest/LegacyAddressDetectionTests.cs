@@ -21,6 +21,112 @@ namespace Route4MeSdkV5UnitTest
         private const long DestinationId = 9007199254740993L;
 
         [Theory]
+        [InlineData(200)]
+        [InlineData(202)]
+        public void MoveRouteAddressesPreservesCallerFieldsAndCompleteReceipt(int status)
+        {
+            const string input = "{\"addresses\":[{\"route_destination_id\":9007199254740993," +
+                "\"sequence_no\":0,\"is_depot\":false},{\"route_destination_id\":9007199254740994," +
+                "\"is_depot\":true}],\"additional\":{\"flag\":false,\"null\":null,\"label\":\"雪\"}}";
+            const string receipt = "{\"route_id\":\"fixture-route\",\"status\":false," +
+                "\"addresses\":[{\"route_destination_id\":9007199254740993,\"is_depot\":false}]," +
+                "\"extra\":{\"at\":\"2030-01-01T12:00:00Z\",\"ratio\":0.1234567890123456789012345678,\"item\":null}}";
+            using (var transport = new DetectionTransport(receipt, status))
+            {
+                var changes = JObject.Parse(input);
+                var result = transport.Manager.MoveAddressesFromRoute(RouteId, changes, out var error);
+
+                Assert.Empty(error);
+                Assert.True(JToken.DeepEquals(JObject.Parse(input), changes));
+                Assert.True(JToken.DeepEquals(changes, JObject.Parse(transport.Body)));
+                Assert.False((bool)result["status"]);
+                Assert.Equal(DestinationId, (long)result["addresses"][0]["route_destination_id"]);
+                Assert.Equal(JTokenType.String, result["extra"]["at"].Type);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)result["extra"]["ratio"]);
+                Assert.Equal(JTokenType.Null, result["extra"]["item"].Type);
+                transport.AssertMoveRequest();
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("{}")]
+        [InlineData("{\"addresses\":[]}")]
+        public void MoveRouteAddressesPreservesExplicitEmptyInputs(string input)
+        {
+            using (var transport = new DetectionTransport("{}"))
+            {
+                Assert.NotNull(transport.Manager.MoveAddressesFromRoute(RouteId, JObject.Parse(input), out var error));
+                Assert.Empty(error);
+                Assert.True(JToken.DeepEquals(JObject.Parse(input), JObject.Parse(transport.Body)));
+                transport.AssertMoveRequest();
+            }
+        }
+
+        [Theory]
+        [InlineData(null, "{}")]
+        [InlineData("", "{}")]
+        [InlineData(" \t", "{}")]
+        [InlineData(RouteId, null)]
+        public void MoveRouteAddressesRequiresExplicitRouteAndObject(string routeId, string input)
+        {
+            using (var transport = new DetectionTransport("{}"))
+            {
+                var changes = input == null ? null : JObject.Parse(input);
+                Assert.Null(transport.Manager.MoveAddressesFromRoute(routeId, changes, out var error));
+                Assert.Equal("A route ID and JSON address changes are required.", error);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        public void MoveRouteAddressesRequiresAConfiguredApiKey(string key)
+        {
+            using (var transport = new DetectionTransport("{}", key: key))
+            {
+                Assert.Null(transport.Manager.MoveAddressesFromRoute(RouteId, new JObject(), out var error));
+                Assert.Equal("A Route4Me API key is required.", error);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("null")]
+        public void MoveRouteAddressesRetainsEmptySuccess(string receipt)
+        {
+            using (var transport = new DetectionTransport(receipt))
+            {
+                Assert.Null(transport.Manager.MoveAddressesFromRoute(RouteId, new JObject(), out var error));
+                Assert.Empty(error);
+                transport.AssertMoveRequest();
+            }
+        }
+
+        [Theory]
+        [InlineData("fixture-private", 302, null, "request failed (HTTP 302).")]
+        [InlineData("fixture-private", 307, null, "request failed (HTTP 307).")]
+        [InlineData("fixture-private", 404, null, "request failed (HTTP 404).")]
+        [InlineData("fixture-private", 500, null, "request failed (HTTP 500).")]
+        [InlineData("[\"fixture-private\"]", 200, null, "response was not a JSON object.")]
+        [InlineData("{\"fixture-private\":]}", 200, null, "response was not a JSON object.")]
+        [InlineData(null, 200, "network", "request failed.")]
+        [InlineData(null, 200, "timeout", "request was canceled or timed out.")]
+        public void MoveRouteAddressesKeepsFailuresFixed(string receipt, int status, string failure, string expected)
+        {
+            using (var transport = new DetectionTransport(receipt, status, failure: failure))
+            {
+                Assert.Null(transport.Manager.MoveAddressesFromRoute(RouteId, new JObject(), out var error));
+                Assert.Equal("Route address move " + expected, error);
+                transport.AssertMoveRequest();
+            }
+        }
+
+        [Theory]
         [InlineData(false, false)]
         [InlineData(false, true)]
         [InlineData(true, false)]
@@ -440,6 +546,15 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal("1", Assert.Single(query.GetValues("recompute_directions")));
             }
 
+            internal void AssertMoveRequest()
+            {
+                AssertCommonRequest("/api.v4/route.php", queryCount: 2);
+                Assert.Equal("application/json", accept);
+                Assert.False(hasAuthorization);
+                Assert.False(hasCookie);
+                Assert.Equal(TimeSpan.FromMinutes(30), client.Timeout);
+            }
+
             internal void AssertDeletionRequest(long destinationId = DestinationId, string expectedKey = Key)
             {
                 Assert.Equal(1, Calls);
@@ -463,7 +578,7 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal("json", Assert.Single(query.GetValues("format")));
             }
 
-            private System.Collections.Specialized.NameValueCollection AssertCommonRequest(string path)
+            private System.Collections.Specialized.NameValueCollection AssertCommonRequest(string path, int queryCount = 3)
             {
                 Assert.Equal(1, Calls);
                 Assert.Equal(HttpMethod.Put, method);
@@ -472,7 +587,7 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Empty(uri.Fragment);
                 Assert.Equal("application/json", contentType);
                 var query = HttpUtility.ParseQueryString(uri.Query, Encoding.UTF8);
-                Assert.Equal(3, query.Count);
+                Assert.Equal(queryCount, query.Count);
                 Assert.Equal(Key, Assert.Single(query.GetValues("api_key")));
                 Assert.Equal(RouteId, Assert.Single(query.GetValues("route_id")));
                 return query;
