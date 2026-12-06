@@ -2783,11 +2783,13 @@ Pass unescaped string IDs; each is encoded as one path segment. The vendor accou
 
 Each result retains the complete response object, including `data`, optional `metadata` and additional fields. Date strings remain strings. Empty or JSON-null successful responses return null with an empty error string. HTTP, transport and JSON parsing failures return null with a fixed error that does not include request or response contents. The methods do not print returned account data, follow redirects or retry the update.
 
-#### Authenticate with Operational Assessment and list authorized keys
+#### Authenticate with Operational Assessment and manage API keys
 
 `Route4MeManager.LoginOa(email, password, out error)` follows the [published login request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Login%20and%20Logout/User_login.sh): `POST https://oa.route4me.com/api/v1/user/login`, JSON `email` and `password`, and no query credentials. Supply strings obtained securely by your application; null arguments are rejected and supplied strings are sent unchanged for server validation. The [response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_login_response.json) contains `user` and `token`; the complete object is returned in memory.
 
 `GetOaApiKeys(authToken, out error, offset, limit)` follows the [published key-list request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/ApiKeys_get_list.sh): bodyless `GET https://oa.route4me.com/api/v1/api_keys`, with the supplied token only in the `x-auth-token` header. Optional `offset` and `limit` are integer query values; omitted values remain omitted and no paging defaults or bounds are invented. The full [data and metadata response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/ApiKeys_get_list_response.json) remains available to authorized application code.
+
+Create a key for an explicitly selected user with `CreateOaApiKey(authToken, userId, out error)`. The method uses the administrator's token in the `x-auth-token` header and sends the owner as a JSON string in `user_id`. The complete response contains confidential key data under `data`. [Published token-authenticated request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/Apikeys_apikey_create.sh) and [response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/Apikeys_apikey_create_response.json)
 
 For an authorized test account, use caller-supplied values without printing them or the returned objects:
 
@@ -2799,9 +2801,13 @@ if (string.IsNullOrEmpty(loginError) && session != null)
 var keys = manager.GetOaApiKeys(authToken, out var keysError, offset: 0, limit: 10);
 if (string.IsNullOrEmpty(keysError) && keys != null)
     Console.WriteLine("An authorized key-list response was received.");
+
+var createdKey = manager.CreateOaApiKey(adminAuthToken, testUserId, out var createError);
+if (string.IsNullOrEmpty(createError) && createdKey != null)
+    Console.WriteLine("The key creation response was received.");
 ```
 
-Each call uses the credentials supplied for that request and sends it once. Login has a five-minute deadline including response buffering. Treat both returned objects as confidential. An empty or JSON-null response returns null. Failures return null with a fixed credential-free error.
+Each call uses the credentials supplied for that request and sends it once. Login and key creation have a five-minute deadline including response buffering. Treat the returned objects as confidential. An empty or JSON-null response returns null. Failures return null with a fixed credential-free error.
 
 #### Manage Operational Assessment report settings
 
