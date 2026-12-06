@@ -1,4 +1,4 @@
-name: Offline legacy address departure PUT checks
+name: Offline legacy address visit and departure PUT checks
 
 on:
   pull_request:
@@ -10,6 +10,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/Addresses/MarkAddressDepartedViaPut.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/Addresses/MarkAddressVisitedViaPut.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/LegacyAddressDepartedPutTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
@@ -24,6 +25,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/Addresses/MarkAddressDepartedViaPut.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/Addresses/MarkAddressVisitedViaPut.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/LegacyAddressDepartedPutTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
@@ -49,7 +51,7 @@ jobs:
           dotnet-version: 3.1.426
       - name: Compile the example runner
         run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
-      - name: Run offline legacy address departure PUT cases
+      - name: Run offline legacy address visit and departure PUT cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.LegacyAddressDepartedPutTests'
@@ -58,4 +60,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 22) { throw 'Expected 22 passing legacy address departure PUT cases.' }
+          if ($passed.Count -ne 31) { throw 'Expected 31 passing legacy address visit and departure PUT cases.' }

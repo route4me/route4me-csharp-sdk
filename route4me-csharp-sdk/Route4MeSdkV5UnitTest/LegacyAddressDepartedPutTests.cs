@@ -21,6 +21,8 @@ namespace Route4MeSdkV5UnitTest
         private const string ApiKey = "fixture+/%2F?&#= café";
         private const long AddressId = 9007199254740993;
         private const long MemberId = 9007199254740995;
+        private const string DepartedPath = "/api/route/mark_address_departed.php";
+        private const string VisitedPath = "/actions/address/update_address_visited.php";
 
         [Theory]
         [InlineData(true, true)]
@@ -173,23 +175,95 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
-        private static void AssertPut(DepartureTransport transport, bool isDeparted)
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        public void SendsTheVisitedPutAndPreservesItsCompleteReply(bool isVisited, bool status)
+        {
+            var payload = "{\"status\":" + (status ? "true" : "false") + ",\"future\":{\"time\":\"2030-01-02T03:04:05Z\"}}";
+            using (var transport = new DepartureTransport(payload))
+            {
+                var result = transport.Manager.MarkAddressVisitedViaPut(RouteId, AddressId, MemberId,
+                    isVisited, out var error);
+
+                Assert.Equal(string.Empty, error);
+                Assert.Equal(status, (bool)result["status"]);
+                Assert.Equal(JTokenType.String, result["future"]["time"].Type);
+                Assert.Equal("2030-01-02T03:04:05Z", (string)result["future"]["time"]);
+                Assert.False(transport.ResponseStream.CanRead);
+                AssertPut(transport, isVisited, "is_visited", VisitedPath);
+            }
+        }
+
+        [Theory]
+        [InlineData("1", 1, true)]
+        [InlineData("0", 0, false)]
+        public void ExistingVisitedGetKeepsItsQueryAndScalarResult(string payload, int expected, bool isVisited)
+        {
+            using (var transport = new DepartureTransport(payload, apiKey: "legacy-fixture-key"))
+            {
+                var parameters = new AddressParameters { RouteId = "legacy-route", AddressId = 42,
+                    IsVisited = isVisited };
+                Assert.Equal(expected, transport.Manager.MarkAddressVisited(parameters, out var error));
+                Assert.Equal(string.Empty, error);
+                Assert.Equal(HttpMethod.Get, transport.Method);
+                var query = AssertCommonRequest(transport, VisitedPath);
+                Assert.Equal("legacy-fixture-key", query["api_key"]);
+                Assert.Equal("legacy-route", query["route_id"]);
+                Assert.Equal("42", query["address_id"]);
+                Assert.Equal("1", query["member_id"]);
+                Assert.Equal(isVisited ? "1" : "0", query["is_visited"]);
+            }
+        }
+
+        [Theory]
+        [InlineData("{\"fixture-secret\":]", 200, false, "Address visit response was not a JSON object.")]
+        [InlineData("{\"message\":\"fixture-secret\"}", 406, false, "Address visit request failed (HTTP 406).")]
+        [InlineData("{}", 200, true, "Address visit request failed.")]
+        public void VisitedPutFailuresReturnFixedErrors(string payload, int status, bool transportFailure, string expected)
+        {
+            var exception = transportFailure ? new HttpRequestException(ApiKey) : null;
+            using (var transport = new DepartureTransport(payload, status: (HttpStatusCode)status, exception: exception))
+            {
+                Assert.Null(transport.Manager.MarkAddressVisitedViaPut(RouteId, AddressId, MemberId, true,
+                    out var error));
+                Assert.Equal(expected, error);
+                if (transport.ResponseStream != null) Assert.False(transport.ResponseStream.CanRead);
+                AssertPut(transport, true, "is_visited", VisitedPath);
+            }
+        }
+
+        [Fact]
+        public void TheVisitedPutRequiresAMemberIdBeforeSending()
+        {
+            using (var transport = new DepartureTransport("{}"))
+            {
+                Assert.Null(transport.Manager.MarkAddressVisitedViaPut(RouteId, AddressId, 0, true, out var error));
+                Assert.Equal("A route ID and positive address and member IDs are required.", error);
+                Assert.Equal(0, transport.SendCount);
+            }
+        }
+
+        private static void AssertPut(DepartureTransport transport, bool isMarked, string flag = "is_departed",
+            string path = DepartedPath)
         {
             Assert.Equal(HttpMethod.Put, transport.Method);
-            var query = AssertCommonRequest(transport);
+            var query = AssertCommonRequest(transport, path);
             Assert.Equal(5, query.Count);
             Assert.Equal(ApiKey, Assert.Single(query.GetValues("api_key")));
             Assert.Equal(RouteId, Assert.Single(query.GetValues("route_id")));
             Assert.Equal("9007199254740993", Assert.Single(query.GetValues("address_id")));
             Assert.Equal("9007199254740995", Assert.Single(query.GetValues("member_id")));
-            Assert.Equal(isDeparted ? "1" : "0", Assert.Single(query.GetValues("is_departed")));
+            Assert.Equal(isMarked ? "1" : "0", Assert.Single(query.GetValues(flag)));
         }
 
-        private static System.Collections.Specialized.NameValueCollection AssertCommonRequest(DepartureTransport transport)
+        private static System.Collections.Specialized.NameValueCollection AssertCommonRequest(DepartureTransport transport,
+            string path = DepartedPath)
         {
             Assert.Equal(1, transport.SendCount);
             Assert.Equal("https://api.route4me.com", transport.Authority);
-            Assert.Equal("/api/route/mark_address_departed.php", transport.Uri.AbsolutePath);
+            Assert.Equal(path, transport.Uri.AbsolutePath);
             Assert.Empty(transport.Uri.Fragment);
             Assert.Equal("application/json", transport.Accept);
             Assert.Null(transport.Authorization);
