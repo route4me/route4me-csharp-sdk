@@ -46,8 +46,11 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
-        [Fact]
-        public void GetsTheFeedWithDocumentedFiltersAndInvariantNumbers()
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData(false, "false")]
+        [InlineData(true, "true")]
+        public void GetsTheFeedWithDocumentedFiltersAndInvariantNumbers(bool? hidden, string expectedHidden)
         {
             var originalCulture = CultureInfo.CurrentCulture;
             try
@@ -61,27 +64,34 @@ namespace Route4MeSdkV5UnitTest
                     TrimTimestamp = 9007199254740993L,
                     Offset = 0,
                     Limit = 25,
-                    ActivityType = "route.created+&例"
+                    ActivityType = "route.created+&例",
+                    Hidden = hidden
                 };
-                using (var transport = new FeedTransport("{\"data\":[{\"event_id\":\"first\"},{\"event_id\":\"second\"}]," +
+                using (var transport = new FeedTransport(
+                    "{\"data\":[{\"event_id\":\"first\",\"hidden\":false},{\"event_id\":\"second\",\"hidden\":true}]," +
                     "\"metadata\":{\"total\":2,\"nested\":{\"available\":true}}}"))
                 {
                     var result = transport.Manager.GetOaActivityFeed(parameters, out var error);
 
                     Assert.Empty(error);
                     Assert.Equal("first", (string)result["data"][0]["event_id"]);
+                    Assert.False((bool)result["data"][0]["hidden"]);
                     Assert.Equal("second", (string)result["data"][1]["event_id"]);
+                    Assert.True((bool)result["data"][1]["hidden"]);
                     Assert.Equal(2, (int)result["metadata"]["total"]);
                     Assert.True((bool)result["metadata"]["nested"]["available"]);
                     AssertGet(transport, FeedPath);
                     var query = HttpUtility.ParseQueryString(transport.Uri.Query);
-                    Assert.Equal(6, query.Count);
+                    Assert.Equal(hidden.HasValue ? 7 : 6, query.Count);
                     Assert.Equal("fixture-key", Assert.Single(query.GetValues("api_key")));
                     Assert.Equal("-1", query["from_ts"]);
                     Assert.Equal("9007199254740993", query["trim_ts"]);
                     Assert.Equal("0", query["offset"]);
                     Assert.Equal("25", query["limit"]);
                     Assert.Equal("route.created+&例", query["type"]);
+                    if (expectedHidden == null) Assert.Null(query.GetValues("hidden"));
+                    else Assert.Equal(expectedHidden, Assert.Single(query.GetValues("hidden")));
+                    Assert.Null(query.GetValues("hide"));
                 }
             }
             finally

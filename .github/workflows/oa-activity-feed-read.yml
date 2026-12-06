@@ -57,10 +57,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 20) { throw 'Expected 20 passing OA activity feed read cases.' }
+          if ($passed.Count -ne 22) { throw 'Expected 22 passing OA activity feed read cases.' }
           $expected = @{
             GetsOneEventUsingAnEncodedPathSegmentAndKeepsTheFullResponse = 1
-            GetsTheFeedWithDocumentedFiltersAndInvariantNumbers = 1
+            GetsTheFeedWithDocumentedFiltersAndInvariantNumbers = 3
             OmitsAbsentFeedOptionsAndApiKeys = 4
             RejectsMissingAndDotSegmentEventIdsBeforeTransport = 5
             AcceptsEmptyAndJsonNullResponses = 3
