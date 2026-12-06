@@ -4196,6 +4196,53 @@ namespace Route4MeSDK
 
         #region Route Destinations
 
+        /// <summary>Computes a visit sequence for the supplied coordinates.</summary>
+        /// <param name="coordinates">A nonempty array of objects with lat and lng values, in input order.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete response object, or null on failure or an empty or JSON-null response.</returns>
+        /// <example>
+        /// <code>
+        /// var coordinates = new JArray(
+        ///     new JObject { ["lat"] = 40.76, ["lng"] = -73.97 },
+        ///     new JObject { ["lat"] = 40.77, ["lng"] = -73.96 },
+        ///     new JObject { ["lat"] = 40.78, ["lng"] = -73.97 });
+        /// var sequence = manager.GetDestinationSequence(coordinates, out var error);
+        /// </code>
+        /// </example>
+        public JObject GetDestinationSequence(JArray coordinates, out ResultResponse resultResponse)
+        {
+            if (coordinates == null || coordinates.Count == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonempty coordinates array is required.", nameof(coordinates)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+            var body = new JObject { ["coordinates"] = coordinates.DeepClone() };
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RouteDestinationsSequence,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Marks one route destination as visited using the published V5 PUT request.</summary>
         /// <param name="routeId">The route ID, retained as a JSON string.</param>
         /// <param name="routeDestinationId">The destination ID, retained as a JSON integer.</param>
