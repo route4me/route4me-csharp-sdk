@@ -2207,6 +2207,70 @@ namespace Route4MeSDK
             return response?.Results ?? null;
         }
 
+        /// <summary>Gets an event from the Route4Me OA activity feed.</summary>
+        /// <param name="eventId">The event ID, supplied without URL encoding.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete event response with data and metadata, or null on failure or an empty response.</returns>
+        public JObject GetOaActivityFeedEvent(string eventId, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(eventId) || eventId == "." || eventId == "..")
+            {
+                errorString = "An OA activity feed event ID other than a dot segment is required.";
+                return null;
+            }
+
+            return ReadOaActivityFeed("/event/" + Uri.EscapeDataString(eventId),
+                CreateOaActivityFeedRequest(), out errorString);
+        }
+
+        /// <summary>Gets the Route4Me OA activity feed with optional filters and pagination.</summary>
+        /// <param name="parameters">The filters to send, or null to use the API defaults.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete feed response with data and metadata, or null on failure or an empty response.</returns>
+        public JObject GetOaActivityFeed(OaActivityFeedParameters parameters, out string errorString)
+        {
+            var request = CreateOaActivityFeedRequest();
+            if (parameters?.FromTimestamp != null)
+                request.ParametersCollection.Add("from_ts", parameters.FromTimestamp.Value.ToString(CultureInfo.InvariantCulture));
+            if (parameters?.TrimTimestamp != null)
+                request.ParametersCollection.Add("trim_ts", parameters.TrimTimestamp.Value.ToString(CultureInfo.InvariantCulture));
+            if (parameters?.Offset != null)
+                request.ParametersCollection.Add("offset", parameters.Offset.Value.ToString(CultureInfo.InvariantCulture));
+            if (parameters?.Limit != null)
+                request.ParametersCollection.Add("limit", parameters.Limit.Value.ToString(CultureInfo.InvariantCulture));
+            if (parameters?.ActivityType != null)
+                request.ParametersCollection.Add("type", parameters.ActivityType);
+
+            return ReadOaActivityFeed("/all", request, out errorString);
+        }
+
+        private LegacyEncodedQueryParameters CreateOaActivityFeedRequest()
+        {
+            return new LegacyEncodedQueryParameters { ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey };
+        }
+
+        private JObject ReadOaActivityFeed(string path, LegacyEncodedQueryParameters request, out string errorString)
+        {
+            var endpoint = "https://oa.route4me.com/api/v1/feed" + path;
+            var json = GetStringResponseFromAPI(request, endpoint, HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "OA activity feed request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "OA activity feed response was not a JSON object.";
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Get all the activities limited by query parameters.
         /// </summary>
