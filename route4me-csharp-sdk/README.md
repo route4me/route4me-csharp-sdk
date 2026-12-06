@@ -990,6 +990,15 @@ if (error == null && accepted?.Code == 202)
     Console.WriteLine("Vehicle activation request accepted.");
 ```
 
+### Read a V5 vehicle job
+
+Use the job ID supplied by the API to read its status or result. Both calls return the complete JSON response and expose the actual HTTP status, including Accepted (202). [Status request](https://github.com/route4me/route4me-curl/blob/master/API_5/Linux/Vehicles/get_vehicle_job_status.sh) · [Result request](https://github.com/route4me/route4me-curl/blob/master/API_5/Linux/Vehicles/get_vehicle_job_result.sh)
+
+```csharp
+var status = route4MeV5.GetVehicleJobStatus(jobId, out var httpStatus, out var statusError);
+var result = route4MeV5.GetVehicleJobResult(jobId, out var resultHttpStatus, out var resultError);
+```
+
 ### Temporarily assign a vehicle to a member
 
 `Route4MeManagerV5.AssignVehicleToMember` sends the [current assignment request](https://integrate.route4me.com/reference/create-temporary-vehicle.md) to `POST /modules/api/v5.0/vehicles/assign`. This changes the vehicle's member assignment. Use a test account with an existing test vehicle and member, and choose the intended expiration time in Unix seconds:
@@ -1894,6 +1903,22 @@ if (error == null && response != null)
 ```
 
 The method sends exactly the supplied JSON without modifying it, preserving omitted fields, explicit nulls, false, zero, arrays and nested filter values. The API validates the selection and update; omitted or empty filters do not carry a client-side promise about which orders are selected. Responses retain all fields: the [.NET response model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AsyncStatusResponse.cs) exposes `status` and `async`, while the [PHP method](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/Orders/Orders.php#L309) reads `success`. These fields remain distinct; receiving a response does not imply completion. Date strings stay strings. An empty response or JSON null returns null without an error; input, request and parsing failures return null and set `error`. Existing order methods retain their behavior.
+
+### List order groups by scheduled date and status
+
+`GetOrderGroups` sends the V5 order-aggregation lookup. Provide two dates in `YYYY-MM-DD` format and the status IDs to include. The returned JSON object retains `data.items` and any pagination metadata the API includes. [Published lookup example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Orders/get_order_groups.sh)
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["filters"] = new Newtonsoft.Json.Linq.JObject
+    {
+        ["scheduled_for_range"] = new Newtonsoft.Json.Linq.JArray(startDate, endDate),
+        ["statuses"] = new Newtonsoft.Json.Linq.JArray(orderStatusId)
+    }
+};
+var groups = route4MeV5.GetOrderGroups(request, out var error);
+```
 
 ### Assign an optimization profile to an order group
 
