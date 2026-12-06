@@ -1792,6 +1792,28 @@ if (result != null)
 
 Replace the sample ID with a location type you intend to delete. The method requires a 32-character hexadecimal ID and preserves the API's true or false `status`. Invalid IDs and request/parsing failures return `null` and set `error`.
 
+### Update orders selected by filters
+
+`BatchUpdateOrdersByFilters` sends JSON with `PUT /modules/api/v5.0/orders-platform/batch-update/filter`, matching the [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Orders/batch_update_orders_by_filter.sh). The published [request model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Orders/BatchUpdateFilterOrderRequest.cs) supports `data`, `search` and `filters`.
+
+Use an order intended for modification in a test account:
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["data"] = new Newtonsoft.Json.Linq.JObject { ["address_alias"] = "Test order update" },
+    ["filters"] = new Newtonsoft.Json.Linq.JObject
+    {
+        ["order_ids"] = new Newtonsoft.Json.Linq.JArray(testOrderId)
+    }
+};
+var response = route4MeV5.BatchUpdateOrdersByFilters(request, out var error);
+if (error == null && response != null)
+    Console.WriteLine("Order update response received; inspect its status before continuing.");
+```
+
+The method sends exactly the supplied JSON without modifying it, preserving omitted fields, explicit nulls, false, zero, arrays and nested filter values. The API validates the selection and update; omitted or empty filters do not carry a client-side promise about which orders are selected. Responses retain all fields: the [.NET response model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AsyncStatusResponse.cs) exposes `status` and `async`, while the [PHP method](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/Orders/Orders.php#L309) reads `success`. These fields remain distinct; receiving a response does not imply completion. Date strings stay strings. An empty response or JSON null returns null without an error; input, request and parsing failures return null and set `error`. Existing order methods retain their behavior.
+
 ### Read archived V5 orders
 
 `GetArchivedOrders` reads a page from the archive using `POST /modules/api/v5.0/orders/archive`. It does not change an order's archived state. The [current API reference](https://integrate.route4me.com/reference/list-archive-orders) and [official request example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Orders/get_archived_orders.sh) document this listing operation.
