@@ -49,11 +49,12 @@ namespace Route4MeSDK
         }
 
         internal Route4MeManagerV5(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
-            HttpClient addressBookJobStatusClient)
+            HttpClient addressBookJobStatusClient, HttpClient routeExportClient = null)
         {
             _mApiKey = apiKey;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
             _addressBookJobStatusClient = addressBookJobStatusClient;
+            _routeExportClient = routeExportClient;
         }
 
         #endregion
@@ -63,11 +64,17 @@ namespace Route4MeSDK
         private readonly string _mApiKey;
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
         private readonly HttpClient _addressBookJobStatusClient;
+        private readonly HttpClient _routeExportClient;
 
         private static readonly Lazy<HttpClient> AddressBookJobStatusClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(
                 new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
                 allowAutoRedirect: false));
+
+        private static readonly Lazy<HttpClient> RouteExportClient = new Lazy<HttpClient>(() =>
+            HttpClientHolderManager.CreateHttpClient(
+                new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
+                allowAutoRedirect: false, useCookies: false));
 
         #endregion
 
@@ -3891,6 +3898,90 @@ namespace Route4MeSDK
             {
                 resultResponse = BuildErrorResponse(exception);
                 return null;
+            }
+        }
+
+        /// <summary>Exports a V5 route in the requested file format.</summary>
+        /// <param name="routeId">The route ID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <param name="format">The Route4Me export format. Defaults to CSV.</param>
+        /// <param name="allCustomFields">Whether to include all custom fields.</param>
+        /// <param name="columns">The selected column names. Null leaves the selection to Route4Me.</param>
+        /// <returns>The original export bytes, or null on failure.</returns>
+        public byte[] ExportRoute(string routeId, out ResultResponse resultResponse, string format = "csv",
+            bool allCustomFields = true, IEnumerable<string> columns = null)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(format))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("An export format is required.", nameof(format)));
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                resultResponse = BuildErrorResponse(new InvalidOperationException("A Route4Me API key is required."));
+                return null;
+            }
+
+            var result = Task.Run(() => ExportRouteAsync(routeId, format, allCustomFields, columns))
+                .GetAwaiter().GetResult();
+            resultResponse = result.Item2;
+            return result.Item1;
+        }
+
+        private async Task<Tuple<byte[], ResultResponse>> ExportRouteAsync(string routeId, string format,
+            bool allCustomFields, IEnumerable<string> columns)
+        {
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.RouteExport.Replace("{routeId}", Uri.EscapeDataString(routeId));
+                var body = new JObject { ["format"] = format, ["all_custom_fields"] = allCustomFields };
+                if (columns != null) body["columns"] = new JArray(columns);
+
+                var client = _routeExportClient ?? RouteExportClient.Value;
+                using (var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5)))
+                using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _mApiKey);
+                    request.Headers.Accept.ParseAdd("application/json, */*;q=0.8");
+                    request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
+
+                    using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                        deadline.Token).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+                            return Tuple.Create((byte[])null, BuildErrorResponse(new HttpRequestException(
+                                "Route export request failed (HTTP " + status + ").")));
+                        }
+
+                        if (response.Content == null) return Tuple.Create(Array.Empty<byte>(), (ResultResponse)null);
+
+                        using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                        using (var buffer = new MemoryStream())
+                        {
+                            await stream.CopyToAsync(buffer, 81920, deadline.Token).ConfigureAwait(false);
+                            return Tuple.Create(buffer.ToArray(), (ResultResponse)null);
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create((byte[])null, BuildErrorResponse(new TimeoutException(
+                    "Route export request was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create((byte[])null, BuildErrorResponse(new HttpRequestException("Route export request failed.")));
             }
         }
 
