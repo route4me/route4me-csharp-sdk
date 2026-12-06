@@ -1895,6 +1895,22 @@ namespace Route4MeSDK
                 out resultResponse);
         }
 
+        /// <summary>Creates a team member using the published JSON request.</summary>
+        /// <param name="member">The JSON fields to send unchanged. The API validates individual fields.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON response is invalid.</param>
+        /// <returns>The complete JSON response, or null on failure or an empty response.</returns>
+        public JToken CreateTeamMemberRaw(JObject member, out ResultResponse resultResponse)
+        {
+            if (member == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(member)));
+                return null;
+            }
+
+            return SendTeamMemberJson(member, R4MEInfrastructureSettingsV5.TeamUsers,
+                HttpMethodType.Post, out resultResponse);
+        }
+
         /// <summary>
         ///     Bulk create the team members
         ///     TO DO: there is no response from the function.
@@ -2044,14 +2060,21 @@ namespace Route4MeSDK
                 return null;
             }
 
+            var endpoint = R4MEInfrastructureSettingsV5.TeamUsers + "/" +
+                userId.ToString(CultureInfo.InvariantCulture);
+            return SendTeamMemberJson(changes, endpoint, HttpMethodType.Patch, out resultResponse);
+        }
+
+        private JToken SendTeamMemberJson(JObject body, string endpoint, HttpMethodType method,
+            out ResultResponse resultResponse)
+        {
             var request = new GenericParameters();
             if (!string.IsNullOrEmpty(_mApiKey))
                 request.ParametersCollection.Add("api_key", _mApiKey);
-            var endpoint = R4MEInfrastructureSettingsV5.TeamUsers + "/" +
-                userId.ToString(CultureInfo.InvariantCulture);
+
             string json;
-            using (var content = new StringContent(changes.ToString(Formatting.None), Encoding.UTF8, "application/json"))
-                json = GetJsonObjectFromAPI<string>(request, endpoint, HttpMethodType.Patch,
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(request, endpoint, method,
                     content, true, out resultResponse, patchMediaType: "application/json", useParameterApiKey: true);
             if (json == null) return null;
 
