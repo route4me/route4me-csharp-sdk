@@ -520,6 +520,70 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Changes the name of a route through the legacy rename action.</summary>
+        /// <param name="routeId">The ID of the route to rename.</param>
+        /// <param name="routeName">The new name, preserved as supplied.</param>
+        /// <param name="errorString">An empty string when no input, request or parsing error occurred.</param>
+        /// <returns>The complete JSON object, including the API's success or error fields, or null when unavailable.</returns>
+        public JObject RenameRoute(string routeId, string routeName, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || string.IsNullOrWhiteSpace(routeName))
+            {
+                errorString = "A route ID and new route name are required.";
+                return null;
+            }
+
+            return CompleteAsyncRequest(() => RenameRouteCoreAsync(routeId, routeName), out errorString);
+        }
+
+        private async Task<Tuple<JObject, string>> RenameRouteCoreAsync(string routeId, string routeName)
+        {
+            try
+            {
+                var query = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    query.ParametersCollection.Add("api_key", _mApiKey);
+                query.ParametersCollection.Add("format", "json");
+                var uri = new Uri(R4MEInfrastructureSettings.RouteRename + query.Serialize());
+                var fields = new[]
+                {
+                    new KeyValuePair<string, string>("route_id", routeId),
+                    new KeyValuePair<string, string>("route_name", routeName)
+                };
+
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var content = new FormUrlEncodedContent(fields))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
+                    .ConfigureAwait(false))
+                using (response.RequestMessage)
+                {
+                    if (!response.IsSuccessStatusCode)
+                        return Tuple.Create((JObject)null, "Route rename request failed (HTTP " +
+                            ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                    var json = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (string.IsNullOrWhiteSpace(json))
+                        return Tuple.Create((JObject)null, string.Empty);
+
+                    var result = JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                    return Tuple.Create(result, string.Empty);
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create((JObject)null, "Route rename response was not a JSON object.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create((JObject)null, "Route rename request failed.");
+            }
+        }
+
         private DataObjectRoute RemoveDuplicatedAddressesFromRoute(DataObjectRoute route, bool ShiftByTimeZone = false)
         {
             var lsAddress = new List<Address>();
