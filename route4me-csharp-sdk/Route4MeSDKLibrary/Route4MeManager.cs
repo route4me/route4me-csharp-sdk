@@ -6103,6 +6103,50 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region OA Route Data Proxy
+
+        /// <summary>Gets a route through the Operational Assessment route data proxy.</summary>
+        /// <param name="routeId">The route ID, encoded as one path segment.</param>
+        /// <param name="errorString">An empty string on success, or a credential-free error description.</param>
+        /// <returns>The complete route JSON object, or null when unavailable.</returns>
+        public JObject GetOaRouteData(string routeId, out string errorString)
+        {
+            return ReadOaRouteData(string.Empty, routeId, out errorString);
+        }
+
+        /// <summary>Gets baseline telemetry and route information for an analyzed route.</summary>
+        /// <param name="analyzedRouteId">The analyzed route ID, encoded as one path segment.</param>
+        /// <param name="errorString">An empty string on success, or a credential-free error description.</param>
+        /// <returns>The complete actual-route object, including raw track and vehicle fields, or null when unavailable.</returns>
+        public JObject GetOaActualRouteData(string analyzedRouteId, out string errorString)
+        {
+            return ReadOaRouteData("actual/", analyzedRouteId, out errorString);
+        }
+
+        /// <summary>Gets combined route analysis information for an analyzed route.</summary>
+        /// <param name="analyzedRouteId">The analyzed route ID, encoded as one path segment.</param>
+        /// <param name="errorString">An empty string on success, or a credential-free error description.</param>
+        /// <returns>The complete combined-route object, including data and metadata, or null when unavailable.</returns>
+        public JObject GetOaCombinedRouteData(string analyzedRouteId, out string errorString)
+        {
+            return ReadOaRouteData("combined/", analyzedRouteId, out errorString);
+        }
+
+        private JObject ReadOaRouteData(string resource, string id, out string errorString)
+        {
+            if (string.IsNullOrEmpty(id) || id == "." || id == "..")
+            {
+                errorString = "An OA route-data ID other than a dot segment is required.";
+                return null;
+            }
+
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            return ReadOaJsonResponse(() => "/api/v1/route-data-proxy/" + resource + Uri.EscapeDataString(id),
+                query, "OA route data proxy", out errorString);
+        }
+
+        #endregion
+
         #region Grouped Statistics
 
         /// <summary>Gets grouped event counts from the Route4Me OA statistics API.</summary>
