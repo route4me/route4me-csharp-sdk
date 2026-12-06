@@ -3780,6 +3780,17 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Gets a V5.1 page of routes filtered by schedule or creation date and timezone.</summary>
+        /// <param name="request">Optional JSON filters, timezone, sorting and pagination. Null sends an empty object.</param>
+        /// <param name="resultResponse">The request or response parsing error, if any.</param>
+        /// <returns>The complete route page, including data, links and pagination metadata.</returns>
+        public JObject GetRoutesByDateTimeZone(JObject request, out ResultResponse resultResponse)
+        {
+            const string endpoint = "https://wh.route4me.com/modules/api/v5.1/routes";
+            var json = SendV5JsonBodyForText(request ?? new JObject(), endpoint, HttpMethodType.Post, out resultResponse);
+            return ReadRoutesListResponse(json, ref resultResponse);
+        }
+
         public DataObjectRoute[] GetAllRoutesWithPagination(RouteParametersQuery routeParameters,
             out ResultResponse resultResponse)
         {

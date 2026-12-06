@@ -21,6 +21,7 @@ namespace Route4MeSdkV5UnitTest
         private const string FixtureApiKey = "fixture-key";
         private const string RouteId = "0123456789ABCDEF0123456789ABCDEF";
         private const string RoutesPath = "/modules/api/v5.0/routes";
+        private const string DatedRoutesPath = "/modules/api/v5.1/routes";
         private const string LegacyWebApiRoutesPath = "/modules/webapi/v5.0/routes";
 
         [Theory]
@@ -284,6 +285,143 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("schedule_date", "America/New_York", "ar-SA")]
+        [InlineData("created_date", "UTC", "fr-FR")]
+        public void DatedRoutesPreserveDateFiltersAndTheCompleteEnvelope(string dateField, string timezone, string culture)
+        {
+            var request = (JObject)Parse("{'filters':{'" + dateField + "':['2030-01-01','2030-01-31']," +
+                "'query':'Café 日本語'},'timezone':'" + timezone + "','order_by':[['route_created_unix','desc']]," +
+                "'page':2,'per_page':20,'directions':true,'notes':false,'future':{'value':null}}");
+            var owner = new JObject { ["request"] = request };
+            var original = request.ToString(Formatting.None);
+            const string payload = "{'data':[{'route_id':'" + RouteId + "','route_name':'Café 日本語'," +
+                "'route_created_unix':9007199254740993,'trip_distance':0.1234567890123456789012345678," +
+                "'addresses':[{'sequence_no':1,'alias':null}]}]," +
+                "'links':{'first':'?page=1','last':'?page=3','prev':'?page=1','next':'?page=3'}," +
+                "'meta':{'current_page':2,'last_page':3,'per_page':20,'total':53}," +
+                "'future':{'timestamp':'2030-01-02T03:04:05Z','value':null}}";
+
+            var previousCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+                using (var transport = new RoutesTransport(payload))
+                {
+                    var result = transport.Manager.GetRoutesByDateTimeZone(request, out var error);
+
+                    Assert.Null(error);
+                    Assert.True(JToken.DeepEquals(Parse(payload), result));
+                    Assert.Equal(JTokenType.String, result["future"]["timestamp"].Type);
+                    Assert.Equal(original, transport.Body);
+                    Assert.Equal(original, request.ToString(Formatting.None));
+                    Assert.Same(request, owner["request"]);
+                    AssertPost(transport, path: DatedRoutesPath);
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("{}")]
+        [InlineData("{'filters':{},'timezone':null,'query':'','notes':false,'per_page':null}")]
+        public void DatedRoutesSendDefaultAndExplicitOptionsWithoutRewriting(string json)
+        {
+            var request = json == null ? null : (JObject)Parse(json);
+            using (var transport = new RoutesTransport("{'data':[],'links':{'next':null},'meta':{'total':0}}"))
+            {
+                var result = transport.Manager.GetRoutesByDateTimeZone(request, out var error);
+
+                Assert.Null(error);
+                Assert.Empty((JArray)result["data"]);
+                Assert.Equal(JTokenType.Null, result["links"]["next"].Type);
+                Assert.Equal(0, result["meta"]["total"].Value<int>());
+                Assert.True(JToken.DeepEquals(Parse(json ?? "{}"), Parse(transport.Body)));
+                AssertPost(transport, path: DatedRoutesPath);
+            }
+        }
+
+        [Theory]
+        [InlineData("fixture /?&=+# café 日本語 %26")]
+        [InlineData(null)]
+        [InlineData("")]
+        public void DatedRoutesEncodeTheApiKeyOnceAndOmitAbsentKeys(string apiKey)
+        {
+            using (var transport = new RoutesTransport("{}", apiKey: apiKey))
+            {
+                Assert.Empty(transport.Manager.GetRoutesByDateTimeZone(null, out var error));
+                Assert.Null(error);
+                AssertPost(transport, apiKey, DatedRoutesPath);
+            }
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        [InlineData("null")]
+        public void DatedRoutesKeepEmptyAndNullSuccess(string payload)
+        {
+            using (var transport = new RoutesTransport(payload))
+            {
+                Assert.Null(transport.Manager.GetRoutesByDateTimeZone(null, out var error));
+                Assert.Null(error);
+                AssertPost(transport, path: DatedRoutesPath);
+            }
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("42")]
+        [InlineData("{'data':]")]
+        public void DatedRoutesReportInvalidJsonUsingTheSdkErrorShape(string payload)
+        {
+            using (var transport = new RoutesTransport(payload))
+            {
+                Assert.Null(transport.Manager.GetRoutesByDateTimeZone(null, out var error));
+                Assert.False(error.Status);
+                Assert.NotEmpty(error.Messages["Error"]);
+                AssertPost(transport, path: DatedRoutesPath);
+            }
+        }
+
+        [Theory]
+        [InlineData("structured")]
+        [InlineData("raw")]
+        [InlineData("transport")]
+        public void DatedRoutesReportRequestErrorsThroughTheSdkChannel(string failure)
+        {
+            const string message = "The timezone format is invalid.";
+            const string payload = "{\"status\":false,\"code\":406,\"messages\":{\"timezone\":[\"" + message + "\"]}}";
+            using (var transport = new RoutesTransport(payload, status: 406, rawErrorContent: failure == "raw",
+                failTransport: failure == "transport"))
+            {
+                var request = new JObject { ["timezone"] = "fixture-timezone" };
+
+                Assert.Null(transport.Manager.GetRoutesByDateTimeZone(request, out var error));
+                Assert.False(error.Status);
+                Assert.Equal("fixture-timezone", (string)Parse(transport.Body)["timezone"]);
+                if (failure == "structured")
+                {
+                    Assert.Equal(406, error.Code);
+                    Assert.Equal(message, Assert.Single(error.Messages["timezone"]));
+                }
+                else if (failure == "raw")
+                {
+                    Assert.Equal(payload, Assert.Single(error.Messages["ErrorMessageContent"]));
+                }
+                else
+                {
+                    Assert.Contains("Route list transport failed.", Assert.Single(error.Messages["Error"]));
+                }
+
+                AssertPost(transport, path: DatedRoutesPath);
+            }
+        }
+
         private static void AssertLegacyWebApiGet(RoutesTransport transport, uint? limit, uint? offset,
             string apiKey = FixtureApiKey)
         {
@@ -305,12 +443,13 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Null(query["api_key"]);
         }
 
-        private static void AssertPost(RoutesTransport transport, string apiKey = FixtureApiKey)
+        private static void AssertPost(RoutesTransport transport, string apiKey = FixtureApiKey,
+            string path = RoutesPath + "/list")
         {
             Assert.Equal(1, transport.SendCount);
             Assert.Equal("https://wh.route4me.com", transport.Authority);
             Assert.Equal(HttpMethod.Post, transport.Method);
-            Assert.Equal(RoutesPath + "/list", transport.Uri.AbsolutePath);
+            Assert.Equal(path, transport.Uri.AbsolutePath);
             Assert.Equal(string.Empty, transport.Uri.Fragment);
             Assert.Equal("application/json", transport.MediaType);
             Assert.Equal("utf-8", transport.Charset);
