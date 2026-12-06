@@ -27,6 +27,144 @@ namespace Route4MeSdkV5UnitTest
             "\"allowed_submember_types\":[],\"date_of_birth\":\"2100-01-01T10:15:30+02:00\"," +
             "\"custom_data\":{\"amount\":0.1234567890123456789012345678,\"values\":[false,0,null,{},[]]}}";
 
+        [Fact]
+        public void CreatesMemberUsingOnlySuppliedJsonAndKeepsTheCompleteResponse()
+        {
+            var member = (JObject)Parse("{\"member_first_name\":\"Café 日本語\",\"member_last_name\":\"Example\"," +
+                "\"member_email\":\"fixture@example.invalid\",\"member_type\":\"SUB_ACCOUNT_DRIVER\"," +
+                "\"OWNER_MEMBER_ID\":2147483648,\"facility_ids\":[\"facility-one\"],\"vehicle_ids\":[]," +
+                "\"territories\":null,\"READONLY_USER\":false,\"display_max_routes_future_days\":false," +
+                "\"custom_data\":{\"value\":0.1234567890123456789012345678}}");
+            var owner = new JObject { ["member"] = member };
+            var facilities = member["facility_ids"];
+            var before = member.ToString(Formatting.None);
+            using (var transport = new PatchTransport(MemberJson))
+            {
+                var result = transport.Manager.CreateTeamMemberRaw(member, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(Parse(MemberJson), result));
+                Assert.Equal(JTokenType.String, result["date_of_birth"].Type);
+                Assert.Equal(before, transport.Handler.Body);
+                Assert.Equal(before, member.ToString(Formatting.None));
+                Assert.Same(member, owner["member"]);
+                Assert.Same(owner.Property("member"), member.Parent);
+                Assert.Same(facilities, member["facility_ids"]);
+                Assert.Null(Parse(transport.Handler.Body)["new_password"]);
+                AssertCreateRequest(transport);
+                Assert.False(transport.Handler.RequestStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("[{\"member_id\":9007199254740993,\"member_picture\":null}]")]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void CreateKeepsArrayAndEmptyResponseSemantics(string json)
+        {
+            using (var transport = new PatchTransport(json))
+            {
+                var result = transport.Manager.CreateTeamMemberRaw(new JObject(), out var error);
+
+                Assert.Null(error);
+                if (string.IsNullOrWhiteSpace(json)) Assert.Null(result);
+                else Assert.True(JToken.DeepEquals(Parse(json), result));
+                AssertCreateRequest(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData("fixture /?&=+# café 日本語")]
+        [InlineData(null)]
+        [InlineData("")]
+        public void CreateEncodesTheConfiguredKeyOnceAndOmitsAbsentKeys(string apiKey)
+        {
+            using (var transport = new PatchTransport("{}", apiKey: apiKey))
+            {
+                Assert.NotNull(transport.Manager.CreateTeamMemberRaw(new JObject(), out var error));
+                Assert.Null(error);
+                AssertCreateRequest(transport);
+                var query = HttpUtility.ParseQueryString(transport.Handler.RequestUri.Query);
+                if (string.IsNullOrEmpty(apiKey)) Assert.Empty(query.AllKeys);
+                else Assert.Equal(new[] { apiKey }, query.GetValues("api_key"));
+            }
+        }
+
+        [Fact]
+        public void CreateRejectsNullBeforeAcquiringTransport()
+        {
+            using (var transport = new PatchTransport("{}"))
+            {
+                Assert.Null(transport.Manager.CreateTeamMemberRaw(null, out var error));
+                Assert.False(error.Status);
+                Assert.Contains("member", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.Handler.RequestCount);
+            }
+        }
+
+        [Fact]
+        public void CreateKeepsStructuredServerValidationErrors()
+        {
+            using (var transport = new PatchTransport(
+                "{\"status\":false,\"code\":406,\"messages\":{\"member_email\":[\"Fixture rejected\"]}}", 406))
+            {
+                Assert.Null(transport.Manager.CreateTeamMemberRaw(new JObject(), out var error));
+                Assert.False(error.Status);
+                Assert.Equal(406, error.Code);
+                Assert.Equal("Fixture rejected", Assert.Single(error.Messages["member_email"]));
+                AssertCreateRequest(transport);
+                Assert.False(transport.Handler.RequestStream.CanRead);
+            }
+        }
+
+        [Fact]
+        public void CreateReportsMalformedJson()
+        {
+            using (var transport = new PatchTransport("{invalid"))
+            {
+                Assert.Null(transport.Manager.CreateTeamMemberRaw(new JObject(), out var error));
+                Assert.False(error.Status);
+                Assert.NotEmpty(error.Messages["Error"]);
+                AssertCreateRequest(transport);
+                Assert.False(transport.Handler.RequestStream.CanRead);
+            }
+        }
+
+        [Fact]
+        public void ExistingTypedCreateKeepsValidationAndRequest()
+        {
+            using (var transport = new PatchTransport("{\"member_id\":7,\"member_first_name\":\"Legacy\"}"))
+            {
+                var member = new TeamRequest
+                {
+                    MemberFirstName = "Legacy",
+                    MemberLastName = "Member",
+                    MemberEmail = "fixture@example.invalid",
+                    MemberType = "SUB_ACCOUNT_DRIVER",
+                    OwnerMemberId = 42
+                };
+
+                Assert.Null(transport.Manager.CreateTeamMember(member, out var invalid));
+                Assert.Contains("Member password is empty", Assert.Single(invalid.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+
+                member.NewPassword = "fixture-only";
+                var result = transport.Manager.CreateTeamMember(member, out var error);
+                Assert.Null(error);
+                Assert.Equal(7, result.MemberId);
+                Assert.Equal("Legacy", result.MemberFirstName);
+                AssertCreateRequest(transport);
+                var body = Parse(transport.Handler.Body);
+                Assert.Equal("fixture-only", (string)body["new_password"]);
+                Assert.Equal(42, (int)body["OWNER_MEMBER_ID"]);
+                Assert.True((bool)body["SHOW_SUSR_ORDERS"]);
+                Assert.Null(body["READONLY_USER"]);
+            }
+        }
+
         [Theory]
         [InlineData("en-US")]
         [InlineData("fr-FR")]
@@ -285,6 +423,14 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal("fixture-key", query["api_key"]);
                 Assert.Equal("7", query["user_id"]);
             }
+        }
+
+        private static void AssertCreateRequest(PatchTransport transport)
+        {
+            AssertCommonRequest(transport);
+            Assert.Equal(HttpMethod.Post, transport.Handler.Method);
+            Assert.Equal(UsersPath, transport.Handler.RequestUri.AbsolutePath);
+            Assert.Equal("application/json", transport.Handler.MediaType);
         }
 
         private static void AssertPatchRequest(PatchTransport transport, long userId)

@@ -1,4 +1,4 @@
-name: Offline team user JSON PATCH checks
+name: Offline team user JSON checks
 
 on:
   pull_request:
@@ -50,7 +50,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline team user and existing driver review PATCH cases
+      - name: Run offline team user and existing driver review cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.TeamUserJsonPatchTests'
@@ -60,8 +60,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 43) { throw 'Expected 43 passing team user JSON PATCH cases.' }
+          if ($passed.Count -ne 56) { throw 'Expected 56 passing team user JSON cases.' }
           $expected = @{
+            CreatesMemberUsingOnlySuppliedJsonAndKeepsTheCompleteResponse = 1
+            CreateKeepsArrayAndEmptyResponseSemantics = 5
+            CreateEncodesTheConfiguredKeyOnceAndOmitsAbsentKeys = 3
+            CreateRejectsNullBeforeAcquiringTransport = 1
+            CreateKeepsStructuredServerValidationErrors = 1
+            CreateReportsMalformedJson = 1
+            ExistingTypedCreateKeepsValidationAndRequest = 1
             SendsJsonWithoutChangingCallerOwnershipAndPreservesTheFullMember = 3
             SendsTheFullIntegerIdAndLeavesRangeValidationToTheApi = 7
             EncodesConfiguredKeysOnceAndOmitsAbsentKeys = 4
