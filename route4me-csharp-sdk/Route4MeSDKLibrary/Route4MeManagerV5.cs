@@ -1682,11 +1682,39 @@ namespace Route4MeSDK
                 return null;
             }
 
+            return SendOrderCustomFieldCreation(field, R4MEInfrastructureSettingsV5.OrderCustomFields,
+                out resultResponse);
+        }
+
+        /// <summary>Creates a custom user field through the V5 orders-platform endpoint.</summary>
+        /// <param name="field">The name, label, type and type metadata object for the field.</param>
+        /// <param name="resultResponse">The error response when validation, transport or response parsing fails.</param>
+        /// <returns>The complete response containing the created field and its UUID.</returns>
+        public JObject CreateOrdersPlatformCustomUserField(JObject field, out ResultResponse resultResponse)
+        {
+            if (field == null ||
+                field["order_custom_field_name"]?.Type != JTokenType.String ||
+                field["order_custom_field_label"]?.Type != JTokenType.String ||
+                field["order_custom_field_type"]?.Type != JTokenType.String ||
+                !(field["order_custom_field_type_info"] is JObject))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "order_custom_field_name, order_custom_field_label and order_custom_field_type strings and " +
+                    "an order_custom_field_type_info object are required.", nameof(field)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.MainHost + "/orders-platform/order-custom-user-fields";
+            return SendOrderCustomFieldCreation(field, endpoint, out resultResponse);
+        }
+
+        private JObject SendOrderCustomFieldCreation(JObject field, string endpoint, out ResultResponse resultResponse)
+        {
             var parameters = new GenericParameters();
             if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
             string json;
             using (var content = new StringContent(field.ToString(Formatting.None), Encoding.UTF8, "application/json"))
-                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.OrderCustomFields,
+                json = GetJsonObjectFromAPI<string>(parameters, endpoint,
                     HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
             if (json == null) return null;
 
