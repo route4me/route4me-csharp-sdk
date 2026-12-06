@@ -2523,4 +2523,21 @@ object[] executeParams = null;
 
 The preferred-unit example calls the SDK's `GetAccountPreferedUnit` method, which looks up the account profile and then reads the owner’s distance unit. The profile example prints the owner ID and keeps the returned API key out of the output.
 
+#### Manage Operational Assessment report settings
+
+The three report settings methods use the OA API key and `/api/v1/report/settings`. Use a test OA account and a user whose report settings are intended for modification when running the create or delete examples.
+
+```csharp
+using Newtonsoft.Json.Linq;
+
+var manager = new Route4MeManager(testOaApiKey);
+var read = manager.GetOaReportSettings(testUserId, out var readError);
+
+var settings = new JObject { ["stop_cost"] = 0, ["gallon_fuel_cost"] = 3.45m };
+var created = manager.CreateOaReportSettings(testUserId, "Test settings", settings, out var createError);
+
+var deleted = manager.DeleteOaReportSettings(testUserId, out var deleteError);
+```
+
+Pass an unescaped user ID to the read and delete methods. Creation sends `user_id`, `description`, and `settings` in JSON. Null arguments omit their fields and an empty settings object sends `{}`. A successful call returns the HTTP `StatusCode` and complete `RawBody`. A 204 response has an empty body. Each error string is empty on success.
 
