@@ -2611,6 +2611,20 @@ Use `nameof(Route4MeExamples.GetRouteDataTableFallbackConfig)` for the fallback 
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads its settings. Each selection reads one configuration without changing routes. The hosted check compiles the runner and exercises both SDK requests using synthetic HTTP responses; it does not run the configured account examples.
 
+### Run the V5 route list and datatable examples
+
+Set the console process's `ROUTE4ME_API_KEY` environment variable. From `route4me-csharp-sdk/Route4MeSDKTest`, run one of these read-only examples.
+
+```sh
+dotnet run --project Route4MeSDKTest.csproj -- v5-route-reads page
+dotnet run --project Route4MeSDKTest.csproj -- v5-route-reads fallback
+dotnet run --project Route4MeSDKTest.csproj -- v5-route-reads fallback-page
+dotnet run --project Route4MeSDKTest.csproj -- v5-route-reads datatable
+dotnet run --project Route4MeSDKTest.csproj -- v5-route-reads fallback-datatable
+```
+
+The page modes request page 1 with 10 routes. The fallback list shows offset and limit instead. The two datatable examples use the ElasticSearch and fallback endpoints, respectively. Each example sends a single request and prints the number of routes returned.
+
 ### Send explicit flags in a legacy route update
 
 `Route4MeManager.UpdateRouteWithFlags` sends the typed route update to `PUT /api.v4/route.php`. Supply `true` or `false` to send that Boolean for the selected flag. Supply `null` to keep the corresponding `RouteParametersQuery` property's usual serialization.
