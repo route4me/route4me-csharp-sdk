@@ -59,10 +59,11 @@ namespace Route4MeSDKLibrary
         }
 
         internal static HttpClient CreateHttpClient(string baseAddress, HttpMessageHandler handler = null,
-            bool allowAutoRedirect = true)
+            bool allowAutoRedirect = true, bool useCookies = true)
         {
             var address = new Uri(baseAddress);
-            var result = new HttpClient(handler ?? CreateHttpMessageHandler(address, allowAutoRedirect: allowAutoRedirect))
+            var result = new HttpClient(handler ?? CreateHttpMessageHandler(address,
+                allowAutoRedirect: allowAutoRedirect, useCookies: useCookies))
             {
                 BaseAddress = address,
                 Timeout = TimeSpan.FromMinutes(30)
@@ -76,7 +77,7 @@ namespace Route4MeSDKLibrary
         }
 
         internal static HttpMessageHandler CreateHttpMessageHandler(Uri baseAddress,
-            Func<OSPlatform, bool> isOSPlatform = null, bool allowAutoRedirect = true)
+            Func<OSPlatform, bool> isOSPlatform = null, bool allowAutoRedirect = true, bool useCookies = true)
         {
 #if NETCOREAPP3_1
             if (isOSPlatform == null) isOSPlatform = RuntimeInformation.IsOSPlatform;
@@ -85,12 +86,15 @@ namespace Route4MeSDKLibrary
                 return new SocketsHttpHandler
                 {
                     PooledConnectionLifetime = TimeSpan.FromMinutes(1),
-                    AllowAutoRedirect = allowAutoRedirect
+                    AllowAutoRedirect = allowAutoRedirect,
+                    UseCookies = useCookies
                 };
             }
 #endif
             ServicePointManager.FindServicePoint(baseAddress).ConnectionLeaseTimeout = 60 * 1000;
-            return new HttpClientHandler { AllowAutoRedirect = allowAutoRedirect };
+            var handler = new HttpClientHandler { AllowAutoRedirect = allowAutoRedirect };
+            if (!useCookies) handler.UseCookies = false;
+            return handler;
         }
 
 #if NETCOREAPP3_1
