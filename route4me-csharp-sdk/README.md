@@ -590,6 +590,20 @@ if (error == null && result != null)
 
 The complete `JObject` preserves the returned `status`, optional status metadata and additional fields. A returned false status stays false. Empty or JSON-null responses return null without a synthesized success value; invalid route IDs and request or parsing failures set `error`.
 
+### Delete a route's schedule items
+
+`Route4MeManagerV5.DeleteRouteScheduleItems` sends the [published bodyless DELETE](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/delete_route_schedule_items.sh) to `/modules/api/v5.0/recurring-routes/route-schedules/{routeId}/items`. Select an existing route in a test account whose schedule items you intend to delete:
+
+```csharp
+var response = route4MeV5.DeleteRouteScheduleItems(testRouteId, out var error);
+if (error == null && response != null)
+    Console.WriteLine("The API returned a schedule-items deletion response.");
+```
+
+The route ID is encoded as one path segment. The request sends only the manager's API key as a query value and no payload bytes. The full `JObject` preserves either the [published schema's `data` array envelope](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json) or the [sibling SDK's status object](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs#L469), including additional fields and explicit false or null values. Inspect that response to determine the API's reported outcome; the SDK does not infer success from an empty body. Empty or JSON-null responses return null without an error. Invalid IDs, request failures and malformed JSON return null and set `error`.
+
+`DeleteRouteSchedule` continues to call the separate assignment-deletion path without `/items`.
+
 ### Preview a route's recurring schedule
 
 `Route4MeManagerV5.GetRouteSchedulePreview` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules/{route_id}/preview` request from the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/get_route_schedule_preview.sh), with `start` and `end` in the query and the manager's API key:
