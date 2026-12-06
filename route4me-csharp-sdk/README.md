@@ -413,6 +413,18 @@ The API is RESTful, which means that it’s web based and can be accessed by oth
 The API/SDK should be used to automate the route planning process, or to generate many routes with minimal manual intervention
 
 
+### Detect stops from a trace
+
+`Route4MeManager.DetectStops` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Stops/Stops_detect_stops.sh) to the Route4Me OA stop-detection endpoint. Use a synthetic trace in a test account following the [public request example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Stops/Stops_detect_stops_data.json).
+
+```csharp
+var result = route4Me.DetectStops(testDetectionOptions, out var error);
+if (string.IsNullOrEmpty(error) && result?["stops"] is Newtonsoft.Json.Linq.JArray stops)
+    Console.WriteLine($"Detected stops returned: {stops.Count}");
+```
+
+The SDK sends the trace and any supplied settings, such as `vehicle_median_int` and `max_distance`, as written. The API validates the request. The full result preserves the returned points, timestamps, stop durations, and additional values. Request failures populate `error`. Empty or JSON-null responses return null.
+
 ### Do optimized routes automatically appear inside my Route4Me account?
 Every Route4Me SDK instance needs a unique API key. The API key can be retrieved inside your Route4Me.com account, inside the Settings tab called API. When a route is planned, it appears inside the corresponding Route4Me account. Because Route4Me web and mobile accounts are synchronized, the routes will appear in both environments at the same time.
 
