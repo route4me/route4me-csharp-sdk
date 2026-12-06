@@ -1,4 +1,4 @@
-name: Offline filtered route list checks
+name: Offline route list checks
 
 on:
   pull_request:
@@ -58,4 +58,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 19) { throw 'Expected 19 passing filtered route list cases.' }
+          if ($passed.Count -ne 35) { throw 'Expected 35 passing route list cases.' }
+          $expectedLegacyCases = @{
+            LegacyWebApiListPreservesTheCompleteEnvelope = 2
+            LegacyWebApiListSendsOnlySuppliedQueryValues = 4
+            LegacyWebApiListPreservesEmptyAndNullResponses = 4
+            LegacyWebApiListReportsExistingGetErrors = 6
+          }
+          foreach ($method in $expectedLegacyCases.Keys) {
+            $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
+            if ($cases.Count -ne $expectedLegacyCases[$method]) { throw "Missing passing cases for $suite.$method" }
+          }
