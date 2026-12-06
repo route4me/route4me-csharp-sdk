@@ -4032,6 +4032,50 @@ namespace Route4MeSDK
 
         #region Geocoding
 
+        /// <summary>Geocodes one address using the detailed JSON lookup.</summary>
+        /// <param name="address">The address text, sent as one encoded query value.</param>
+        /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
+        /// <returns>The complete result array, or null for a failure or empty or JSON-null response.</returns>
+        public JArray GeocodeAddressDetailed(string address, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(address))
+            {
+                errorString = "An address is required.";
+                return null;
+            }
+            var request = new SingleAddressGeocodingRequest
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            request.ParametersCollection.Add("address", address);
+            request.ParametersCollection.Add("format", "json");
+            request.ParametersCollection.Add("detailed", "true");
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettings.SingleAddressGeocoder,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Single-address geocoding request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JArray>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Single-address geocoding response was not a JSON array.";
+                return null;
+            }
+        }
+
+        private sealed class SingleAddressGeocodingRequest : GenericParameters
+        {
+            [HttpQueryMemberAttribute(Name = "api_key", EmitDefaultValue = false)]
+            public string ApiKey { get; set; }
+        }
+
         /// <summary>
         ///     Retrieves autocomplete suggestions for the supplied address text.
         /// </summary>
