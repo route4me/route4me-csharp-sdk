@@ -3403,6 +3403,55 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Recurring Schedule Update
+
+        /// <summary>Updates an existing recurring schedule with the supplied JSON object.</summary>
+        /// <param name="scheduleUid">The schedule UID, sent as one escaped path segment.</param>
+        /// <param name="changes">The update body. Its schedule representation and optional values are preserved.</param>
+        /// <param name="resultResponse">Input, request or JSON parsing error, if any.</param>
+        /// <returns>The complete response object, or null for an empty, JSON-null or failed response.</returns>
+        public JObject UpdateSchedule(string scheduleUid, JObject changes, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(scheduleUid) || scheduleUid == "." || scheduleUid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A schedule UID other than a dot segment is required.", nameof(scheduleUid)));
+                return null;
+            }
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringSchedules + "/" + Uri.EscapeDataString(scheduleUid);
+            string json;
+            using (var content = new StringContent(changes.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Put,
+                    content, true, out resultResponse, useParameterApiKey: true);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Recurring Master Route Creation
 
         /// <summary>

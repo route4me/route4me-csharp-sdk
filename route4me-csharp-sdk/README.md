@@ -582,6 +582,27 @@ Set `routeId` to an existing route ID and supply dates as `YYYY-MM-DD`. Date str
 
 Empty or JSON-null responses return null. Invalid route IDs, request failures and malformed JSON set `error`.
 
+### Update an existing recurring schedule
+
+`Route4MeManagerV5.UpdateSchedule` sends the [published schedule update](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/update_schedule.sh) to `PUT /modules/api/v5.0/recurring-routes/schedules/{scheduleUid}`. Use a schedule from a test account and supply the recurrence changes you intend to make:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["name"] = "Test recurrence",
+    ["schedule_blacklist"] = new Newtonsoft.Json.Linq.JArray(),
+    ["schedule"] = testScheduleJson,
+    ["timezone"] = "America/New_York"
+};
+var result = route4MeV5.UpdateSchedule(testScheduleUid, changes, out var error);
+if (error == null && result?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Schedule records returned: {rows.Count}");
+```
+
+`testScheduleJson` is a JSON **string**, as in the [current official request body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/update_schedule_data.json). The method sends all supplied fields unchanged, preserving omission, explicit nulls, zero values and the caller's schedule representation, including arrays. It does not add defaults, remove fields or modify the input object; the API validates the supplied values. The complete response retains the [published `data` array](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/ScheduleList.cs), nested schedule values and additional fields. Empty or JSON-null responses return null; invalid input, request failures and malformed JSON set `error`.
+
+`UpdateRouteSchedule` remains the separate operation for changing a route's assignment at `/recurring-routes/route-schedules/{routeId}`.
+
 ### Create a recurring master route
 
 `Route4MeManagerV5.CreateRecurringMasterRoute` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/create_master_route.sh) to `/modules/api/v5.0/recurring-routes/master-routes`. Use an existing route and associated member and vehicle from a test account, with recurrence settings you intend to create:
