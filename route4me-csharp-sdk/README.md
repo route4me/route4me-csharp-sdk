@@ -1208,6 +1208,21 @@ dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- legacy-telematics-re
 
 The command accepts one positive integer within the existing SDK's `uint` range. Missing, malformed or extra arguments and an absent API key stop before any request. Exit codes are `0` for a response containing a nonempty token, `1` for request failure or an unusable response, and `2` for invalid configuration. Output contains only a fixed status message; it never prints the token, response object or raw SDK errors. The public SDK method, response model and default example selection remain unchanged.
 
+### Create, update or delete a legacy telematics connection
+
+`CreateLegacyTelematicsConnectionJson`, `UpdateLegacyTelematicsConnectionJson` and `DeleteLegacyTelematicsConnection` use `https://api.route4me.com/api.v4/telematics/connections.php`. Creation and update submit JSON with an integer vendor ID and explicitly supplied strings. The optional `validate_remote_credentials` field is a JSON string. Update and bodyless delete use the exact connection token. [Published create](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Telematics/register_connection.sh), [update](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Telematics/update_connection.sh) and [delete](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Telematics/delete_connection.sh) requests.
+
+The example uses `ROUTE4ME_TELEMATICS_API_TOKEN` from your environment. For create or update, set `ROUTE4ME_TELEMATICS_CONNECTION_NAME`, `ROUTE4ME_TELEMATICS_VENDOR_USERNAME` and `ROUTE4ME_TELEMATICS_VENDOR_PASSWORD` and pass the positive test vendor ID and explicit validation setting. For update or delete, set `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN` to the intended test connection. The delete command requires `--confirm`. Run only the command for the change you intend to make.
+
+```powershell
+dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- legacy-telematics-connection-mutation --help
+dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- legacy-telematics-connection-mutation create $testVendorId true
+dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- legacy-telematics-connection-mutation update $testVendorId true
+dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- legacy-telematics-connection-mutation delete --confirm
+```
+
+The SDK returns the complete response object when supplied, including any confidential fields. An empty successful response has an empty error string and no object. The example prints fixed messages and exits with `0` on acknowledgment, `1` on failure or `2` for invalid arguments or missing configuration.
+
 ### List production V5 telematics connections
 
 `Route4MeManagerV5.ListTelematicsConnections` uses the [documented production list endpoint](https://integrate.route4me.com/reference/list-telematics-connections), `GET /modules/api/v5.0/telematics/connections`, with optional pagination query values and no body.
