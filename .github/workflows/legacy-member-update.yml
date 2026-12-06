@@ -1,9 +1,10 @@
-name: Offline legacy member update checks
+name: Offline legacy member update and deletion
 
 on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyMemberUpdate.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyMemberDelete.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
@@ -15,6 +16,7 @@ on:
     branches: [master]
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyMemberUpdate.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyMemberDelete.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
@@ -45,7 +47,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard SDK
         run: dotnet build $env:LIBRARY_PROJECT --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline legacy member update cases
+      - name: Run offline legacy member update and deletion cases
         shell: pwsh
         env:
           HTTP_PROXY: 'http://127.0.0.1:9'
@@ -59,4 +61,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 37) { throw 'Expected 37 passing legacy member update cases.' }
+          if ($passed.Count -ne 61) { throw 'Expected 61 passing legacy member update and deletion cases.' }
+          $deletion = @($passed | Where-Object { $_.testName.StartsWith("$suite.LegacyDeletion") })
+          if ($deletion.Count -ne 24) { throw 'Expected 24 passing legacy member deletion cases.' }
