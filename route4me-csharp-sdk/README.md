@@ -1252,6 +1252,16 @@ if (error == null && connections != null)
 
 Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
 
+### Register a virtual telematics vendor account
+
+`Route4MeManager.RegisterVirtualTelematicsVendorAccount` registers the supplied positive member ID with the gateway. The published request uses a bodyless `GET https://production-api-telematics.route4me.com/api` with `Accept: text/html` and the manager's API key, `member_id` and `is_virtual=true` in the query. Call it only for the test-account member you intend to register. [Published request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/register_vendor_account.bat)
+
+```csharp
+var receipt = route4Me.RegisterVirtualTelematicsVendorAccount(testMemberId, out var error);
+```
+
+The complete JSON receipt can include a confidential `api_token`. Keep it out of console output and logs. An empty successful response returns null with an empty error string. Failures return a fixed error description. [Response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/Telematics/Telematics_register_vendor_account.json)
+
 ### Read vehicle tracking from the legacy telematics gateway
 
 `Route4MeManager.GetTelematicsGatewayVehicleTrack` follows the [official tracking request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_vehicle_tracking.bat): bodyless `GET https://production-api-telematics.route4me.com/api/info/vehicle/{vehicleId}/track`. Supply the gateway token from secure application configuration and an existing gateway vehicle ID. The only query parameter is `api_token`.
@@ -1370,6 +1380,21 @@ var reply = route4Me.RecordAppLicensePurchase(purchase, out var error);
 ```
 
 The complete response body is returned as bytes. A non-200 response also sets a fixed status error. Interpret the receipt response before treating the license as confirmed. Keep the purchase fields and response out of console output and logs.
+
+### Edit one member through the legacy member endpoint
+
+`Route4MeManager.EditLegacyMember` sends `PUT https://www.route4me.com/api/member/view_users.php` with the manager's API key in the query. Supply the intended test member through `member_id` as a positive JSON integer or nonblank string, and include only the fields you want to change. Values are sent as supplied, including empty strings, zero, false and null for those fields. [Published Linux request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/edit_legacy_member.sh) and [Windows request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Members/edit_legacy_member.bat)
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["member_id"] = testMemberId,
+    ["member_phone"] = testPhone
+};
+var receipt = route4Me.EditLegacyMember(changes, out var error);
+```
+
+An HTTP 200 response returns the original body bytes, including an empty array for an empty body. Check the receipt according to your application's contract and handle it as confidential. Other statuses and request errors return null and set a fixed error description. [Published Go receipt handling](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/legacy_member.go)
 
 ### List users through the legacy member endpoint
 
