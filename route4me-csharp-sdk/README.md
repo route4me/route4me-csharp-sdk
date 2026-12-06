@@ -663,7 +663,7 @@ if (error == null && result != null)
     Console.WriteLine("Schedule deletion response received.");
 ```
 
-The complete `JObject` preserves the returned `status`, optional status metadata and additional fields. A returned false status stays false. Empty or JSON-null responses return null without a synthesized success value; invalid route IDs and request or parsing failures set `error`.
+The complete `JObject` preserves the returned `status`, optional status metadata and additional fields. The published bare Boolean response is returned as `{"status":true}` or `{"status":false}`. Empty or JSON-null responses return null. Invalid route IDs and request or parsing failures set `error`. [Published recurring routes schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json)
 
 ### Delete a route's schedule items
 
