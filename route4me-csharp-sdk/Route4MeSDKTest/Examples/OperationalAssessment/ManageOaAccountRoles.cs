@@ -12,6 +12,27 @@ namespace Route4MeSDK.Examples
             ReportOaRoleManagementResult(result, error);
         }
 
+        /// <summary>Sets the active state for the supplied Operational Assessment administrator ID.</summary>
+        public void SetOaAdminActive(string oaApiKey, string adminId, bool isActive)
+        {
+            var result = new Route4MeManager(oaApiKey).SetOaAdminActive(adminId, isActive, out var error);
+            ReportOaRoleManagementResult(result, error);
+        }
+
+        /// <summary>Sets the active state for the supplied Operational Assessment affiliate ID.</summary>
+        public void SetOaAffiliateActive(string oaApiKey, string affiliateId, bool isActive)
+        {
+            var result = new Route4MeManager(oaApiKey).SetOaAffiliateActive(affiliateId, isActive, out var error);
+            ReportOaRoleManagementResult(result, error);
+        }
+
+        /// <summary>Sets the active state for the supplied Operational Assessment participant ID.</summary>
+        public void SetOaParticipantActive(string oaApiKey, string participantId, bool isActive)
+        {
+            var result = new Route4MeManager(oaApiKey).SetOaParticipantActive(participantId, isActive, out var error);
+            ReportOaRoleManagementResult(result, error);
+        }
+
         /// <summary>Updates the specified administrator with the supplied changes.</summary>
         public void UpdateOaAdmin(string oaApiKey, string adminId, JObject changes)
         {
