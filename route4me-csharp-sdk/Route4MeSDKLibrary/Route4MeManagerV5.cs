@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -5723,7 +5723,7 @@ namespace Route4MeSDK
                     var body = response.Content == null ? string.Empty :
                         await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (!response.IsSuccessStatusCode)
-                        return Tuple.Create((JObject)null, ReadV5WriteError(body, response.StatusCode));
+                        return Tuple.Create((JObject)null, ReadV5ResourceError(body, response.StatusCode));
 
                     var created = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
                     {
