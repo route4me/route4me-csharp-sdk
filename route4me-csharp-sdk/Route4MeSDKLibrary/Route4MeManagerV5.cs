@@ -7111,6 +7111,73 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Territories
+
+        /// <summary>Lists V5 territories and any requested address and order details.</summary>
+        /// <param name="parameters">Optional filters. Null uses the server defaults.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete territory response as a JSON object or array, or null on failure or an absent response.</returns>
+        public JToken ListTerritories(TerritoryListParameters parameters, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) request.ParametersCollection.Add("api_key", _mApiKey);
+            if (parameters != null)
+            {
+                if (parameters.Latitude.HasValue)
+                    request.ParametersCollection.Add("lat", parameters.Latitude.Value.ToString("R", CultureInfo.InvariantCulture));
+                if (parameters.Longitude.HasValue)
+                    request.ParametersCollection.Add("lng", parameters.Longitude.Value.ToString("R", CultureInfo.InvariantCulture));
+                if (parameters.Date != null) request.ParametersCollection.Add("date", parameters.Date);
+                if (parameters.ScheduledStart != null)
+                    request.ParametersCollection.Add("scheduled_start", parameters.ScheduledStart);
+                if (parameters.ScheduledEnd != null)
+                    request.ParametersCollection.Add("scheduled_end", parameters.ScheduledEnd);
+                if (parameters.IncludeAddresses.HasValue)
+                    request.ParametersCollection.Add("addresses", parameters.IncludeAddresses.Value ? "1" : "0");
+                if (parameters.IncludeOrders.HasValue)
+                    request.ParametersCollection.Add("orders", parameters.IncludeOrders.Value ? "1" : "0");
+                if (parameters.IncludeAddressCount.HasValue)
+                    request.ParametersCollection.Add("addresses_count", parameters.IncludeAddressCount.Value ? "1" : "0");
+                if (parameters.IncludeOrderCount.HasValue)
+                    request.ParametersCollection.Add("orders_count", parameters.IncludeOrderCount.Value ? "1" : "0");
+            }
+
+            try
+            {
+                var json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.Territories,
+                    HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
+                if (resultResponse != null)
+                {
+                    resultResponse = BuildErrorResponse(new HttpRequestException("V5 territory list request failed."));
+                    return null;
+                }
+                if (string.IsNullOrWhiteSpace(json)) return null;
+
+                var response = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+                if (response == null || response.Type == JTokenType.Null) return null;
+                if (response is JObject || response is JArray) return response;
+            }
+            catch (UriFormatException)
+            {
+                resultResponse = BuildErrorResponse(new HttpRequestException("V5 territory list request failed."));
+                return null;
+            }
+            catch (JsonException)
+            {
+                // Use the same error for malformed JSON and an unexpected root type.
+            }
+
+            resultResponse = BuildErrorResponse(new JsonSerializationException(
+                "V5 territory list response was not a JSON object or array."));
+            return null;
+        }
+
+        #endregion
+
         #region Facilities
 
         /// <summary>Lists facilities with optional search, pagination, status filtering and sorting.</summary>
