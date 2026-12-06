@@ -1359,6 +1359,18 @@ if (string.IsNullOrEmpty(error) && response is Newtonsoft.Json.Linq.JArray drive
 
 The published shared output contains driver rows with `driver_id`, `driver_alias` and `driver_email`. This method returns the complete `JToken` without requiring that shape, preserving additional fields, mixed values and date-like strings. An empty body returns null; JSON null remains a JSON null token. Request or JSON parsing failures return null and set a fixed error description. No filters or pagination are added, and the existing legacy user and V5 team methods retain their contracts.
 
+### Record a completed app license purchase
+
+`Route4MeManager.RecordAppLicensePurchase` records an existing purchase receipt through `POST https://api.route4me.com/api/member/user_license.php`. Supply the eight values from the completed purchase. The receipt is sent as an opaque string in the JSON body. [Published cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/app_purchase_user_license.sh) and [Go SDK contract](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/app_license.go)
+
+```csharp
+var purchase = new Route4MeSDK.QueryTypes.AppLicensePurchase(
+    memberId, sessionGuid, deviceId, deviceType, subscriptionName, purchaseToken, completedReceipt, format);
+var reply = route4Me.RecordAppLicensePurchase(purchase, out var error);
+```
+
+The complete response body is returned as bytes. A non-200 response also sets a fixed status error. Interpret the receipt response before treating the license as confirmed. Keep the purchase fields and response out of console output and logs.
+
 ### List users through the legacy member endpoint
 
 `Route4MeManager.GetMemberUsers` requests `GET /api/member/view_users.php` with the manager's API key and the server's default listing options. It returns the full JSON object, including the `results` array. [Published member user listing](https://route4me.github.io/route4me-api-docs/#members-sub-users)
