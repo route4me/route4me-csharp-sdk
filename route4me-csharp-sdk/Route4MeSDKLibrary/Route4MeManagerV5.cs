@@ -2835,6 +2835,106 @@ namespace Route4MeSDK
                 HttpMethodType.Post, out resultResponse);
         }
 
+        /// <summary>Creates team members through the historical bulk endpoint with an optional conflict query rule.</summary>
+        /// <param name="users">The non-null array sent as the users property. Supplied values are unchanged.</param>
+        /// <param name="resultResponse">A fixed error response when validation, transport or response parsing fails.</param>
+        /// <param name="conflicts">The query rule: fail, overwrite or skip. Null omits it and uses the server default.</param>
+        /// <returns>The complete HTTP 200 JSON array, or null on failure, JSON null or an empty body.</returns>
+        /// <remarks>
+        /// Uses /team/bulk-insert, separately from BulkCreateTeamMembersRaw's /team/users/bulk-insert body option.
+        /// The server validates user fields. An empty response is not treated as confirmation of creation.
+        /// Requests and responses can contain confidential member information; do not log them.
+        /// </remarks>
+        public JArray BulkCreateTeamMembersLegacy(JArray users, out ResultResponse resultResponse,
+            string conflicts = null)
+        {
+            if (users == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A users array is required."));
+                return null;
+            }
+            if (conflicts != null && conflicts != "fail" && conflicts != "overwrite" && conflicts != "skip")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("The conflict rule must be fail, overwrite or skip."));
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A Route4Me API key is required."));
+                return null;
+            }
+
+            try
+            {
+                // Serialize the supplied array without adding it to another container or changing its parent.
+                var body = "{\"users\":" + users.ToString(Formatting.None) + "}";
+                var reply = Task.Run(() => BulkCreateTeamMembersLegacyAsync(body, conflicts)).GetAwaiter().GetResult();
+                resultResponse = reply.Item2;
+                return reply.Item1;
+            }
+            catch (Exception)
+            {
+                resultResponse = BuildErrorResponse(new HttpRequestException("Legacy team bulk creation request failed."));
+                return null;
+            }
+        }
+
+        private async Task<Tuple<JArray, ResultResponse>> BulkCreateTeamMembersLegacyAsync(string body, string conflicts)
+        {
+            const string operation = "Legacy team bulk creation";
+            try
+            {
+                var query = new GenericParameters();
+                query.ParametersCollection.Add("api_key", _mApiKey);
+                if (conflicts != null) query.ParametersCollection.Add("conflicts", conflicts);
+                var endpoint = new Uri(R4MEInfrastructureSettingsV5.TeamUsersBulkCreate + query.Serialize());
+                var client = _routeExportClient ?? RouteExportClient.Value;
+                using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint.PathAndQuery))
+                using (var content = new StringContent(body, Encoding.UTF8, "application/json"))
+                using (var cancellation = new CancellationTokenSource())
+                {
+                    request.Content = content;
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    cancellation.CancelAfter(TimeSpan.FromMinutes(5));
+                    using (var response = await client.SendAsync(request, cancellation.Token).ConfigureAwait(false))
+                    {
+                        if (response.StatusCode != HttpStatusCode.OK)
+                        {
+                            var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+                            var error = BuildErrorResponse(new HttpRequestException(
+                                operation + " request failed (HTTP " + status + ")."));
+                            error.Code = (int)response.StatusCode;
+                            return Tuple.Create<JArray, ResultResponse>(null, error);
+                        }
+
+                        var text = response.Content == null ? string.Empty :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var receipt = JsonConvert.DeserializeObject<JArray>(text, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(receipt, (ResultResponse)null);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JArray, ResultResponse>(null,
+                    BuildErrorResponse(new InvalidOperationException(operation + " response was not a JSON array.")));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JArray, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(operation + " request was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JArray, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(operation + " request failed.")));
+            }
+        }
+
         /// <summary>
         ///     Removes a team member (sub-user) from the user's account.
         /// </summary>
