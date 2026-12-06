@@ -21,6 +21,7 @@ namespace Route4MeSdkV5UnitTest
         private const string FixtureApiKey = "fixture-key";
         private const string RouteId = "0123456789ABCDEF0123456789ABCDEF";
         private const string RoutesPath = "/modules/api/v5.0/routes";
+        private const string LegacyWebApiRoutesPath = "/modules/webapi/v5.0/routes";
 
         [Theory]
         [InlineData("en-US")]
@@ -188,6 +189,120 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal(RouteId, HttpUtility.ParseQueryString(transport.Uri.Query)["route_id"]);
                 Assert.Null(transport.Body);
             }
+        }
+
+        [Theory]
+        [InlineData("en-US")]
+        [InlineData("ar-SA")]
+        public void LegacyWebApiListPreservesTheCompleteEnvelope(string culture)
+        {
+            const string apiKey = "fixture /?&=+# café 日本語 %26";
+            const string payload = "{'data':[{'route_id':'" + RouteId + "','driver_alias':null," +
+                "'addresses':[{'sequence_no':1}],'trip_distance':0.1234567890123456789012345678}]," +
+                "'links':{'first':'?limit=10&offset=0','last':'?limit=10&offset=20'," +
+                "'next':'?limit=10&offset=10','prev':null}," +
+                "'meta':{'current_page':1,'from':1,'last_page':3,'path':'" + LegacyWebApiRoutesPath + "'," +
+                "'per_page':10,'to':10,'total':9007199254740993}," +
+                "'future':{'timestamp':'2030-01-02T03:04:05Z','explicit':null}}";
+            var previousCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+                using (var transport = new RoutesTransport(payload, apiKey: apiKey))
+                {
+                    var page = transport.Manager.GetLegacyWebApiRoutes(10, 0, out var error);
+
+                    Assert.Null(error);
+                    Assert.True(JToken.DeepEquals(Parse(payload), page));
+                    Assert.Equal(JTokenType.String, page["future"]["timestamp"].Type);
+                    Assert.Equal(9007199254740993L, page["meta"]["total"].Value<long>());
+                    AssertLegacyWebApiGet(transport, 10, 0, apiKey);
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+            }
+        }
+
+        [Theory]
+        [InlineData(true, true, FixtureApiKey)]
+        [InlineData(false, true, "")]
+        [InlineData(true, false, null)]
+        [InlineData(false, false, FixtureApiKey)]
+        public void LegacyWebApiListSendsOnlySuppliedQueryValues(bool sendLimit, bool sendOffset, string apiKey)
+        {
+            uint? limit = sendLimit ? (uint?)0 : null;
+            uint? offset = sendOffset ? (uint?)uint.MaxValue : null;
+            using (var transport = new RoutesTransport("{'data':[],'links':{},'meta':{'total':0}}", apiKey: apiKey))
+            {
+                var page = transport.Manager.GetLegacyWebApiRoutes(limit, offset, out var error);
+
+                Assert.Null(error);
+                Assert.Empty((JArray)page["data"]);
+                Assert.Equal(0, page["meta"]["total"].Value<int>());
+                AssertLegacyWebApiGet(transport, limit, offset, apiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData("{}")]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void LegacyWebApiListPreservesEmptyAndNullResponses(string payload)
+        {
+            using (var transport = new RoutesTransport(payload))
+            {
+                var page = transport.Manager.GetLegacyWebApiRoutes(10, 0, out var error);
+
+                Assert.Null(error);
+                if (payload == "{}") Assert.Empty(page);
+                else Assert.Null(page);
+                AssertLegacyWebApiGet(transport, 10, 0);
+            }
+        }
+
+        [Theory]
+        [InlineData(200, "[]", false)]
+        [InlineData(200, "42", false)]
+        [InlineData(200, "{broken", false)]
+        [InlineData(403, "{}", false)]
+        [InlineData(406, "{}", false)]
+        [InlineData(200, "{}", true)]
+        public void LegacyWebApiListReportsExistingGetErrors(int status, string payload, bool failTransport)
+        {
+            using (var transport = new RoutesTransport(payload, status: status, failTransport: failTransport))
+            {
+                Assert.Null(transport.Manager.GetLegacyWebApiRoutes(10, 0, out var error));
+                Assert.False(error.Status);
+                var message = Assert.Single(error.Messages["Error"]);
+                Assert.NotEmpty(message);
+                if (failTransport) Assert.Contains("Route list transport failed.", message);
+                if (status != 200) Assert.Contains(status.ToString(CultureInfo.InvariantCulture), message);
+                AssertLegacyWebApiGet(transport, 10, 0);
+            }
+        }
+
+        private static void AssertLegacyWebApiGet(RoutesTransport transport, uint? limit, uint? offset,
+            string apiKey = FixtureApiKey)
+        {
+            Assert.Equal(1, transport.SendCount);
+            Assert.Equal("https://wh.route4me.com", transport.Authority);
+            Assert.Equal(HttpMethod.Get, transport.Method);
+            Assert.Equal(LegacyWebApiRoutesPath, transport.Uri.AbsolutePath);
+            Assert.Empty(transport.Uri.Fragment);
+            Assert.Null(transport.Body);
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            var expectedCount = (limit.HasValue ? 1 : 0) + (offset.HasValue ? 1 : 0) +
+                (string.IsNullOrEmpty(apiKey) ? 0 : 1);
+            Assert.Equal(expectedCount, query.Count);
+            Assert.Equal(limit?.ToString(CultureInfo.InvariantCulture), query["limit"]);
+            Assert.Equal(offset?.ToString(CultureInfo.InvariantCulture), query["offset"]);
+            if (!string.IsNullOrEmpty(apiKey))
+                Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
+            else
+                Assert.Null(query["api_key"]);
         }
 
         private static void AssertPost(RoutesTransport transport, string apiKey = FixtureApiKey)

@@ -3379,6 +3379,32 @@ namespace Route4MeSDK
             using (var content = new StringContent(body, Encoding.UTF8, "application/json"))
                 json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RoutesList,
                     HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            return ReadRoutesListResponse(json, ref resultResponse);
+        }
+
+        /// <summary>Gets routes from the legacy V5 Web API using limit and offset pagination.</summary>
+        /// <param name="limit">The optional number of routes to request.</param>
+        /// <param name="offset">The optional number of routes to skip.</param>
+        /// <param name="resultResponse">The request or response parsing error, if any.</param>
+        /// <returns>The complete route list, including data, links and pagination metadata.</returns>
+        /// <example><code>var page = manager.GetLegacyWebApiRoutes(10, 0, out var error);</code></example>
+        public JObject GetLegacyWebApiRoutes(uint? limit, uint? offset, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+            if (limit.HasValue)
+                parameters.ParametersCollection.Add("limit", limit.Value.ToString(CultureInfo.InvariantCulture));
+            if (offset.HasValue)
+                parameters.ParametersCollection.Add("offset", offset.Value.ToString(CultureInfo.InvariantCulture));
+
+            var json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.LegacyWebApiRoutes,
+                HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
+            return ReadRoutesListResponse(json, ref resultResponse);
+        }
+
+        private static JObject ReadRoutesListResponse(string json, ref ResultResponse resultResponse)
+        {
             if (json == null) return null;
 
             try
