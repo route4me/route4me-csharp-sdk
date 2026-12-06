@@ -49,13 +49,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 25) { throw 'Expected 25 passing route schedule deletion cases.' }
+          if ($passed.Count -ne 30) { throw 'Expected 30 passing route schedule deletion cases.' }
           $expected = @{
             PreservesReturnedStatusAndCompleteMetadata = 2
+            MapsThePublishedBooleanReceiptToStatus = 4
             EncodesTheRouteIdAsOnePathSegment = 2
             RejectsMissingAndDotSegmentRouteIdsBeforeTransport = 5
             EmptySuccessfulResponsesDoNotInventAStatus = 5
-            InvalidJsonUsesTheExistingErrorShape = 3
+            InvalidJsonUsesTheExistingErrorShape = 4
             HttpFailuresKeepStructuredAndRawErrorConventions = 4
             TransportFailuresKeepTheExistingErrorShape = 2
             ExistingScheduleLookupsRemainBodylessGets = 2

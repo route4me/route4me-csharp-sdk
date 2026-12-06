@@ -44,6 +44,26 @@ namespace Route4MeSdkV5UnitTest
         }
 
         [Theory]
+        [InlineData("true", true)]
+        [InlineData("false", false)]
+        [InlineData(" \ttrue\r\n", true)]
+        [InlineData(" \r\nfalse\t", false)]
+        public void MapsThePublishedBooleanReceiptToStatus(string payload, bool status)
+        {
+            using (var transport = new DeleteTransport(payload))
+            {
+                var result = transport.Manager.DeleteRouteSchedule(RouteId, out var error);
+
+                Assert.Null(error);
+                var property = Assert.Single(result.Properties());
+                Assert.Equal("status", property.Name);
+                Assert.Equal(JTokenType.Boolean, property.Value.Type);
+                Assert.Equal(status, (bool)property.Value);
+                AssertRequest(transport, RouteId);
+            }
+        }
+
+        [Theory]
         [InlineData("opaque-route-id")]
         [InlineData("route /?#+ café 日本語")]
         public void EncodesTheRouteIdAsOnePathSegment(string routeId)
@@ -101,6 +121,7 @@ namespace Route4MeSdkV5UnitTest
         [InlineData("{")]
         [InlineData("[]")]
         [InlineData("42")]
+        [InlineData("\"true\"")]
         public void InvalidJsonUsesTheExistingErrorShape(string payload)
         {
             using (var transport = new DeleteTransport(payload))
