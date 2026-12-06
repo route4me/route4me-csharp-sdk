@@ -2185,19 +2185,19 @@ namespace Route4MeSDK
         /// <returns>The complete member JSON object, or null on failure or an empty or JSON-null response.</returns>
         public JObject DeleteTeamMemberRaw(long userId, out ResultResponse resultResponse)
         {
-            var response = Task.Run(() => DeleteTeamMemberRawCoreAsync(userId)).GetAwaiter().GetResult();
+            var endpoint = R4MEInfrastructureSettingsV5.TeamUsers + "/" + userId.ToString(CultureInfo.InvariantCulture);
+            var response = Task.Run(() => DeleteV5ResourceWithoutBodyAsync(endpoint)).GetAwaiter().GetResult();
             resultResponse = response.Item2;
             return response.Item1;
         }
 
-        private async Task<Tuple<JObject, ResultResponse>> DeleteTeamMemberRawCoreAsync(long userId)
+        private async Task<Tuple<JObject, ResultResponse>> DeleteV5ResourceWithoutBodyAsync(string endpoint)
         {
             try
             {
                 var parameters = new GenericParameters();
                 if (!string.IsNullOrEmpty(_mApiKey))
                     parameters.ParametersCollection.Add("api_key", _mApiKey);
-                var endpoint = R4MEInfrastructureSettingsV5.TeamUsers + "/" + userId.ToString(CultureInfo.InvariantCulture);
                 var uri = new Uri(endpoint + parameters.Serialize());
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 using (var request = new HttpRequestMessage(HttpMethod.Delete, uri.PathAndQuery))
@@ -2207,12 +2207,12 @@ namespace Route4MeSDK
                         await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (response.IsSuccessStatusCode)
                     {
-                        var member = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
+                        var resource = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
                         {
                             DateParseHandling = DateParseHandling.None,
                             FloatParseHandling = FloatParseHandling.Decimal
                         });
-                        return Tuple.Create(member, (ResultResponse)null);
+                        return Tuple.Create(resource, (ResultResponse)null);
                     }
 
                     return Tuple.Create((JObject)null, ReadV5WriteError(body, response.StatusCode));
@@ -4438,6 +4438,20 @@ namespace Route4MeSDK
                 resultResponse = BuildErrorResponse(exception);
                 return null;
             }
+        }
+
+        /// <summary>Deletes one V5 route destination by its numeric ID.</summary>
+        /// <param name="routeDestinationId">The route destination ID sent as a path segment.</param>
+        /// <param name="resultResponse">The error response when the request fails or JSON cannot be read.</param>
+        /// <returns>The full deleted destination object, or null on failure or an empty or JSON-null response.</returns>
+        /// <example><code>var deleted = manager.DeleteRouteDestination(routeDestinationId, out var error);</code></example>
+        public JObject DeleteRouteDestination(long routeDestinationId, out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.RouteDestinations + "/" +
+                routeDestinationId.ToString(CultureInfo.InvariantCulture);
+            var response = Task.Run(() => DeleteV5ResourceWithoutBodyAsync(endpoint)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
         }
 
         /// <summary>Gets the route destinations linked to an order.</summary>
