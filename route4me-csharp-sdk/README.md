@@ -73,6 +73,22 @@ else if (responseBytes != null)
 
 The nonblank session text is sent unchanged, encoded as one query value, and `user_id` accepts a positive `long`. Only HTTP 200 returns bytes; an empty body produces an empty array. Bytes are not decoded or treated as confirmation that the session expired. Other statuses and transport failures return null with fixed errors. The request uses normal TLS, the existing 30-minute client timeout, and no cookies, redirects, retries or preliminary validation calls. Treat the session input and response bytes as confidential and do not log them or the request URL. The existing `ValidateSession` method continues to use its distinct `member_id` query and typed response.
 
+### Bulk-create team users with a historical query option
+
+`Route4MeManagerV5.BulkCreateTeamMembersLegacy` follows the [published historical bulk contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/team-management.json) and [Node implementation](https://github.com/route4me/route4me-nodejs-sdk/blob/c36b7e77a67168ad5d75a146567631833bcef875/src/resources/team-management.js): `POST https://wh.route4me.com/modules/api/v5.0/team/bulk-insert`, a JSON body containing only `users`, and `api_key` plus optional `conflicts` in the query. Invoke this explicitly in a test account, with `testUsers` holding the caller's intended `JArray` of user objects:
+
+```csharp
+var receipt = route4MeV5.BulkCreateTeamMembersLegacy(testUsers, out var error, conflicts: "fail");
+if (error != null)
+    Console.WriteLine("Team bulk creation request failed.");
+else if (receipt != null)
+    Console.WriteLine($"Response rows received: {receipt.Count}");
+```
+
+The conflict rule accepts `fail`, `overwrite` or `skip`; null omits it and leaves the published server default of `fail`. The users array is required, may be empty for server validation, and is serialized without changing its values or parent. Supplied false, zero, null and nested fields remain unchanged. The complete HTTP 200 array is returned; empty or JSON-null bodies return null without an error. Other statuses and invalid responses return null with fixed errors. Requests use normal TLS, a five-minute deadline including response buffering, and no cookies, redirects, retries or endpoint fallback. Treat payloads and receipts as confidential.
+
+The original typed `BulkCreateTeamMembers` remains unchanged. `BulkCreateTeamMembersRaw` separately uses `/team/users/bulk-insert` with `conflicts` in its JSON body; the SDK does not treat these paths or option locations as aliases.
+
 ### Read a complete legacy session-validation receipt
 
 `Route4MeManager.ValidateMemberSession` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/validate_member_session.sh) to `https://api.route4me.com/datafeed/session/validate_session.php`. Supply the intended session and positive `long` member ID explicitly; the configured API key, `session_guid`, `member_id` and `format=json` are encoded query values. For a test account:
