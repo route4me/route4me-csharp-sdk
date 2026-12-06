@@ -47,7 +47,7 @@ jobs:
           dotnet-version: 3.1.426
       - name: Compile the example runner
         run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
-      - name: Run offline orders-platform custom field deletion cases
+      - name: Run offline orders-platform custom field update and deletion cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.OrdersPlatformCustomFieldDeleteTests'
@@ -56,4 +56,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 23) { throw 'Expected 23 passing orders-platform custom field deletion cases.' }
+          if ($passed.Count -ne 39) { throw 'Expected 39 passing orders-platform custom field update and deletion cases.' }
+          $expected = @{
+            UpdatesTheUuidFieldAndPreservesTheFullReply = 2
+            AllowsOmittedFieldsAndEmptyUpdateReplies = 3
+            RejectsMissingUpdateInputBeforeRequest = 6
+            ReportsUpdateFailuresAfterOneRequest = 4
+            NumericUpdateKeepsItsSeparatePath = 1
+          }
+          foreach ($method in $expected.Keys) {
+            $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
+            if ($cases.Count -ne $expected[$method]) { throw "Missing passing cases for $suite.$method" }
+          }
