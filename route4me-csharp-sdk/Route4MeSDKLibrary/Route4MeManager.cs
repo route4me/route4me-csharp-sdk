@@ -4043,7 +4043,7 @@ namespace Route4MeSDK
                 errorString = "An address is required.";
                 return null;
             }
-            var request = new SingleAddressGeocodingRequest
+            var request = new LegacyEncodedQueryParameters
             {
                 ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
             };
@@ -4068,12 +4068,6 @@ namespace Route4MeSDK
                 errorString = "Single-address geocoding response was not a JSON array.";
                 return null;
             }
-        }
-
-        private sealed class SingleAddressGeocodingRequest : GenericParameters
-        {
-            [HttpQueryMemberAttribute(Name = "api_key", EmitDefaultValue = false)]
-            public string ApiKey { get; set; }
         }
 
         /// <summary>
