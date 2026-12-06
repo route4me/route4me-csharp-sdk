@@ -285,6 +285,7 @@
         public const string OrdersHistory = MainHost + "/orders/history";
         public const string OrdersArchive = MainHost + "/orders/archive";
         public const string OrdersBatchUpdateByFilters = MainHost + "/orders-platform/batch-update/filter";
+        public const string OrderGroupAggregation = MainHost + "/orders/aggregation/combined";
         public const string OrderGroupOptimizationProfileAssignment =
             MainHost + "/orders/aggregation/assign-optimization-profile";
         public const string AvoidanceZones = MainHost + "/avoidance";
