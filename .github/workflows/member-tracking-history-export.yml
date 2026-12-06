@@ -42,7 +42,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline member tracking history export cases
+      - name: Run offline member and vehicle tracking history cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.MemberTrackingHistoryExportTests'
@@ -51,7 +51,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 22) { throw 'Expected 22 passing member tracking history export cases.' }
+          if ($passed.Count -ne 33) { throw 'Expected 33 passing tracking history cases.' }
           $expected = @{
             PreservesCompleteHistoryAndPublishedValueTypes = 3
             SendsIntegerMemberIdsWithoutInventingBounds = 3
@@ -59,6 +59,9 @@ jobs:
             FailuresKeepTheExistingGetErrorConvention = 5
             InvalidJsonUsesTheExistingErrorShape = 3
             ExistingVehicleDateTrackingKeepsItsOwnEndpointAndQuery = 1
+            DeviceHistoryPreservesTheOriginalResponse = 4
+            DeviceHistoryRequiresExplicitVehicleAndKey = 5
+            DeviceHistoryKeepsTransportErrorsFixed = 2
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })

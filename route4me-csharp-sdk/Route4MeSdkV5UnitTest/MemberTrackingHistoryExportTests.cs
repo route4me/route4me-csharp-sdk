@@ -19,6 +19,84 @@ namespace Route4MeSdkV5UnitTest
     {
         private const long MemberId = 9007199254740993L;
         private const string ExportPath = "/modules/api/v5.0/tracking-history/export";
+        private const string VehicleId = " 00042 +&/雪 ";
+        private const string HistoryKey = "fixture key?#%&+=雪";
+
+        [Theory]
+        [InlineData("{\"sample\":9007199254740993}\r\n", null, 200)]
+        [InlineData("", null, 200)]
+        [InlineData("\0fixture-private-response\r\n雪", "404", 404)]
+        [InlineData("fixture-private-response", "500", 500)]
+        public void DeviceHistoryPreservesTheOriginalResponse(string payload, string failure, int status)
+        {
+            using (var transport = new ExportTransport(payload, failure, HistoryKey))
+            {
+                var bytes = transport.Manager.GetDeviceTrackingHistory(VehicleId, out var error);
+
+                Assert.Equal(Encoding.UTF8.GetBytes(payload), bytes);
+                if (status == 200)
+                {
+                    Assert.Null(error);
+                }
+                else
+                {
+                    Assert.False(error.Status);
+                    Assert.Equal(status, error.Code);
+                    Assert.Equal("Device tracking history request failed (HTTP " +
+                        status.ToString(CultureInfo.InvariantCulture) + ").", Assert.Single(error.Messages["Error"]));
+                }
+                AssertDeviceHistoryRequest(transport);
+                Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData(null, HistoryKey)]
+        [InlineData("", HistoryKey)]
+        [InlineData(" \t", HistoryKey)]
+        [InlineData(VehicleId, null)]
+        [InlineData(VehicleId, " ")]
+        public void DeviceHistoryRequiresExplicitVehicleAndKey(string vehicleId, string apiKey)
+        {
+            using (var transport = new ExportTransport("", apiKey: apiKey))
+            {
+                Assert.Null(transport.Manager.GetDeviceTrackingHistory(vehicleId, out var error));
+                Assert.Equal("A vehicle ID and Route4Me API key are required.", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, transport.RequestCount);
+                Assert.Equal(0, transport.AcquireCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("transport", "Device tracking history request failed.")]
+        [InlineData("canceled", "Device tracking history request was canceled or timed out.")]
+        public void DeviceHistoryKeepsTransportErrorsFixed(string failure, string expectedError)
+        {
+            using (var transport = new ExportTransport("", failure, HistoryKey))
+            {
+                Assert.Null(transport.Manager.GetDeviceTrackingHistory(VehicleId, out var error));
+                Assert.Equal(expectedError, Assert.Single(error.Messages["Error"]));
+                AssertDeviceHistoryRequest(transport);
+            }
+        }
+
+        private static void AssertDeviceHistoryRequest(ExportTransport transport)
+        {
+            Assert.Equal(0, transport.AcquireCount);
+            Assert.Equal(1, transport.RequestCount);
+            Assert.Equal("https://wh.route4me.com", transport.Uri.GetLeftPart(UriPartial.Authority));
+            Assert.Equal("/modules/api/v5.0/gps", transport.Uri.AbsolutePath);
+            Assert.Empty(transport.Uri.Fragment);
+            Assert.Equal(HttpMethod.Get, transport.Method);
+            Assert.False(transport.HasBody);
+            Assert.Equal("application/json", transport.Accept);
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            Assert.Equal(3, query.Count);
+            Assert.Equal(HistoryKey, Assert.Single(query.GetValues("api_key")));
+            Assert.Equal("json", Assert.Single(query.GetValues("format")));
+            Assert.Equal(VehicleId, Assert.Single(query.GetValues("vehicle_id")));
+            Assert.Equal(TimeSpan.FromMinutes(30), transport.Client.Timeout);
+        }
 
         [Theory]
         [InlineData("en-US")]
@@ -205,12 +283,12 @@ namespace Route4MeSdkV5UnitTest
             internal bool HasBody;
             internal string Accept;
 
-            internal ExportTransport(string payload, string failure = null)
+            internal ExportTransport(string payload, string failure = null, string apiKey = "fixture-key")
             {
                 this.payload = payload;
                 this.failure = failure;
                 Client = HttpClientHolderManager.CreateHttpClient("https://wh.route4me.com", new FakeHandler(this));
-                Manager = new Route4MeManagerV5("fixture-key", Acquire);
+                Manager = new Route4MeManagerV5(apiKey, Acquire, null, routeExportClient: Client);
             }
 
             private HttpClientHolder Acquire(string authority)
