@@ -376,6 +376,18 @@ if (string.IsNullOrEmpty(error) && result != null)
 
 The full `JObject` preserves the [published response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/UseCase/PlanningRoute50000Vehicles/upload_file_geocoding_RESPONSE.json), including `optimization_problem_id`, `address_count`, `status` and additional fields. Date-like strings, false values and nulls retain their meanings. The method uses the established five-minute POST timeout, adds no `format` parameter and reads no local file. It does not send multipart data, supply column mappings, poll or save the returned addresses. Empty or JSON-null responses return null with an empty error string; request or parsing failures return null with a fixed error description.
 
+### Look up a Rapid Street record by ID
+
+`GetRapidStreetAddress` retrieves a single record from `GET https://rapid.route4me.com/street_data/{id}/`. Supply a positive 64-bit record ID. The SDK sends the manager's API key in the query and returns the full JSON object. [Published Rapid Street request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Geocoding/get_street_address_single.sh)
+
+```csharp
+var street = route4Me.GetRapidStreetAddress(streetId, out var streetError);
+if (string.IsNullOrEmpty(streetError) && street?["street_name"] is Newtonsoft.Json.Linq.JValue streetName)
+    Console.WriteLine(streetName);
+```
+
+JSON null and empty responses return null. Invalid IDs, request failures and invalid JSON set `streetError`.
+
 ### Run the legacy save-geocoded address example
 
 `Route4MeExamples.SaveGeocodedAddressesToDatabase` calls the existing legacy SDK method with an already available temporary optimization ID containing geocoded addresses. The [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/save_geocoded_addresses.sh) sends `POST /api/address_book/save_geocoded.php` with the API key in the query and a JSON string `optimization_problem_id` in the body, matching this SDK method.
