@@ -6889,6 +6889,35 @@ namespace Route4MeSDK
             return ReadFacilityResponse<JObject>(json, ref resultResponse);
         }
 
+        /// <summary>Lists the available V5 facility types.</summary>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete array of facility type objects, or null on failure or an empty or JSON-null response.</returns>
+        public JObject[] GetFacilityTypes(out ResultResponse resultResponse)
+        {
+            return GetFacilityTypeResponse<JObject[]>(R4MEInfrastructureSettingsV5.FacilityTypes, out resultResponse);
+        }
+
+        /// <summary>Gets a V5 facility type by its numeric ID.</summary>
+        /// <param name="facilityTypeId">The facility_type_id returned by the API.</param>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete facility type object, or null on failure or an empty or JSON-null response.</returns>
+        public JObject GetFacilityType(long facilityTypeId, out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.FacilityTypes + "/" +
+                facilityTypeId.ToString(CultureInfo.InvariantCulture);
+            return GetFacilityTypeResponse<JObject>(endpoint, out resultResponse);
+        }
+
+        private T GetFacilityTypeResponse<T>(string endpoint, out ResultResponse resultResponse) where T : class
+        {
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            var json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Get, null, true,
+                out resultResponse, useParameterApiKey: true);
+            return ReadFacilityResponse<T>(json, ref resultResponse);
+        }
+
         /// <summary>Creates a facility.</summary>
         /// <param name="facility">The facility alias, address, coordinates and facility types, with any optional fields.</param>
         /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
