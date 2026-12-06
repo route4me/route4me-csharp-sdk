@@ -22,6 +22,103 @@ namespace Route4MeSdkV5UnitTest
     {
         private const string Address = "Fixture address";
 
+        [Fact]
+        public void RapidStreetZipLookupRetainsRowsOrderAndAllFields()
+        {
+            const string payload = "[{\"zipcode\":\"00601\",\"street_name\":\"Café Street 東\"," +
+                "\"metadata\":{\"timestamp\":\"2030-01-02T03:04:05+02:00\",\"id\":9007199254740993," +
+                "\"amount\":0.1234567890123456789012345678,\"values\":[false,null]}}," +
+                "{\"street_name\":\"Another street\",\"zipcode\":\"00601\"},null]";
+            using (var transport = new GeocodingTransport(payload))
+            {
+                var result = transport.Manager.GetRapidStreetsByZipcode("00601", out var error);
+
+                Assert.Equal(string.Empty, error);
+                Assert.True(JToken.DeepEquals(Parse(payload), result));
+                Assert.Equal("00601", (string)result[0]["zipcode"]);
+                Assert.Equal("Another street", (string)result[1]["street_name"]);
+                Assert.Equal(JTokenType.Null, result[2].Type);
+                Assert.Equal(JTokenType.String, result[0]["metadata"]["timestamp"].Type);
+                Assert.Equal(9007199254740993L, (long)result[0]["metadata"]["id"]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)result[0]["metadata"]["amount"]);
+                AssertRapidStreetGet(transport, "/street_data/zipcode/00601/");
+                Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("00601/test ?#", "00601%2Ftest%20%3F%23", "fixture /?&=+# café")]
+        [InlineData(" café ", "%20caf%C3%A9%20", "")]
+        [InlineData("%2E%2E", "%252E%252E", "%26%3D%23%2F+")]
+        [InlineData("00601-0017", "00601-0017", null)]
+        public void RapidStreetZipLookupEncodesThePathSegmentAndApiKey(string zipCode, string expectedSegment, string apiKey)
+        {
+            using (var transport = new GeocodingTransport("[]", apiKey: apiKey))
+            {
+                Assert.Empty(transport.Manager.GetRapidStreetsByZipcode(zipCode, out var error));
+                Assert.Equal(string.Empty, error);
+                AssertRapidStreetGet(transport, "/street_data/zipcode/" + expectedSegment + "/", apiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        [InlineData("\r\n")]
+        [InlineData(".")]
+        [InlineData("..")]
+        public void RapidStreetZipLookupRejectsEmptyInputsAndDotSegments(string zipCode)
+        {
+            using (var transport = new GeocodingTransport("[]"))
+            {
+                Assert.Null(transport.Manager.GetRapidStreetsByZipcode(zipCode, out var error));
+                Assert.Equal("A Rapid Street ZIP code other than a dot segment is required.", error);
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("[]", true)]
+        [InlineData("[{}]", true)]
+        [InlineData("null", false)]
+        [InlineData("", false)]
+        [InlineData(" \t\r\n", false)]
+        public void RapidStreetZipLookupRetainsEmptyAndNullResponseMeanings(string payload, bool hasArray)
+        {
+            using (var transport = new GeocodingTransport(payload))
+            {
+                var result = transport.Manager.GetRapidStreetsByZipcode("00601", out var error);
+
+                Assert.Equal(string.Empty, error);
+                if (hasArray) Assert.True(JToken.DeepEquals(Parse(payload), result));
+                else Assert.Null(result);
+                AssertRapidStreetGet(transport, "/street_data/zipcode/00601/");
+                Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("404", "{\"message\":\"fixture-private-response\"}", false)]
+        [InlineData("500", "fixture-private-response", false)]
+        [InlineData("transport", "", false)]
+        [InlineData("canceled", "", false)]
+        [InlineData("malformed", "[{\"fixture-private-response\":]}", true)]
+        [InlineData("object", "{\"message\":\"fixture-private-response\"}", true)]
+        [InlineData("scalar", "\"fixture-private-response\"", true)]
+        public void RapidStreetZipLookupReportsErrorsWithoutRequestOrResponseValues(string failure, string payload, bool parseError)
+        {
+            using (var transport = new GeocodingTransport(payload, failure))
+            {
+                Assert.Null(transport.Manager.GetRapidStreetsByZipcode("00601", out var error));
+                Assert.Equal(parseError ? "Rapid Street ZIP response was not a JSON array." :
+                    "Rapid Street ZIP request failed.", error);
+                AssertRapidStreetGet(transport, "/street_data/zipcode/00601/");
+                if (parseError) Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
         [Theory]
         [InlineData(1L, "1", "en-US")]
         [InlineData(9007199254740993L, "9007199254740993", "fr-FR")]
@@ -379,9 +476,14 @@ namespace Route4MeSdkV5UnitTest
 
         private static void AssertRapidStreetRequest(GeocodingTransport transport, string wireId, string apiKey = "fixture-key")
         {
+            AssertRapidStreetGet(transport, "/street_data/" + wireId + "/", apiKey);
+        }
+
+        private static void AssertRapidStreetGet(GeocodingTransport transport, string expectedPath, string apiKey = "fixture-key")
+        {
             AssertCommon(transport, "https://rapid.route4me.com");
             Assert.Equal(HttpMethod.Get, transport.Method);
-            Assert.Equal("/street_data/" + wireId + "/", transport.Uri.AbsolutePath);
+            Assert.Equal(expectedPath, transport.Uri.AbsolutePath);
             Assert.False(transport.HasContent);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query);
             if (string.IsNullOrEmpty(apiKey)) Assert.Empty(query.AllKeys);

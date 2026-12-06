@@ -5014,6 +5014,51 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Lists Rapid Street records for a ZIP code.</summary>
+        /// <param name="zipCode">The ZIP code as text, including any leading zeros.</param>
+        /// <param name="errorString">An empty string on success, or a fixed input, request or parsing error.</param>
+        /// <returns>The complete JSON array, or null on failure, JSON null or an empty response.</returns>
+        public JArray GetRapidStreetsByZipcode(string zipCode, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(zipCode) || zipCode == "." || zipCode == "..")
+            {
+                errorString = "A Rapid Street ZIP code other than a dot segment is required.";
+                return null;
+            }
+
+            var parameters = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            string json;
+            try
+            {
+                var endpoint = R4MEInfrastructureSettings.RapidStreetZipcode + "/" + Uri.EscapeDataString(zipCode) + "/";
+                json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out var transportError);
+                errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Rapid Street ZIP request failed.";
+                if (json == null || errorString.Length != 0) return null;
+            }
+            catch (UriFormatException)
+            {
+                errorString = "Rapid Street ZIP request failed.";
+                return null;
+            }
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JArray>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Rapid Street ZIP response was not a JSON array.";
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Return the rapid street zip codes
         /// </summary>
