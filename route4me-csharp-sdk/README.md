@@ -73,6 +73,20 @@ else if (responseBytes != null)
 
 The nonblank session text is sent unchanged, encoded as one query value, and `user_id` accepts a positive `long`. Only HTTP 200 returns bytes; an empty body produces an empty array. Bytes are not decoded or treated as confirmation that the session expired. Other statuses and transport failures return null with fixed errors. The request uses normal TLS, the existing 30-minute client timeout, and no cookies, redirects, retries or preliminary validation calls. Treat the session input and response bytes as confidential and do not log them or the request URL. The existing `ValidateSession` method continues to use its distinct `member_id` query and typed response.
 
+### Read a complete legacy session-validation receipt
+
+`Route4MeManager.ValidateMemberSession` sends the [published bodyless GET](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/validate_member_session.sh) to `https://api.route4me.com/datafeed/session/validate_session.php`. Supply the intended session and positive `long` member ID explicitly; the configured API key, `session_guid`, `member_id` and `format=json` are encoded query values. For a test account:
+
+```csharp
+var receipt = route4Me.ValidateMemberSession(testSessionGuid, testMemberId, out var error);
+if (!string.IsNullOrEmpty(error))
+    Console.WriteLine("Session validation request failed.");
+else if (receipt != null)
+    Console.WriteLine("A session validation receipt was received.");
+```
+
+The complete `JObject` retains the [published](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/Member_validation_session_response.json) `authenticated` Boolean, textual `session_id` and additional fields. Inspect `authenticated` in the application: receiving HTTP 200 does not establish authentication, and false remains false. Empty or JSON-null HTTP 200 bodies return null without an error. Other statuses, invalid object responses and transport failures return null with fixed errors. Requests use normal TLS, the existing 30-minute timeout, and no cookies, redirects or retries. Inputs, request URLs and receipts can contain confidential information; do not log or print them. The existing typed `ValidateSession` API remains unchanged.
+
 ### Read V5 API configuration
 
 `Route4MeManagerV5.GetAuthHistoryApiConfiguration` follows the [official configuration request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberAuthentications/member_get_capabilities.bat): bodyless `GET https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf`, authenticated with the manager's API key in the query.
