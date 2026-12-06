@@ -7,6 +7,9 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/EndpointRoutingTests.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/TelematicsGateWayAPI/LegacyTelematicsConnectionsExample.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Program.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - .github/workflows/endpoint-routing.yml
   push:
     branches: [master]
@@ -15,6 +18,9 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/EndpointRoutingTests.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/TelematicsGateWayAPI/LegacyTelematicsConnectionsExample.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Program.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - .github/workflows/endpoint-routing.yml
 
 permissions:
@@ -27,6 +33,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       TEST_PROJECT: route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+      EXAMPLE_PROJECT: route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -34,6 +41,8 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 3.1.426
+      - name: Compile the example runner
+        run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
       - name: Restore the test project
         run: dotnet restore $env:TEST_PROJECT
       - name: Run offline endpoint routing regressions
@@ -46,6 +55,7 @@ jobs:
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
           $connections = @($passed | Where-Object { $_.testName -eq "$suite.ListsTelematicsConnectionsAtTheConnectionsEndpoint" })
           $optimizations = @($passed | Where-Object { $_.testName.StartsWith("$suite.OptimizationOperationsUseTheExistingOptimizationEndpoint") })
-          if ($connections.Count -ne 1 -or $optimizations.Count -ne 4) {
-            throw 'Expected one passing telematics case and four passing optimization cases.'
+          $tokenOnly = @($passed | Where-Object { $_.testName -eq "$suite.ListsLegacyTelematicsConnectionsWithTheMemberTokenOnly" })
+          if ($connections.Count -ne 1 -or $tokenOnly.Count -ne 1 -or $optimizations.Count -ne 4) {
+            throw 'Expected two passing telematics cases and four passing optimization cases.'
           }
