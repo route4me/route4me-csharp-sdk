@@ -2308,6 +2308,17 @@ object[] executeParams = { "YOUR_TEST_VEHICLE_ID", 37.25, -122.5 };
 
 The example sends the vehicle ID, latitude and longitude to the [published V5 vehicle execution endpoint](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/execute_vehicle_order.sh).
 
+### Update a legacy vehicle with explicit JSON fields
+
+`Route4MeManager.UpdateLegacyVehicleJson` sends the supplied fields to `PUT https://wh.route4me.com/modules/api/vehicles/{id}` with the manager's API key in the query. The caller's JSON property names, types and explicit false, zero and null values are preserved. The service validates which fields and representations it accepts. [Published update request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Vehicles/update_vehicle.sh) and [sample response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Vehicles/update_vehicle_RESPONSE.json)
+
+```csharp
+var change = new Newtonsoft.Json.Linq.JObject { ["vehicle_alias"] = testVehicleAlias };
+var receipt = route4Me.UpdateLegacyVehicleJson(testVehicleId, change, out var error);
+```
+
+The result is the complete JSON object. An empty or JSON-null response returns null. Request and parsing failures set a fixed error message.
+
 ### Read a V5 vehicle track by date
 
 `GetVehicleTrackByDate` sends `GET /modules/api/v5.0/vehicles/{id}/track` using a numeric ID. Supply either calendar date to send the corresponding `start` or `end` query value as `yyyy-MM-dd`. It retains the full track response, including coordinate strings, fractional speed and altitude, and additional fields. [Vehicle track reference](https://integrate.route4me.com/reference/get-vehicle-track).
