@@ -245,6 +245,148 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DeleteReturnsThePublishedDestinationAndUsesNoBody(bool streamContent)
+        {
+            const string payload = "{\"route_destination_id\":9007199254740993,\"route_id\":\"fixture-route\"," +
+                "\"destination_name\":\"Fixture café 日本語\",\"dst_lat\":12.123456789012345678901234567," +
+                "\"is_visited\":false,\"EXT_FIELD_custom_data\":\"{\\\"x\\\":false}\"," +
+                "\"future\":{\"at\":\"2030-01-01T10:15:30+02:00\",\"values\":[null,0,false,{}]}}";
+            using (var transport = new VisitTransport(payload, streamContent: streamContent))
+            {
+                var result = transport.Manager.DeleteRouteDestination(DestinationId, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(ParseJson(payload), result));
+                Assert.Equal(DestinationId, result["route_destination_id"].Value<long>());
+                Assert.Equal(Latitude, result["dst_lat"].Value<decimal>());
+                Assert.Equal(JTokenType.String, result["future"]["at"].Type);
+                AssertDeleteRequest(transport, DestinationId);
+                if (streamContent) Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData(long.MaxValue, "fixture /?&=+# café 日本語 %26")]
+        [InlineData(long.MinValue, null)]
+        [InlineData(0L, "")]
+        public void DeleteFormatsThePathIdAndQueryKeyExactly(long id, string apiKey)
+        {
+            var previousCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+                culture.NumberFormat.NegativeSign = "minus";
+                CultureInfo.CurrentCulture = culture;
+                using (var transport = new VisitTransport("{}", apiKey: apiKey))
+                {
+                    Assert.Empty(transport.Manager.DeleteRouteDestination(id, out var error));
+                    Assert.Null(error);
+                    AssertDeleteRequest(transport, id, apiKey);
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+            }
+        }
+
+        [Theory]
+        [InlineData(200, "")]
+        [InlineData(204, null)]
+        [InlineData(200, "null")]
+        [InlineData(200, "{}")]
+        [InlineData(200, " \t\r\n")]
+        public void DeletePreservesEmptyAndNullSuccessfulResponses(int status, string payload)
+        {
+            using (var transport = new VisitTransport(payload, status: status))
+            {
+                var result = transport.Manager.DeleteRouteDestination(DestinationId, out var error);
+
+                Assert.Null(error);
+                if (payload == "{}") Assert.Empty(result);
+                else Assert.Null(result);
+                AssertDeleteRequest(transport, DestinationId);
+            }
+        }
+
+        [Theory]
+        [InlineData("{")]
+        [InlineData("[]")]
+        [InlineData("true")]
+        public void DeleteMapsMalformedAndNonObjectResponses(string payload)
+        {
+            using (var transport = new VisitTransport(payload))
+            {
+                Assert.Null(transport.Manager.DeleteRouteDestination(DestinationId, out var error));
+                Assert.False(error.Status);
+                Assert.NotEmpty(Assert.Single(error.Messages["Error"]));
+                AssertDeleteRequest(transport, DestinationId);
+            }
+        }
+
+        [Theory]
+        [InlineData(406, true, true)]
+        [InlineData(406, false, true)]
+        [InlineData(406, true, false)]
+        [InlineData(404, false, false)]
+        [InlineData(500, true, false)]
+        public void DeletePreservesHttpErrorCodeAndValidationDetails(int status, bool streamContent, bool structured)
+        {
+            var payload = structured
+                ? "{\"status\":false,\"code\":406,\"messages\":{\"Id\":[\"Invalid destination ID\"]}}"
+                : status == 406 ? "{\"status\":false,\"code\":406}" : "{\"error\":\"Fixture failure\"}";
+            using (var transport = new VisitTransport(payload, status: status, streamContent: streamContent))
+            {
+                Assert.Null(transport.Manager.DeleteRouteDestination(DestinationId, out var error));
+                Assert.False(error.Status);
+                Assert.Equal(status, error.Code);
+                if (structured) Assert.Equal("Invalid destination ID", Assert.Single(error.Messages["Id"]));
+                else Assert.Equal(payload, Assert.Single(error.Messages["Response"]));
+                AssertDeleteRequest(transport, DestinationId);
+                if (streamContent) Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("transport")]
+        [InlineData("canceled")]
+        public void DeleteRetainsTransportErrorReporting(string failure)
+        {
+            using (var transport = new VisitTransport("{}", failure: failure))
+            {
+                Assert.Null(transport.Manager.DeleteRouteDestination(DestinationId, out var error));
+                Assert.False(error.Status);
+                var message = Assert.Single(error.Messages["Error"]);
+                Assert.NotEmpty(message);
+                if (failure == "transport") Assert.Contains("Fixture transport failure", message);
+                AssertDeleteRequest(transport, DestinationId);
+            }
+        }
+
+        [Fact]
+        public void ExistingLegacyDestinationRemovalKeepsItsEndpointAndQuery()
+        {
+            using (var transport = new VisitTransport("{\"deleted\":true,\"route_destination_id\":42}"))
+            {
+                var legacy = new Route4MeManager("fixture-key", transport.Acquire);
+
+                Assert.True(legacy.RemoveRouteDestination(RouteId, 42, out var error));
+                Assert.Equal(string.Empty, error);
+                Assert.Equal(1, transport.RequestCount);
+                Assert.Equal("https://api.route4me.com", transport.Authority);
+                Assert.Equal(HttpMethod.Delete, transport.Method);
+                Assert.Equal("/api.v4/address.php", transport.Uri.AbsolutePath);
+                var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+                Assert.Equal(3, query.Count);
+                Assert.Equal("fixture-key", query["api_key"]);
+                Assert.Equal(RouteId, query["route_id"]);
+                Assert.Equal("42", query["route_destination_id"]);
+            }
+        }
+
         private static JToken ParseJson(string json)
         {
             using (var text = new StringReader(json))
@@ -276,7 +418,17 @@ namespace Route4MeSdkV5UnitTest
             Assert.Equal(lng, (decimal)body["lng"]);
         }
 
-        private static void AssertCommonRequest(VisitTransport transport)
+        private static void AssertDeleteRequest(VisitTransport transport, long id, string apiKey = "fixture-key")
+        {
+            AssertCommonRequest(transport, apiKey);
+            Assert.Equal(HttpMethod.Delete, transport.Method);
+            Assert.Equal(Path + "/" + id.ToString(CultureInfo.InvariantCulture), transport.Uri.AbsolutePath);
+            Assert.Null(transport.MediaType);
+            Assert.Null(transport.Body);
+            Assert.Null(transport.RequestStream);
+        }
+
+        private static void AssertCommonRequest(VisitTransport transport, string apiKey = "fixture-key")
         {
             Assert.Equal(1, transport.AcquireCount);
             Assert.Equal(1, transport.RequestCount);
@@ -285,8 +437,13 @@ namespace Route4MeSdkV5UnitTest
             Assert.Equal("application/json", transport.Accept);
             Assert.Equal(TimeSpan.FromMinutes(30), transport.Client.Timeout);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query);
-            Assert.Equal(1, query.Count);
-            Assert.Equal("fixture-key", query["api_key"]);
+            if (string.IsNullOrEmpty(apiKey))
+                Assert.Empty(query.AllKeys);
+            else
+            {
+                Assert.Single(query.AllKeys);
+                Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
+            }
         }
 
         private sealed class VisitTransport : IDisposable
@@ -310,13 +467,14 @@ namespace Route4MeSdkV5UnitTest
             internal Stream RequestStream;
             internal TrackingStream ResponseStream;
 
-            internal VisitTransport(string payload, string failure = null, int status = 200, bool streamContent = true)
+            internal VisitTransport(string payload, string failure = null, int status = 200, bool streamContent = true,
+                string apiKey = "fixture-key")
             {
                 this.payload = payload;
                 this.failure = failure;
                 this.status = status;
                 this.streamContent = streamContent;
-                Manager = new Route4MeManagerV5("fixture-key", Acquire);
+                Manager = new Route4MeManagerV5(apiKey, Acquire);
             }
 
             internal HttpClientHolder Acquire(string authority)
@@ -343,6 +501,7 @@ namespace Route4MeSdkV5UnitTest
                 if (failure == "transport") throw new HttpRequestException("Fixture transport failure");
                 if (failure == "canceled") return await Task.FromCanceled<HttpResponseMessage>(new CancellationToken(true));
                 response = new HttpResponseMessage((HttpStatusCode)status);
+                if (payload == null) return response;
                 if (streamContent)
                 {
                     ResponseStream = new TrackingStream(Encoding.UTF8.GetBytes(payload));
