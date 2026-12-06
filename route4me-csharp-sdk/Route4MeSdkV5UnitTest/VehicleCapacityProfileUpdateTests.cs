@@ -18,13 +18,145 @@ namespace Route4MeSdkV5UnitTest
 {
     public class VehicleCapacityProfileUpdateTests
     {
-        private const string CapacityPath = "/modules/api/v5.0/vehicle-capacity-profiles/";
+        private const string CapacityCollectionPath = "/modules/api/v5.0/vehicle-capacity-profiles";
+        private const string CapacityPath = CapacityCollectionPath + "/";
         private const string ProfileJson = "{\"vehicle_capacity_profile_id\":9007199254740993," +
             "\"root_member_id\":9223372036854775806,\"name\":\"Café capacity 東\"," +
             "\"max_volume\":null,\"max_weight\":0.1234567890123456789012345678," +
             "\"max_items_number\":0,\"max_revenue\":0,\"deleted_at\":null," +
             "\"created_at\":\"2026-12-01T10:15:30Z\",\"updated_at\":\"2026-12-04T10:15:30+02:00\"," +
             "\"max_volume_unit\":\"cu m\",\"max_weight_unit\":\"kg\",\"future\":{\"values\":[null,false,0,[],{}]}}";
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CreateSendsCollectionJsonAndPreservesCompleteResponse(bool envelope)
+        {
+            const string key = "fixture&literal%20+key#";
+            var payload = envelope ? "{\"data\":" + ProfileJson + ",\"extra\":null}" : ProfileJson;
+            var profile = new JObject
+            {
+                ["name"] = "Café capacity 東",
+                ["max_volume"] = 25m,
+                ["max_volume_unit"] = "m3",
+                ["max_weight"] = JValue.CreateNull(),
+                ["max_weight_unit"] = "kg",
+                ["max_items_number"] = 9007199254740993L,
+                ["max_revenue"] = 0m,
+                ["future"] = new JObject { ["enabled"] = false }
+            };
+            var original = profile.ToString(Formatting.None);
+            using (var transport = new ProfileTransport(payload, apiKey: key, useStringContent: envelope))
+            {
+                var result = transport.Manager.CreateVehicleCapacityProfile(profile, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(ParseJson(payload), result));
+                var row = envelope ? (JObject)result["data"] : result;
+                Assert.Equal(9007199254740993L, (long)row["vehicle_capacity_profile_id"]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)row["max_weight"]);
+                Assert.Equal(JTokenType.String, row["updated_at"].Type);
+                transport.AssertRequest(CapacityCollectionPath, "POST", "application/json", "utf-8", key);
+                Assert.Equal(original, transport.Body);
+                Assert.Equal(original, profile.ToString(Formatting.None));
+                Assert.True(transport.Response.Disposed);
+                Assert.Equal(TimeSpan.FromMinutes(30), transport.Client.Timeout);
+            }
+        }
+
+        [Theory]
+        [InlineData("{}")]
+        [InlineData("{\"max_weight\":0}")]
+        public void CreateLetsApiValidateEmptyOrPartialObjects(string requestBody)
+        {
+            const string payload = "{\"status\":false,\"messages\":{\"name\":[\"Name is required\"]}}";
+            using (var transport = new ProfileTransport(payload, "406", useStringContent: true))
+            {
+                var profile = (JObject)ParseJson(requestBody);
+                Assert.Null(transport.Manager.CreateVehicleCapacityProfile(profile, out var error));
+
+                Assert.False(error.Status);
+                Assert.Equal(406, error.Code);
+                Assert.Equal("Name is required", Assert.Single(error.Messages["name"]));
+                Assert.True(JToken.DeepEquals(profile, ParseJson(transport.Body)));
+                transport.AssertRequest(CapacityCollectionPath, "POST", "application/json", "utf-8");
+                Assert.True(transport.Response.Disposed);
+            }
+        }
+
+        [Fact]
+        public void CreateRejectsNullBeforeRequest()
+        {
+            using (var transport = new ProfileTransport("{}"))
+            {
+                Assert.Null(transport.Manager.CreateVehicleCapacityProfile(null, out var error));
+                Assert.False(error.Status);
+                Assert.Contains("profile", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        [InlineData("null")]
+        [InlineData("{\"data\":null}")]
+        public void CreateHandlesEmptyOrJsonNullResponse(string payload)
+        {
+            using (var transport = new ProfileTransport(payload))
+            {
+                var result = transport.Manager.CreateVehicleCapacityProfile(new JObject(), out var error);
+
+                Assert.Null(error);
+                if (payload == "null" || string.IsNullOrWhiteSpace(payload)) Assert.Null(result);
+                else Assert.True(JToken.DeepEquals(ParseJson(payload), result));
+                transport.AssertRequest(CapacityCollectionPath, "POST", "application/json", "utf-8");
+            }
+        }
+
+        [Theory]
+        [InlineData("404", "Fixture service error", 404)]
+        [InlineData("500-stream", "Fixture service error", 500)]
+        [InlineData("malformed", "{", 0)]
+        [InlineData("array", "[]", 0)]
+        [InlineData("transport", "", 0)]
+        [InlineData("canceled", "", 0)]
+        public void CreateReportsRequestAndParsingFailures(string failure, string payload, int statusCode)
+        {
+            using (var transport = new ProfileTransport(payload, failure))
+            {
+                Assert.Null(transport.Manager.CreateVehicleCapacityProfile(new JObject(), out var error));
+
+                Assert.False(error.Status);
+                if (statusCode != 0)
+                {
+                    Assert.Equal(statusCode, error.Code);
+                    Assert.Equal(payload, Assert.Single(error.Messages["Response"]));
+                }
+                else
+                {
+                    var message = Assert.Single(error.Messages["Error"]);
+                    Assert.False(string.IsNullOrEmpty(message));
+                    if (failure == "transport") Assert.Contains("Fixture transport failure", message);
+                }
+                transport.AssertRequest(CapacityCollectionPath, "POST", "application/json", "utf-8");
+            }
+        }
+
+        [Fact]
+        public void CreateVehicleProfileKeepsItsSeparateEndpointAndModel()
+        {
+            using (var transport = new ProfileTransport("{\"vehicle_profile_id\":42,\"name\":\"Existing\"}"))
+            {
+                var result = transport.Manager.CreateVehicleProfile(new VehicleProfile { Name = "Existing" }, out var error);
+
+                Assert.Null(error);
+                Assert.Equal(42, result.VehicleProfileId);
+                Assert.Equal("Existing", result.Name);
+                transport.AssertRequest("/modules/api/v5.0/vehicle-profiles", "POST", "application/json");
+            }
+        }
 
         [Theory]
         [InlineData("en-US")]
@@ -301,6 +433,7 @@ namespace Route4MeSdkV5UnitTest
         {
             private readonly string payload;
             private readonly string failure;
+            private readonly bool useStringContent;
             private string authority;
             private Uri uri;
             private HttpMethod method;
@@ -313,11 +446,13 @@ namespace Route4MeSdkV5UnitTest
             internal int RequestCount;
             internal string Body;
 
-            internal ProfileTransport(string payload, string failure = null)
+            internal ProfileTransport(string payload, string failure = null, string apiKey = "fixture-key",
+                bool useStringContent = false)
             {
                 this.payload = payload;
                 this.failure = failure;
-                Manager = new Route4MeManagerV5("fixture-key", Acquire);
+                this.useStringContent = useStringContent;
+                Manager = new Route4MeManagerV5(apiKey, Acquire);
             }
 
             private HttpClientHolder Acquire(string requestedAuthority)
@@ -331,7 +466,8 @@ namespace Route4MeSdkV5UnitTest
                 return new HttpClientHolder(Client, "offline-capacity-profile-update.invalid");
             }
 
-            internal void AssertRequest(string path, string expectedMethod, string contentType = null, string expectedCharset = null)
+            internal void AssertRequest(string path, string expectedMethod, string contentType = null,
+                string expectedCharset = null, string expectedApiKey = "fixture-key")
             {
                 Assert.Equal(1, AcquireCount);
                 Assert.Equal(1, RequestCount);
@@ -341,7 +477,7 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal(string.Empty, uri.Fragment);
                 var query = HttpUtility.ParseQueryString(uri.Query);
                 Assert.Equal(1, query.Count);
-                Assert.Equal("fixture-key", query["api_key"]);
+                Assert.Equal(expectedApiKey, Assert.Single(query.GetValues("api_key")));
                 Assert.Equal(contentType, mediaType);
                 Assert.Equal(expectedCharset, charset);
             }
@@ -360,7 +496,7 @@ namespace Route4MeSdkV5UnitTest
                     failure == "400" ? HttpStatusCode.BadRequest : failure == "500-stream" ? HttpStatusCode.InternalServerError : HttpStatusCode.OK;
                 Response = new TrackedResponse(status)
                 {
-                    Content = failure == "404" || failure == "400"
+                    Content = useStringContent || failure == "404" || failure == "400"
                         ? (HttpContent)new StringContent(payload, Encoding.UTF8, "application/json")
                         : new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(payload)))
                 };

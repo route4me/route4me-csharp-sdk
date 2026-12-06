@@ -40,7 +40,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline capacity-profile update cases
+      - name: Run offline capacity-profile create and update cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.VehicleCapacityProfileUpdateTests'
@@ -49,8 +49,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 31) { throw 'Expected 31 passing capacity-profile update cases.' }
+          if ($passed.Count -ne 47) { throw 'Expected 47 passing capacity-profile create and update cases.' }
           $expected = @{
+            CreateSendsCollectionJsonAndPreservesCompleteResponse = 2
+            CreateLetsApiValidateEmptyOrPartialObjects = 2
+            CreateRejectsNullBeforeRequest = 1
+            CreateHandlesEmptyOrJsonNullResponse = 4
+            CreateReportsRequestAndParsingFailures = 6
+            CreateVehicleProfileKeepsItsSeparateEndpointAndModel = 1
             SendsOnlySuppliedFieldsWithJsonMediaType = 3
             PreservesFullResponseAndPublishedEnvelope = 2
             PreservesExplicitEmptyNullAndNestedChanges = 1
