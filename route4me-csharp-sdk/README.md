@@ -2960,6 +2960,16 @@ if (string.IsNullOrEmpty(createError) && createdKey != null)
 
 Each call uses the credentials supplied for that request and sends it once. Login and key creation have a five-minute deadline including response buffering. Treat the returned objects as confidential. An empty or JSON-null response returns null. Failures return null with a fixed credential-free error.
 
+#### End an Operational Assessment cookie session
+
+`LogoutOa(sessionCookies, out error)` sends a bodyless GET to `https://oa.route4me.com/api/v1/user/logout`. Pass the `CookieContainer` from the intended OA session. The SDK sends only the cookies that apply to the logout URL and returns the complete JSON response. Inspect its `status` or `error` field and manage the local cookie lifecycle in your application. [Published request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Login%20and%20Logout/User_logout.sh) and [Go SDK session-cookie case](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/oa_sessions_test.go)
+
+```csharp
+var reply = manager.LogoutOa(testOaSessionCookies, out var logoutError);
+if (string.IsNullOrEmpty(logoutError) && (string) reply?["status"] == "logout")
+    Console.WriteLine("Operational Assessment confirmed logout.");
+```
+
 #### Manage Operational Assessment report settings
 
 The three report settings methods use the OA API key and `/api/v1/report/settings`. Use a test OA account and a user whose report settings are intended for modification when running the create or delete examples.

@@ -23,6 +23,116 @@ namespace Route4MeSdkV5UnitTest
         private const string FixtureToken = "fixture-session-only+/=%";
         private const string ManagerKey = "fixture-manager-only &ignored=true";
         private const string LargeInteger = "1234567890123456789012345678901234567890";
+        private const string FixtureCookie = "oa_session=fixture-logout-only";
+        private static readonly Uri OaLogoutUri = new Uri("https://oa.route4me.com/api/v1/user/logout");
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(ManagerKey)]
+        public void LogoutSendsOnlyCookiesScopedToThePublishedRequest(string managerKey)
+        {
+            const string payload = "{\"status\":\"logout\",\"details\":{\"flag\":false,\"id\":9007199254740993}}";
+            using (var transport = new SessionTransport(payload, managerKey: managerKey))
+            {
+                var cookies = CreateLogoutCookies();
+                cookies.Add(new Uri("https://different.invalid"), new Cookie("unrelated", "fixture-other-host", "/"));
+                cookies.Add(new Uri("https://oa.route4me.com/unrelated"),
+                    new Cookie("other_path", "fixture-other-path", "/unrelated"));
+                var result = transport.Manager.LogoutOa(cookies, out var error);
+
+                Assert.Empty(error);
+                Assert.Equal("logout", (string) result["status"]);
+                Assert.False((bool) result["details"]["flag"]);
+                Assert.Equal(9007199254740993L, (long) result["details"]["id"]);
+                AssertLogoutRequest(Assert.Single(transport.Requests));
+                Assert.True(transport.ResponseContent.Disposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("null")]
+        [InlineData("other host")]
+        [InlineData("other path")]
+        [InlineData("expired")]
+        public void LogoutRequiresACookieForTheExactService(string condition)
+        {
+            CookieContainer cookies = null;
+            if (condition != "null")
+            {
+                cookies = new CookieContainer();
+                var uri = condition == "other host" ? new Uri("https://different.invalid") :
+                    condition == "other path" ? new Uri("https://oa.route4me.com/separate") : OaLogoutUri;
+                var cookie = new Cookie("session", "fixture-unavailable", condition == "other path" ? "/separate" : "/");
+                if (condition == "expired") cookie.Expires = DateTime.UtcNow.AddDays(-1);
+                cookies.Add(uri, cookie);
+            }
+            using (var transport = new SessionTransport("{}"))
+            {
+                Assert.Null(transport.Manager.LogoutOa(cookies, out var error));
+                Assert.Equal("Operational Assessment session cookies are required.", error);
+                Assert.Empty(transport.Requests);
+            }
+        }
+
+        [Theory]
+        [InlineData(204, null, null, "")]
+        [InlineData(200, "null", null, "")]
+        [InlineData(200, "{\"error\":\"synthetic service message\"}", null, "")]
+        [InlineData(200, "[\"fixture-private-response\"]", null, "response was not a JSON object.")]
+        [InlineData(307, "fixture-private-response", null, "request failed (HTTP 307).")]
+        [InlineData(401, "fixture-private-response", null, "request failed (HTTP 401).")]
+        [InlineData(200, null, "network", "request failed.")]
+        [InlineData(200, null, "timeout", "request was canceled or timed out.")]
+        public void LogoutPreservesServiceResultsAndSanitizesFailures(int status, string payload, string failure,
+            string expectedError)
+        {
+            using (var transport = new SessionTransport(payload, status, failure: failure))
+            {
+                var result = transport.Manager.LogoutOa(CreateLogoutCookies(), out var error);
+
+                Assert.Equal(expectedError == "" ? "" : "OA logout " + expectedError, error);
+                if (payload == "{\"error\":\"synthetic service message\"}")
+                    Assert.Equal("synthetic service message", (string) result["error"]);
+                else
+                    Assert.Null(result);
+                AssertLogoutRequest(Assert.Single(transport.Requests));
+            }
+        }
+
+        [Fact]
+        public void LogoutCookiesAreConfinedToTheExplicitRequest()
+        {
+            using (var transport = new SessionTransport("{}"))
+            {
+                Assert.NotNull(transport.Manager.LogoutOa(CreateLogoutCookies(), out var logoutError));
+                Assert.NotNull(transport.Manager.GetOaApiKeys(FixtureToken, out var listError));
+                Assert.NotNull(transport.Manager.LoginOa(FixtureEmail, FixturePassword, out var loginError));
+                Assert.Empty(logoutError);
+                Assert.Empty(listError);
+                Assert.Empty(loginError);
+                Assert.Equal(3, transport.Requests.Count);
+                AssertLogoutRequest(transport.Requests[0]);
+                AssertRequest(transport.Requests[1], false);
+                AssertRequest(transport.Requests[2], true);
+            }
+        }
+
+        private static CookieContainer CreateLogoutCookies()
+        {
+            var cookies = new CookieContainer();
+            cookies.Add(OaLogoutUri, new Cookie("oa_session", "fixture-logout-only", "/api/v1/user") { Secure = true });
+            return cookies;
+        }
+
+        private static void AssertLogoutRequest(CapturedRequest request)
+        {
+            AssertRequest(request, HttpMethod.Get, "/api/v1/user/logout", hasCookie: true);
+            Assert.Equal(FixtureCookie, request.Cookie);
+            Assert.Empty(request.Uri.Query);
+            Assert.Null(request.AuthToken);
+            Assert.False(request.HasBody);
+            Assert.Null(request.ContentType);
+        }
 
         [Fact]
         public async Task LoginSendsOnlyTheExactJsonFieldsAndOwnsItsContent()
@@ -471,14 +581,14 @@ namespace Route4MeSdkV5UnitTest
                 login ? "/api/v1/user/login" : "/api/v1/api_keys");
         }
 
-        private static void AssertRequest(CapturedRequest request, HttpMethod method, string path)
+        private static void AssertRequest(CapturedRequest request, HttpMethod method, string path, bool hasCookie = false)
         {
             Assert.Equal(method, request.Method);
             Assert.Equal("https://oa.route4me.com", request.Uri.GetLeftPart(UriPartial.Authority));
             Assert.Equal(path, request.Uri.AbsolutePath);
             Assert.Empty(request.Uri.Fragment);
             Assert.Equal("application/json", request.Accept);
-            Assert.False(request.HasCookie);
+            Assert.Equal(hasCookie, request.HasCookie);
             Assert.False(request.HasAuthorization);
             Assert.False(request.HasApiKeyHeader);
         }
@@ -496,6 +606,7 @@ namespace Route4MeSdkV5UnitTest
             internal string AuthToken;
             internal int AuthTokenValueCount;
             internal bool HasCookie;
+            internal string Cookie;
             internal bool HasAuthorization;
             internal bool HasApiKeyHeader;
             internal bool HasBody;
@@ -554,6 +665,7 @@ namespace Route4MeSdkV5UnitTest
                     AuthToken = tokenValues.FirstOrDefault(),
                     AuthTokenValueCount = tokenValues.Length,
                     HasCookie = request.Headers.Contains("Cookie"),
+                    Cookie = request.Headers.TryGetValues("Cookie", out var cookieValues) ? string.Join("; ", cookieValues) : null,
                     HasAuthorization = request.Headers.Authorization != null,
                     HasApiKeyHeader = request.Headers.Contains("x-api-key") || request.Headers.Contains("api_key"),
                     HasBody = request.Content != null,
