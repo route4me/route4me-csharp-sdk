@@ -19,6 +19,7 @@ namespace Route4MeSdkV5UnitTest
     {
         private const string FixtureApiKey = "fixture-key";
         private const string BatchCreatePath = "/modules/api/v5.0/orders-platform/batch-create";
+        private const string SearchPath = "/modules/api/v5.0/orders-platform";
 
         [Theory]
         [InlineData("en-US")]
@@ -202,18 +203,150 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("{'order_ids':[1,9007199254740993],'limit':10,'offset':0}")]
+        [InlineData("{'filters':{'created_timestamp':[0,1893456000],'statuses':[1]},'search':'Café 日本語 +&',"
+            + "'fields':['order_id'],'order_by':[['created_timestamp','desc']],"
+            + "'return_provided_fields_as_map':false,'addition':null,'limit':20,'offset':0}")]
+        public void PreservesOrdersPlatformCriteriaAndResultsEnvelope(string criteria)
+        {
+            const string payload = "{'results':[{'order_id':9007199254740993,'custom':"
+                + "{'amount':0.1234567890123456789012345678,'date':'2030-01-02T03:04:05Z','active':false}},"
+                + "{'order_id':123,'custom':null}],'total':9007199254740993,'fields':['order_id'],"
+                + "'extra':{'cursor':null,'more':true}}";
+            var request = (JObject)Parse(criteria);
+            var owner = new JObject { ["request"] = request };
+            var original = request.ToString(Formatting.None);
+
+            using (var transport = new BatchTransport(payload))
+            {
+                var result = transport.Manager.SearchOrders(request, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(Parse(payload), result));
+                Assert.Equal(JTokenType.String, result["results"][0]["custom"]["date"].Type);
+                Assert.Equal(original, transport.Body);
+                Assert.Equal(original, request.ToString(Formatting.None));
+                Assert.Same(request, owner["request"]);
+                AssertPost(transport, path: SearchPath);
+            }
+        }
+
+        [Theory]
+        [InlineData("fixture /?&=+# café 日本語 %26")]
+        [InlineData(null)]
+        [InlineData("")]
+        public void SearchEncodesOnlyTheQueryApiKey(string apiKey)
+        {
+            using (var transport = new BatchTransport("{'results':[]}", apiKey: apiKey))
+            {
+                var result = transport.Manager.SearchOrders(new JObject(), out var error);
+
+                Assert.Null(error);
+                Assert.Empty(Assert.IsType<JArray>(result["results"]));
+                Assert.Equal("{}", transport.Body);
+                AssertPost(transport, apiKey, SearchPath);
+            }
+        }
+
+        [Fact]
+        public void MissingSearchCriteriaSendsAnEmptyObject()
+        {
+            using (var transport = new BatchTransport("{'results':[],'total':0,'fields':null}"))
+            {
+                var result = transport.Manager.SearchOrders(null, out var error);
+
+                Assert.Null(error);
+                Assert.Empty(Assert.IsType<JArray>(result["results"]));
+                Assert.Equal(0L, (long)result["total"]);
+                Assert.Equal(JTokenType.Null, result["fields"].Type);
+                Assert.Equal("{}", transport.Body);
+                AssertPost(transport, path: SearchPath);
+            }
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        [InlineData("null")]
+        public void EmptySearchSuccessKeepsNoError(string payload)
+        {
+            using (var transport = new BatchTransport(payload))
+            {
+                Assert.Null(transport.Manager.SearchOrders(null, out var error));
+                Assert.Null(error);
+                AssertPost(transport, path: SearchPath);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SearchReportsHttpFailuresThroughTheSdkErrorChannel(bool streamError)
+        {
+            const string payload = "{\"status\":false,\"code\":406,\"messages\":{\"limit\":[\"Invalid limit\"]}}";
+            using (var transport = new BatchTransport(payload, status: 406, rawErrorContent: !streamError))
+            {
+                var request = new JObject { ["limit"] = -1 };
+                Assert.Null(transport.Manager.SearchOrders(request, out var error));
+
+                Assert.False(error.Status);
+                if (streamError)
+                {
+                    Assert.Equal(406, error.Code);
+                    Assert.Equal("Invalid limit", Assert.Single(error.Messages["limit"]));
+                }
+                else
+                {
+                    Assert.Equal(payload, Assert.Single(error.Messages["ErrorMessageContent"]));
+                }
+
+                Assert.True(JToken.DeepEquals(request, Parse(transport.Body)));
+                AssertPost(transport, path: SearchPath);
+            }
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("{'results':]")]
+        public void SearchReportsInvalidJson(string payload)
+        {
+            using (var transport = new BatchTransport(payload))
+            {
+                Assert.Null(transport.Manager.SearchOrders(null, out var error));
+                Assert.False(error.Status);
+                Assert.NotEmpty(error.Messages["Error"]);
+                AssertPost(transport, path: SearchPath);
+            }
+        }
+
+        [Fact]
+        public void SearchRetainsBusinessErrorsInTheResponseObject()
+        {
+            const string payload = "{'errors':['Provider rejected the search.'],'extra':{'retryable':false}}";
+            using (var transport = new BatchTransport(payload))
+            {
+                var result = transport.Manager.SearchOrders(null, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(Parse(payload), result));
+                AssertPost(transport, path: SearchPath);
+            }
+        }
+
         private static JObject Request() => new JObject
         {
             ["data"] = new JArray(new JObject { ["address_1"] = "Fixture order" })
         };
 
-        private static void AssertPost(BatchTransport transport, string apiKey = FixtureApiKey)
+        private static void AssertPost(BatchTransport transport, string apiKey = FixtureApiKey,
+            string path = BatchCreatePath)
         {
             Assert.Equal(1, transport.AcquireCount);
             Assert.Equal(1, transport.SendCount);
             Assert.Equal("https://wh.route4me.com", transport.Authority);
             Assert.Equal(HttpMethod.Post, transport.Method);
-            Assert.Equal(BatchCreatePath, transport.Uri.AbsolutePath);
+            Assert.Equal(path, transport.Uri.AbsolutePath);
             Assert.Equal(string.Empty, transport.Uri.Fragment);
             Assert.Equal("application/json", transport.MediaType);
             Assert.Equal("utf-8", transport.Charset);

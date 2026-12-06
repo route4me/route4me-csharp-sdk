@@ -1,4 +1,4 @@
-name: Offline order batch creation checks
+name: Offline orders platform search and batch creation checks
 
 on:
   pull_request:
@@ -11,6 +11,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/Orders/CreateOrdersInBatch.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/Orders/SearchOrdersByDate.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrdersBatchCreateTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
@@ -26,6 +27,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/Orders/CreateOrdersInBatch.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/Orders/SearchOrdersByDate.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrdersBatchCreateTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
@@ -51,7 +53,7 @@ jobs:
           dotnet-version: 3.1.426
       - name: Compile the example runner
         run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
-      - name: Run offline order batch creation cases
+      - name: Run offline order search and batch creation cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.OrdersBatchCreateTests'
@@ -60,4 +62,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 24) { throw 'Expected 24 passing order batch creation cases.' }
+          if ($passed.Count -ne 38) { throw 'Expected 38 passing order search and batch creation cases.' }
