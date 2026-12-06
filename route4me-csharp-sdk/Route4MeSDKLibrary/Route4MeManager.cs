@@ -3052,6 +3052,27 @@ namespace Route4MeSDK
         public JObject MarkAddressDepartedViaPut(string routeId, long addressId, long memberId, bool isDeparted,
             out string errorString)
         {
+            return MarkAddressViaPut(routeId, addressId, memberId, isDeparted, R4MEInfrastructureSettings.MarkAddressDeparted,
+                "is_departed", "departure", out errorString);
+        }
+
+        /// <summary>Marks or clears a route address as visited using the legacy PUT operation.</summary>
+        /// <param name="routeId">The ID of the route that contains the address.</param>
+        /// <param name="addressId">The route destination's address ID.</param>
+        /// <param name="memberId">The ID of the member whose visit is being recorded.</param>
+        /// <param name="isVisited">True to mark the address as visited or false to clear the mark.</param>
+        /// <param name="errorString">An empty string on success or a credential-free error description.</param>
+        /// <returns>The complete JSON response, including status, or null when unavailable.</returns>
+        public JObject MarkAddressVisitedViaPut(string routeId, long addressId, long memberId, bool isVisited,
+            out string errorString)
+        {
+            return MarkAddressViaPut(routeId, addressId, memberId, isVisited, R4MEInfrastructureSettings.MarkAddressVisited,
+                "is_visited", "visit", out errorString);
+        }
+
+        private JObject MarkAddressViaPut(string routeId, long addressId, long memberId, bool isMarked, string endpoint,
+            string flag, string operation, out string errorString)
+        {
             if (string.IsNullOrWhiteSpace(routeId) || addressId <= 0 || memberId <= 0)
             {
                 errorString = "A route ID and positive address and member IDs are required.";
@@ -3064,12 +3085,12 @@ namespace Route4MeSDK
                 return null;
             }
 
-            return CompleteAsyncRequest(() => MarkAddressDepartedViaPutAsync(routeId, addressId, memberId, isDeparted),
-                out errorString);
+            return CompleteAsyncRequest(() => MarkAddressViaPutAsync(routeId, addressId, memberId, isMarked, endpoint,
+                flag, operation), out errorString);
         }
 
-        private async Task<Tuple<JObject, string>> MarkAddressDepartedViaPutAsync(string routeId, long addressId,
-            long memberId, bool isDeparted)
+        private async Task<Tuple<JObject, string>> MarkAddressViaPutAsync(string routeId, long addressId, long memberId,
+            bool isMarked, string endpoint, string flag, string operation)
         {
             try
             {
@@ -3078,15 +3099,15 @@ namespace Route4MeSDK
                 query.ParametersCollection.Add("route_id", routeId);
                 query.ParametersCollection.Add("address_id", addressId.ToString(CultureInfo.InvariantCulture));
                 query.ParametersCollection.Add("member_id", memberId.ToString(CultureInfo.InvariantCulture));
-                query.ParametersCollection.Add("is_departed", isDeparted ? "1" : "0");
-                var uri = new Uri(R4MEInfrastructureSettings.MarkAddressDeparted + query.Serialize());
+                query.ParametersCollection.Add(flag, isMarked ? "1" : "0");
+                var uri = new Uri(endpoint + query.Serialize());
 
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
                 using (var request = new HttpRequestMessage(HttpMethod.Put, uri.PathAndQuery))
                 using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
                 {
                     if (!response.IsSuccessStatusCode)
-                        return Tuple.Create((JObject)null, "Address departure request failed (HTTP " +
+                        return Tuple.Create((JObject)null, "Address " + operation + " request failed (HTTP " +
                             ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
 
                     var json = response.Content == null ? string.Empty :
@@ -3101,11 +3122,11 @@ namespace Route4MeSDK
             }
             catch (JsonException)
             {
-                return Tuple.Create((JObject)null, "Address departure response was not a JSON object.");
+                return Tuple.Create((JObject)null, "Address " + operation + " response was not a JSON object.");
             }
             catch (Exception)
             {
-                return Tuple.Create((JObject)null, "Address departure request failed.");
+                return Tuple.Create((JObject)null, "Address " + operation + " request failed.");
             }
         }
 
