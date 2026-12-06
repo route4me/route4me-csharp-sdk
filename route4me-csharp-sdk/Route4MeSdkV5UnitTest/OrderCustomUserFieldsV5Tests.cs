@@ -19,6 +19,7 @@ namespace Route4MeSdkV5UnitTest
     {
         private const string Path = "/modules/api/v5.0/order-custom-user-fields";
         private const string CreatePath = "/modules/api/v5.0/orders/custom-fields";
+        private const string PlatformCreatePath = "/modules/api/v5.0/orders-platform/order-custom-user-fields";
         private const string TypeInfo = "order_custom_field_type_info";
 
         [Fact]
@@ -248,6 +249,139 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal(HttpMethod.Post, handler.Method);
                 Assert.Equal("delivery_window", (string)JObject.Parse(handler.Body)["order_custom_field_name"]);
             }
+        }
+
+        [Theory]
+        [InlineData("data", true, "fixture /?&=+# café 日本語 %26")]
+        [InlineData("Data", false, null)]
+        [InlineData("data", false, "")]
+        public void PlatformCreateSendsExactJsonAndPreservesTheCreatedUuid(string envelope, bool includeOptions, string apiKey)
+        {
+            var field = CreateField();
+            field[TypeInfo] = includeOptions
+                ? new JObject { ["options"] = new JArray("morning", false, 0, null), ["short_label"] = "Window" }
+                : new JObject();
+            field["future"] = new JObject { ["value"] = JValue.CreateNull() };
+            var owner = new JObject { ["field"] = field };
+            var original = field.ToString(Formatting.None);
+            const string fieldUuid = "0123456789ABCDEF0123456789ABCDEF";
+            var payload = "{\"" + envelope + "\":{\"order_custom_field_uuid\":\"" + fieldUuid + "\"," +
+                "\"order_custom_field_id\":9007199254740993,\"order_custom_field_type_info\":{" +
+                "\"updated\":\"2030-01-02T03:04:05Z\",\"amount\":0.1234567890123456789012345678}}," +
+                "\"future\":[null,false,0]}";
+            var handler = new RecordingHandler(payload);
+            using (var client = CreateClient(handler))
+            {
+                string authority = null;
+                var manager = new Route4MeManagerV5(apiKey, address =>
+                {
+                    authority = address;
+                    return new HttpClientHolder(client, "offline.invalid");
+                });
+                var result = manager.CreateOrdersPlatformCustomUserField(field, out var error);
+
+                Assert.Null(error);
+                var created = result[envelope];
+                Assert.Equal(fieldUuid, (string)created["order_custom_field_uuid"]);
+                Assert.Equal(9007199254740993L, (long)created["order_custom_field_id"]);
+                Assert.Equal(JTokenType.String, created[TypeInfo]["updated"].Type);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)created[TypeInfo]["amount"]);
+                Assert.True(JToken.DeepEquals(JArray.Parse("[null,false,0]"), result["future"]));
+                Assert.Equal("https://wh.route4me.com", authority);
+                Assert.Equal(original, handler.Body);
+                Assert.Equal(original, field.ToString(Formatting.None));
+                Assert.Same(field, owner["field"]);
+                AssertPlatformPost(handler, apiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData("order_custom_field_name", null)]
+        [InlineData("order_custom_field_label", null)]
+        [InlineData("order_custom_field_type", null)]
+        [InlineData("order_custom_field_name", "42")]
+        [InlineData(TypeInfo, null)]
+        [InlineData(TypeInfo, "null")]
+        [InlineData(TypeInfo, "[]")]
+        [InlineData(TypeInfo, "\"text\"")]
+        public void PlatformCreateRequiresStringFieldsAndAMetadataObject(string property, string value)
+        {
+            var field = property == null ? null : CreateField();
+            if (field != null)
+            {
+                field[TypeInfo] = new JObject();
+                if (value == null) field.Remove(property);
+                else field[property] = JToken.Parse(value);
+            }
+
+            var handler = new RecordingHandler("{}");
+            using (var client = CreateClient(handler))
+            {
+                Assert.Null(CreateManager(client).CreateOrdersPlatformCustomUserField(field, out var error));
+                Assert.False(error.Status);
+                Assert.Contains("order_custom_field_type_info object", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, handler.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("http", "{\"status\":false,\"code\":406,\"messages\":{\"field\":[\"Duplicate name\"]}}")]
+        [InlineData("transport", "{}")]
+        [InlineData("json", "[]")]
+        public void PlatformCreateReturnsSdkErrorsWithoutRetrying(string failure, string payload)
+        {
+            var field = CreateField();
+            field[TypeInfo] = new JObject();
+            var handler = new RecordingHandler(payload,
+                failure == "http" ? (HttpStatusCode)406 : HttpStatusCode.OK, transportFailure: failure == "transport");
+            using (var client = CreateClient(handler))
+            {
+                Assert.Null(CreateManager(client).CreateOrdersPlatformCustomUserField(field, out var error));
+                Assert.False(error.Status);
+                if (failure == "http")
+                {
+                    Assert.Equal(406, error.Code);
+                    Assert.Equal("Duplicate name", Assert.Single(error.Messages["field"]));
+                }
+                else
+                {
+                    Assert.NotEmpty(error.Messages["Error"]);
+                }
+
+                AssertPlatformPost(handler);
+            }
+        }
+
+        [Theory]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void PlatformCreateKeepsEmptyAndNullResponses(string payload)
+        {
+            var field = CreateField();
+            field[TypeInfo] = new JObject();
+            var handler = new RecordingHandler(payload);
+            using (var client = CreateClient(handler))
+            {
+                Assert.Null(CreateManager(client).CreateOrdersPlatformCustomUserField(field, out var error));
+                Assert.Null(error);
+                AssertPlatformPost(handler);
+            }
+        }
+
+        private static void AssertPlatformPost(RecordingHandler handler, string apiKey = "fixture")
+        {
+            Assert.Equal(1, handler.RequestCount);
+            Assert.Equal(HttpMethod.Post, handler.Method);
+            Assert.Equal(PlatformCreatePath, handler.Uri.AbsolutePath);
+            Assert.Equal(string.Empty, handler.Uri.Fragment);
+            Assert.Equal("application/json", handler.MediaType);
+            Assert.Equal("utf-8", handler.Charset);
+            var query = HttpUtility.ParseQueryString(handler.Uri.Query);
+            Assert.Equal(string.IsNullOrEmpty(apiKey) ? 0 : 1, query.Count);
+            if (!string.IsNullOrEmpty(apiKey))
+                Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
         }
 
         private static JObject CreateField() => new JObject
