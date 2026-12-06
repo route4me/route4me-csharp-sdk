@@ -1,4 +1,4 @@
-name: Offline orders filter update checks
+name: Offline batch order mutation checks
 
 on:
   pull_request:
@@ -48,7 +48,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline filter update and order compatibility cases
+      - name: Run offline batch order mutation and compatibility cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.OrdersFilterUpdateTests'
@@ -57,7 +57,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 34) { throw 'Expected 34 passing orders filter update cases.' }
+          if ($passed.Count -ne 55) { throw 'Expected 55 passing batch order mutation cases.' }
           $expected = @{
             PreservesThePayloadResponseAndCallerOwnership = 3
             PreservesPublishedResponseFormsWithoutInferringSuccess = 5
@@ -70,6 +70,12 @@ jobs:
             MapsInvalidJsonToTheExistingErrorShape = 3
             ExistingV5OrderReadsKeepTheirRequests = 2
             ExistingLegacyOrderListKeepsItsTypedResponse = 1
+            BatchDeletionPreservesIdsInInputOrderAndTheCompleteResponse = 2
+            BatchDeletionReturnsStatusWithoutInferringSuccess = 5
+            BatchDeletionEncodesTheKeyOnceAndOmitsAbsentKeys = 3
+            BatchDeletionRequiresAtLeastOneOrderId = 2
+            BatchDeletionPreservesEmptyAndNullResponses = 3
+            BatchDeletionReportsFailuresThroughTheSdkErrorChannel = 6
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
