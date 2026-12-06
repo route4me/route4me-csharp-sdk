@@ -60,7 +60,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 56) { throw 'Expected 56 passing team user JSON cases.' }
+          if ($passed.Count -ne 66) { throw 'Expected 66 passing team user JSON cases.' }
           $expected = @{
             CreatesMemberUsingOnlySuppliedJsonAndKeepsTheCompleteResponse = 1
             CreateKeepsArrayAndEmptyResponseSemantics = 5
@@ -69,6 +69,11 @@ jobs:
             CreateKeepsStructuredServerValidationErrors = 1
             CreateReportsMalformedJson = 1
             ExistingTypedCreateKeepsValidationAndRequest = 1
+            BulkCreateSendsUsersAndConflictStrategyAsSupplied = 4
+            BulkCreateRetainsResponseRootWithoutInventingAnEnvelope = 3
+            BulkCreateRejectsNullBeforeAcquiringTransport = 1
+            BulkCreateKeepsStructuredServerErrorsAndDoesNotFallBack = 1
+            ExistingTypedBulkCreateKeepsValidationAndLegacyEndpoint = 1
             SendsJsonWithoutChangingCallerOwnershipAndPreservesTheFullMember = 3
             SendsTheFullIntegerIdAndLeavesRangeValidationToTheApi = 7
             EncodesConfiguredKeysOnceAndOmitsAbsentKeys = 4
