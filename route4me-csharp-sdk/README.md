@@ -2507,6 +2507,18 @@ For each of the four modes, use the corresponding `Type` and `Parameters` below 
 
 The method preserves the supplied arrays and integer values and leaves value validation to the API. `ReplaceExistingBreaks` is required: both `false` and `true` are sent explicitly. The returned `status` preserves the API's boolean result.
 
+### Read a depot job by ID
+
+`Route4MeManager.GetDepotJob` requests `GET https://apps.route4me.com/depots/api/v0.1/jobs/{jobId}` with the manager's API key in the query. Supply the unescaped job ID as text to preserve leading zeros. The response is an array, including when the request specifies a single ID. [Published depot job lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Depot%20API/get_job_by_id.bat)
+
+```csharp
+var jobs = route4Me.GetDepotJob(testDepotJobId, out var jobError);
+if (string.IsNullOrEmpty(jobError) && jobs != null)
+    Console.WriteLine($"Depot job records returned: {jobs.Count}");
+```
+
+The returned array preserves every record and field. An empty array stays empty, and JSON null or an empty response body returns null. Input, request and parsing failures set `jobError`.
+
 ### Run the route datatable configuration examples
 
 The console runner includes two parameterless configuration reads. Set the existing `actualApiKey` setting in `Route4MeSDKTest/appsettings.json`, then select one method in `Route4MeSDKTest/Program.cs`:
