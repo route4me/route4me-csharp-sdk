@@ -23,6 +23,86 @@ namespace Route4MeSdkV5UnitTest
         private const string Address = "Fixture address";
 
         [Fact]
+        public void RapidStreetHouseLookupReturnsAllRowsAndFields()
+        {
+            const string payload = "[{\"zipcode\":\"00601\",\"street_name\":\"Café Street 東\"," +
+                "\"metadata\":{\"date\":\"2030-01-02T03:04:05Z\",\"id\":9007199254740993," +
+                "\"amount\":0.1234567890123456789012345678,\"flags\":[false,null]}}," +
+                "{\"zipcode\":\"00601\",\"street_name\":\"Another street\"},null]";
+            using (var transport = new GeocodingTransport(payload))
+            {
+                var result = transport.Manager.GetRapidStreetsByZipcodeAndHouseNumber("00601", "17", out var error);
+
+                Assert.Empty(error);
+                Assert.True(JToken.DeepEquals(Parse(payload), result));
+                Assert.Equal(JTokenType.String, result[0]["metadata"]["date"].Type);
+                Assert.Equal(9007199254740993L, (long)result[0]["metadata"]["id"]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)result[0]["metadata"]["amount"]);
+                Assert.Equal(JTokenType.Null, result[2].Type);
+                AssertRapidStreetGet(transport, "/street_data/service/00601/17/");
+                Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("00601", "0017", "00601/0017", "fixture /?&=+# café")]
+        [InlineData("00601/other", "17/B ?#%", "00601%2Fother/17%2FB%20%3F%23%25", "%26%3D%23%2F+")]
+        [InlineData("00601-0017", " 17 東+ ", "00601-0017/%2017%20%E6%9D%B1%2B%20", null)]
+        [InlineData("%2E", "%2E%2E", "%252E/%252E%252E", "")]
+        public void RapidStreetHouseLookupEncodesEachSegmentAndOnlyTheKey(string zipCode, string houseNumber,
+            string expectedSegments, string apiKey)
+        {
+            using (var transport = new GeocodingTransport("[]", apiKey: apiKey))
+            {
+                Assert.Empty(transport.Manager.GetRapidStreetsByZipcodeAndHouseNumber(zipCode, houseNumber, out var error));
+                Assert.Empty(error);
+                AssertRapidStreetGet(transport, "/street_data/service/" + expectedSegments + "/", apiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData("..", "17", "ZIP code")]
+        [InlineData("00601", null, "house number")]
+        [InlineData("00601", "", "house number")]
+        [InlineData("00601", " \t", "house number")]
+        [InlineData("00601", ".", "house number")]
+        [InlineData("00601", "..", "house number")]
+        public void RapidStreetHouseLookupValidatesBothSegmentsBeforeTransport(string zipCode, string houseNumber,
+            string field)
+        {
+            using (var transport = new GeocodingTransport("[]"))
+            {
+                Assert.Null(transport.Manager.GetRapidStreetsByZipcodeAndHouseNumber(zipCode, houseNumber, out var error));
+                Assert.Equal("A Rapid Street " + field + " other than a dot segment is required.", error);
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("[]", null, "")]
+        [InlineData("null", null, "")]
+        [InlineData("", null, "")]
+        [InlineData("{\"message\":\"fixture-private-response\"}", "object",
+            "Rapid Street house lookup response was not a JSON array.")]
+        [InlineData("[{\"fixture-private-response\":]}", "malformed",
+            "Rapid Street house lookup response was not a JSON array.")]
+        [InlineData("fixture-private-response", "404", "Rapid Street house lookup request failed.")]
+        [InlineData("", "transport", "Rapid Street house lookup request failed.")]
+        public void RapidStreetHouseLookupDistinguishesAbsenceAndFailures(string payload, string failure, string expectedError)
+        {
+            using (var transport = new GeocodingTransport(payload, failure))
+            {
+                var result = transport.Manager.GetRapidStreetsByZipcodeAndHouseNumber("00601", "17", out var error);
+
+                Assert.Equal(expectedError, error);
+                if (payload == "[]") Assert.Empty(result);
+                else Assert.Null(result);
+                AssertRapidStreetGet(transport, "/street_data/service/00601/17/");
+            }
+        }
+
+        [Fact]
         public void RapidStreetZipLookupRetainsRowsOrderAndAllFields()
         {
             const string payload = "[{\"zipcode\":\"00601\",\"street_name\":\"Café Street 東\"," +
