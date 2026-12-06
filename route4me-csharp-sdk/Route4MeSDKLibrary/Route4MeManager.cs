@@ -44,8 +44,14 @@ namespace Route4MeSDK
     {
         #region Fields
 
+        private const string OaHost = "https://oa.route4me.com";
+        private const string OaActivityFeedPath = "/api/v1/feed";
+        private static readonly Lazy<HttpClient> OaActivityVisibilityClient = new Lazy<HttpClient>(() =>
+            HttpClientHolderManager.CreateHttpClient(OaHost, allowAutoRedirect: false));
+
         private readonly string _mApiKey;
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
+        private readonly HttpClient _oaActivityVisibilityClient;
         private bool _parseWithNewtonJson;
 
         #endregion
@@ -60,9 +66,16 @@ namespace Route4MeSDK
         }
 
         internal Route4MeManager(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder)
+            : this(apiKey, acquireHttpClientHolder, null)
+        {
+        }
+
+        internal Route4MeManager(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
+            HttpClient oaActivityVisibilityClient)
         {
             _mApiKey = apiKey;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
+            _oaActivityVisibilityClient = oaActivityVisibilityClient;
             _parseWithNewtonJson = false;
         }
 
@@ -2439,6 +2452,61 @@ namespace Route4MeSDK
                 CreateOaActivityFeedRequest(), out errorString);
         }
 
+        /// <summary>Requests that an OA activity feed event be hidden or shown.</summary>
+        /// <param name="eventId">The event ID, supplied without URL encoding.</param>
+        /// <param name="hidden">True to hide the event, or false to show it.</param>
+        /// <param name="errorString">An empty string on HTTP success or a fixed error description.</param>
+        /// <returns>The response text, including an empty response, or null on failure.</returns>
+        /// <remarks>A successful response acknowledges the request. This method makes no follow-up read.</remarks>
+        public string SetOaActivityFeedEventHidden(string eventId, bool hidden, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(eventId) || eventId == "." || eventId == "..")
+            {
+                errorString = "An OA activity feed event ID other than a dot segment is required.";
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                errorString = "A Route4Me API key is required.";
+                return null;
+            }
+
+            var request = CreateOaActivityFeedRequest();
+            request.ParametersCollection.Add("hide", hidden ? "true" : "false");
+            return CompleteAsyncRequest(() => SendOaActivityVisibilityRequestAsync(eventId, request), out errorString);
+        }
+
+        private async Task<Tuple<string, string>> SendOaActivityVisibilityRequestAsync(string eventId,
+            LegacyEncodedQueryParameters request)
+        {
+            try
+            {
+                var endpoint = OaHost + OaActivityFeedPath + "/event/" + Uri.EscapeDataString(eventId) +
+                    request.Serialize();
+                var client = _oaActivityVisibilityClient ?? OaActivityVisibilityClient.Value;
+
+                // OA applies the visibility change on GET. Use a client with redirects disabled.
+                using (var response = await client.GetAsync(endpoint).ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode)
+                        return Tuple.Create<string, string>(null, "OA activity visibility request failed (HTTP " +
+                            ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    return Tuple.Create(body, string.Empty);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<string, string>(null, "OA activity visibility request was canceled or timed out.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<string, string>(null, "OA activity visibility request failed.");
+            }
+        }
+
         /// <summary>Gets the Route4Me OA activity feed with optional filters and pagination.</summary>
         /// <param name="parameters">The filters to send, or null to use the API defaults.</param>
         /// <param name="errorString">An empty string on success, or a fixed error description.</param>
@@ -2467,7 +2535,7 @@ namespace Route4MeSDK
 
         private JObject ReadOaActivityFeed(string path, LegacyEncodedQueryParameters request, out string errorString)
         {
-            var endpoint = "https://oa.route4me.com/api/v1/feed" + path;
+            var endpoint = OaHost + OaActivityFeedPath + path;
             var json = GetStringResponseFromAPI(request, endpoint, HttpMethodType.Get, out var transportError);
             errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "OA activity feed request failed.";
             if (json == null || errorString.Length != 0) return null;
