@@ -71,7 +71,7 @@ namespace Route4MeSdkV5UnitTest
         }
 
         [Theory]
-        [InlineData("{\"results\":[\"fixture-private\", ]")]
+        [InlineData("{\"results\":[\"fixture-private\"],\"broken\":@}")]
         [InlineData("[\"fixture-private\"]")]
         [InlineData("\"fixture-private\"")]
         [InlineData("false")]
