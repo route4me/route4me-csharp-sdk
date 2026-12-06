@@ -895,6 +895,14 @@ if (error == null && destination != null)
 
 Pass the destination ID as `long` and the visit coordinates as `decimal`; zero and fractional values are preserved as JSON numbers. The method returns the complete destination `JObject`, retaining additional fields, nulls and date-like strings. Empty or JSON-null responses return null without inferring success; request or parsing failures return null and set `error`. This operation marks one stop visited. Bulk updates, clearing visited status and the separate `/mark_visited` operation are outside this example. Existing legacy methods retain their behavior.
 
+### Read the complete legacy route address
+
+`Route4MeManager.GetLegacyRouteAddress` sends a bodyless `GET https://api.route4me.com/api.v4/address.php` with the manager's API key, route ID and positive 64-bit destination ID. Omit `includeNotes` to leave the query flag unset, pass `true` for `notes=1`, or pass `false` for `notes=0`. The complete JSON object retains returned address fields, notes, manifest data and additional properties. [Java address request](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/RoutingManager.java#L128) and [Node notes option](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/addresses.js#L51)
+
+```csharp
+var address = route4Me.GetLegacyRouteAddress(testRouteId, testDestinationId, out var error, includeNotes: true);
+```
+
 ### Read a V5 route destination
 
 `Route4MeManagerV5.GetDestination` retrieves a destination by its numeric ID. It sends `GET /modules/api/v5.0/route-destinations/{Id}`. [Published schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json).
