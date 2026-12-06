@@ -6903,8 +6903,8 @@ namespace Route4MeSDK
 
         #region Facilities
 
-        /// <summary>Lists facilities with optional search and pagination.</summary>
-        /// <param name="options">Optional search text, page number and page size.</param>
+        /// <summary>Lists facilities with optional search, pagination, status filtering and sorting.</summary>
+        /// <param name="options">Optional search text, pagination, status and sort fields.</param>
         /// <param name="resultResponse">The error response when the request fails or JSON is invalid.</param>
         /// <returns>The complete facility collection, including its pagination information.</returns>
         public JObject GetFacilities(FacilityListOptions options, out ResultResponse resultResponse)
@@ -6917,6 +6917,13 @@ namespace Route4MeSDK
                     request.ParametersCollection.Add("page", options.Page.Value.ToString(CultureInfo.InvariantCulture));
                 if (options.PerPage.HasValue)
                     request.ParametersCollection.Add("per_page", options.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.Status.HasValue)
+                    request.ParametersCollection.Add("filters[status]", options.Status.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.OrderBy != null)
+                {
+                    foreach (var sort in options.OrderBy)
+                        request.ParametersCollection.Add($"order_by[{sort.Key}]", sort.Value);
+                }
             }
 
             var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.Facilities, HttpMethodType.Get,
