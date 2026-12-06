@@ -57,8 +57,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 79) { throw 'Expected 79 passing geocoding and Rapid Street cases.' }
+          if ($passed.Count -ne 97) { throw 'Expected 97 passing geocoding and Rapid Street cases.' }
           $expected = @{
+            RapidStreetHouseLookupReturnsAllRowsAndFields = 1
+            RapidStreetHouseLookupEncodesEachSegmentAndOnlyTheKey = 4
+            RapidStreetHouseLookupValidatesBothSegmentsBeforeTransport = 6
+            RapidStreetHouseLookupDistinguishesAbsenceAndFailures = 7
             RapidStreetZipLookupRetainsRowsOrderAndAllFields = 1
             RapidStreetZipLookupEncodesThePathSegmentAndApiKey = 4
             RapidStreetZipLookupRejectsEmptyInputsAndDotSegments = 6
