@@ -24,8 +24,11 @@ using AddressBookContact = Route4MeSDK.DataTypes.AddressBookContact;
 using AddressBookContactsResponse = Route4MeSDK.DataTypes.AddressBookContactsResponse;
 using DataObject = Route4MeSDK.DataTypes.DataObject;
 using DataObjectRoute = Route4MeSDK.DataTypes.DataObjectRoute;
+using JsonReaderOptions = System.Text.Json.JsonReaderOptions;
+using JsonTokenType = System.Text.Json.JsonTokenType;
 using RouteParameters = Route4MeSDK.DataTypes.RouteParameters;
 using StatusResponse = Route4MeSDK.DataTypes.StatusResponse;
+using Utf8JsonReader = System.Text.Json.Utf8JsonReader;
 
 namespace Route4MeSDK
 {
@@ -531,6 +534,127 @@ namespace Route4MeSDK
                 result = ShiftRouteDateTimeByTz(result);
 
             return result;
+        }
+
+        /// <summary>Updates a legacy route with explicit overrides for its approval and unlink flags.</summary>
+        /// <param name="routeParameters">The route query and body parameters.</param>
+        /// <param name="approvedForExecution">The JSON Boolean to send, or null to keep the typed request's behavior.</param>
+        /// <param name="unlinkFromMasterOptimization">The JSON Boolean to send, or null to keep the typed request's behavior.</param>
+        /// <param name="errorString">The error message when the request fails.</param>
+        /// <returns>The updated route, or null when unavailable.</returns>
+        public DataObjectRoute UpdateRouteWithFlags(RouteParametersQuery routeParameters, bool? approvedForExecution,
+            bool? unlinkFromMasterOptimization, out string errorString)
+        {
+            if (routeParameters == null)
+            {
+                errorString = "Route parameters are required.";
+                return null;
+            }
+
+            if (!approvedForExecution.HasValue && !unlinkFromMasterOptimization.HasValue)
+                return UpdateRoute(routeParameters, out errorString);
+
+            HttpContent content;
+            try
+            {
+                content = CreateLegacyRouteUpdateContent(routeParameters, approvedForExecution,
+                    unlinkFromMasterOptimization);
+            }
+            catch (Exception error) when (error is System.Text.Json.JsonException || error is JsonException)
+            {
+                errorString = "Unable to serialize the route update.";
+                return null;
+            }
+
+            using (content)
+            {
+                var result = GetJsonObjectFromAPI<DataObjectRoute>(routeParameters,
+                    R4MEInfrastructureSettings.RouteHost,
+                    HttpMethodType.Put,
+                    content,
+                    out errorString);
+
+                if (result != null && routeParameters.ShiftByTimeZone)
+                    result = ShiftRouteDateTimeByTz(result);
+
+                return result;
+            }
+        }
+
+        private static HttpContent CreateLegacyRouteUpdateContent(RouteParametersQuery routeParameters,
+            bool? approvedForExecution, bool? unlinkFromMasterOptimization)
+        {
+            const string approvalKey = "approved_for_execution";
+            const string unlinkKey = "unlink_from_master_optimization";
+            var serialized = Encoding.UTF8.GetBytes(R4MeUtils.SerializeObjectToJson(routeParameters));
+            var reader = new Utf8JsonReader(serialized, new JsonReaderOptions { MaxDepth = int.MaxValue });
+            var unchangedStart = 0;
+            var hasMembers = false;
+
+            // Copy the legacy JSON verbatim except for the requested top-level Boolean values.
+            using (var output = new MemoryStream())
+            {
+                while (reader.Read())
+                {
+                    if (reader.TokenType == JsonTokenType.EndObject && reader.CurrentDepth == 0)
+                    {
+                        var objectEnd = (int)reader.TokenStartIndex;
+                        output.Write(serialized, unchangedStart, objectEnd - unchangedStart);
+                        if (approvedForExecution.HasValue)
+                        {
+                            WriteRouteUpdateFlag(output, approvalKey, approvedForExecution.Value, hasMembers);
+                            hasMembers = true;
+                        }
+                        if (unlinkFromMasterOptimization.HasValue)
+                            WriteRouteUpdateFlag(output, unlinkKey, unlinkFromMasterOptimization.Value, hasMembers);
+
+                        output.Write(serialized, objectEnd, serialized.Length - objectEnd);
+                        var content = new ByteArrayContent(output.ToArray());
+                        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                        return content;
+                    }
+
+                    if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != 1)
+                        continue;
+
+                    hasMembers = true;
+                    bool? value;
+                    switch (reader.GetString())
+                    {
+                        case approvalKey:
+                            value = approvedForExecution;
+                            approvedForExecution = null;
+                            break;
+                        case unlinkKey:
+                            value = unlinkFromMasterOptimization;
+                            unlinkFromMasterOptimization = null;
+                            break;
+                        default:
+                            continue;
+                    }
+
+                    if (!value.HasValue)
+                        continue;
+
+                    if (!reader.Read() || (reader.TokenType != JsonTokenType.True && reader.TokenType != JsonTokenType.False))
+                        throw new System.Text.Json.JsonException("The serialized route flag is not a Boolean.");
+
+                    var valueStart = (int)reader.TokenStartIndex;
+                    output.Write(serialized, unchangedStart, valueStart - unchangedStart);
+                    var replacement = Encoding.UTF8.GetBytes(value.Value ? "true" : "false");
+                    output.Write(replacement, 0, replacement.Length);
+                    unchangedStart = (int)reader.BytesConsumed;
+                }
+            }
+
+            throw new System.Text.Json.JsonException("The serialized route is not a JSON object.");
+        }
+
+        private static void WriteRouteUpdateFlag(Stream output, string key, bool value, bool hasMembers)
+        {
+            var separator = hasMembers ? "," : "";
+            var fragment = Encoding.UTF8.GetBytes(separator + "\"" + key + "\":" + (value ? "true" : "false"));
+            output.Write(fragment, 0, fragment.Length);
         }
 
         /// <summary>Changes the name of a route through the legacy rename action.</summary>
