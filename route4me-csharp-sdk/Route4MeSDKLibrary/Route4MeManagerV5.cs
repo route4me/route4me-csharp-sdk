@@ -1965,6 +1965,23 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Creates multiple team members using the published bulk JSON request.</summary>
+        /// <param name="request">The request object containing a <c>users</c> array and optional <c>conflicts</c>
+        /// strategy (<c>fail</c>, <c>overwrite</c>, or <c>skip</c>). The API validates individual fields.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON response is invalid.</param>
+        /// <returns>The complete JSON response, or null on failure or an empty response.</returns>
+        public JToken BulkCreateTeamMembersRaw(JObject request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            return SendTeamMemberJson(request, R4MEInfrastructureSettingsV5.TeamUsers + "/bulk-insert",
+                HttpMethodType.Post, out resultResponse);
+        }
+
         /// <summary>
         ///     Removes a team member (sub-user) from the user's account.
         /// </summary>
