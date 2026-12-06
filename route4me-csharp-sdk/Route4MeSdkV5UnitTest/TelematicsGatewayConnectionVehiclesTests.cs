@@ -164,7 +164,7 @@ namespace Route4MeSdkV5UnitTest
                 this.failure = failure;
                 client = new HttpClient(this, disposeHandler: false);
                 Manager = new Route4MeManager("fixture-manager-key",
-                    _ => throw new InvalidOperationException("Unexpected SDK transport."), null, client);
+                    _ => throw new InvalidOperationException("Unexpected SDK transport."), null, null, client);
             }
 
             internal Route4MeManager Manager { get; }
