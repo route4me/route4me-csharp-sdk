@@ -908,6 +908,12 @@ var completeCustomData = new System.Collections.Generic.Dictionary<string, strin
 var saved = route4MeV5.ReplaceRouteCustomData(testRouteId, completeCustomData, out var error);
 ```
 
+To use the clearing form documented by the companion .NET SDK, call `ClearRouteCustomData` with the route ID and an explicit field name. This sends a single property with a JSON null value to the same endpoint and returns the complete response. [Published single-null clearing contract](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteCustomDataManagerV5.cs#L143)
+
+```csharp
+var receipt = route4MeV5.ClearRouteCustomData(testRouteId, testFieldName, out var clearError);
+```
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).
