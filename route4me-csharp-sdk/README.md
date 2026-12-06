@@ -1238,6 +1238,16 @@ if (error == null && connections != null)
 
 Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
 
+### Register a virtual telematics vendor account
+
+`Route4MeManager.RegisterVirtualTelematicsVendorAccount` registers the supplied positive member ID with the gateway. The published request uses a bodyless `GET https://production-api-telematics.route4me.com/api` with `Accept: text/html` and the manager's API key, `member_id` and `is_virtual=true` in the query. Call it only for the test-account member you intend to register. [Published request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/register_vendor_account.bat)
+
+```csharp
+var receipt = route4Me.RegisterVirtualTelematicsVendorAccount(testMemberId, out var error);
+```
+
+The complete JSON receipt can include a confidential `api_token`. Keep it out of console output and logs. An empty successful response returns null with an empty error string. Failures return a fixed error description. [Response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/Telematics/Telematics_register_vendor_account.json)
+
 ### Read vehicle tracking from the legacy telematics gateway
 
 `Route4MeManager.GetTelematicsGatewayVehicleTrack` follows the [official tracking request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/get_vehicle_tracking.bat): bodyless `GET https://production-api-telematics.route4me.com/api/info/vehicle/{vehicleId}/track`. Supply the gateway token from secure application configuration and an existing gateway vehicle ID. The only query parameter is `api_token`.
