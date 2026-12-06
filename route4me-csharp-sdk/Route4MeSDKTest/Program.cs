@@ -7,6 +7,11 @@ namespace Route4MeSDKTest
     {
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "legacy-telematics-register-member")
+            {
+                Environment.ExitCode = LegacyTelematicsRegistrationExample.Run(args);
+                return;
+            }
             if (args.Length > 0 && args[0] == "v5-route-reads")
             {
                 Environment.ExitCode = RouteReadExample.Run(args);

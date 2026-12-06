@@ -1183,6 +1183,19 @@ var facilityId = "0123456789ABCDEF0123456789ABCDEF"; // Replace with the test fa
 var facilities = route4MeV5.DeleteFacility(facilityId, out var error);
 ```
 
+### Register a legacy telematics member explicitly
+
+The runnable `legacy-telematics-register-member` command calls the existing `Route4MeManager.RegisterTelematicsMember` method. Both the [published Linux request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Telematics/register_member.sh) and [Windows request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Telematics/register_member.bat) use bodyless `GET https://api.route4me.com/api.v4/telematics/register.php` with `api_key` and `member_id`. Despite the GET verb, this is a registration operation: run it only for the test-account member you intend to register.
+
+Supply `ROUTE4ME_API_KEY` through your environment without putting its value in command history. From the repository root, pass your intended member ID explicitly:
+
+```powershell
+dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- legacy-telematics-register-member --help
+dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- legacy-telematics-register-member $memberId
+```
+
+The command accepts one positive integer within the existing SDK's `uint` range. Missing, malformed or extra arguments and an absent API key stop before any request. Exit codes are `0` for a response containing a nonempty token, `1` for request failure or an unusable response, and `2` for invalid configuration. Output contains only a fixed status message; it never prints the token, response object or raw SDK errors. The public SDK method, response model and default example selection remain unchanged.
+
 ### List production V5 telematics connections
 
 `Route4MeManagerV5.ListTelematicsConnections` uses the [documented production list endpoint](https://integrate.route4me.com/reference/list-telematics-connections), `GET /modules/api/v5.0/telematics/connections`, with optional pagination query values and no body.
