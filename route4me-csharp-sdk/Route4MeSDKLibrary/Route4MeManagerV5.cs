@@ -4578,6 +4578,96 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Gets the complete JSON receipt from the V5 fallback route datatable.</summary>
+        /// <param name="routeFilterParameters">The existing route filters and pagination parameters.</param>
+        /// <param name="resultResponse">The input, request or response parsing error, if any.</param>
+        /// <returns>The complete JSON value, including an object envelope or a bare array.
+        /// Empty or JSON-null responses return null.</returns>
+        /// <remarks>Uses the same filter body and fallback endpoint as
+        /// <see cref="GetRouteDataTableWithoutElasticSearch"/>. The manager's API key supplies authentication.
+        /// Date-like strings, numeric IDs and additional response fields are retained.
+        /// The request has a five-minute deadline and does not follow redirects or use cookies.
+        /// Errors do not include response bodies or exception details.</remarks>
+        public JToken GetRouteDataTableWithoutElasticSearchRaw(
+            RouteFilterParameters routeFilterParameters, out ResultResponse resultResponse)
+        {
+            if (routeFilterParameters == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("Route filter parameters are required."));
+                return null;
+            }
+
+            var response = Task.Run(() => ReadRouteFallbackReceiptAsync(routeFilterParameters))
+                .GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JToken, ResultResponse>> ReadRouteFallbackReceiptAsync(
+            RouteFilterParameters routeFilterParameters)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                if (routeFilterParameters.ParametersCollection != null)
+                    parameters.ParametersCollection.Add(routeFilterParameters.ParametersCollection);
+                parameters.ParametersCollection.Remove("api_key");
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+                var body = R4MeUtils.SerializeObjectToJson(routeFilterParameters);
+                var endpoint = R4MEInfrastructureSettingsV5.RoutesFallbackDatatable + parameters.Serialize();
+                var client = _routeExportClient ?? RouteExportClient.Value;
+                using (var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5)))
+                using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint))
+                {
+                    request.Content = new StringContent(body);
+                    request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                    using (var response = await client.SendAsync(request, deadline.Token).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            var status = (int)response.StatusCode;
+                            var error = BuildErrorResponse(new HttpRequestException(
+                                "Fallback route datatable request failed (HTTP " +
+                                status.ToString(CultureInfo.InvariantCulture) + ")."));
+                            error.Code = status;
+                            return Tuple.Create((JToken)null, error);
+                        }
+
+                        var json = response.Content == null ? null :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        if (string.IsNullOrWhiteSpace(json))
+                            return Tuple.Create<JToken, ResultResponse>(null, null);
+                        try
+                        {
+                            var receipt = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                            {
+                                DateParseHandling = DateParseHandling.None,
+                                FloatParseHandling = FloatParseHandling.Decimal
+                            });
+                            return Tuple.Create(receipt?.Type == JTokenType.Null ? null : receipt, (ResultResponse)null);
+                        }
+                        catch (JsonException)
+                        {
+                            return Tuple.Create((JToken)null, BuildErrorResponse(new JsonException(
+                                "Fallback route datatable response was not valid JSON.")));
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create((JToken)null, BuildErrorResponse(new TimeoutException(
+                    "Fallback route datatable request was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create((JToken)null, BuildErrorResponse(new HttpRequestException(
+                    "Fallback route datatable request failed.")));
+            }
+        }
+
         /// <summary>
         ///     Retrieves route datatable results from the ElasticSearch endpoint.
         /// </summary>
