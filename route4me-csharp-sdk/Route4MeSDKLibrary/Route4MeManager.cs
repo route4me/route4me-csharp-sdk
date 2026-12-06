@@ -40,7 +40,7 @@ namespace Route4MeSDK
     ///     to access any availaible functionality.
     ///     See examples Route4MeExamples.GenericExample(), Route4MeExamples.SingleDriverRoundTripGeneric()
     /// </summary>
-    public sealed class Route4MeManager
+    public sealed partial class Route4MeManager
     {
         #region Fields
 
