@@ -1878,6 +1878,59 @@ namespace Route4MeSDK
             return SendOrderCustomFieldCreation(field, endpoint, out resultResponse);
         }
 
+        /// <summary>Updates an order custom field by its integer ID.</summary>
+        /// <param name="orderCustomFieldId">The nonnegative V5 order custom field ID.</param>
+        /// <param name="changes">The label, type or type metadata to update. Omitted fields stay omitted in the request.</param>
+        /// <param name="resultResponse">The error response when validation, transport or response parsing fails.</param>
+        /// <returns>The complete update response, or null on failure or an empty or JSON-null response.</returns>
+        public JObject UpdateOrderCustomField(long orderCustomFieldId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (orderCustomFieldId < 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(orderCustomFieldId),
+                    "The order custom field ID must be nonnegative."));
+                return null;
+            }
+
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            foreach (var change in changes.Properties())
+            {
+                JTokenType expectedType;
+                switch (change.Name)
+                {
+                    case "order_custom_field_label":
+                    case "order_custom_field_type":
+                        expectedType = JTokenType.String;
+                        break;
+                    case "order_custom_field_type_info":
+                        expectedType = JTokenType.Object;
+                        break;
+                    default:
+                        resultResponse = BuildErrorResponse(new ArgumentException(
+                            "Only the order custom field label, type and type metadata can be updated.", nameof(changes)));
+                        return null;
+                }
+
+                if (change.Value.Type != expectedType && change.Value.Type != JTokenType.Null)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "The order custom field label and type must be strings or null, and type metadata must be an object or null.",
+                        nameof(changes)));
+                    return null;
+                }
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.OrderCustomFields + "/" +
+                orderCustomFieldId.ToString(CultureInfo.InvariantCulture);
+            var json = SendV5JsonBodyForText(changes, endpoint, HttpMethodType.Put, out resultResponse);
+            return ReadOrderCustomFieldResponse(json, ref resultResponse);
+        }
+
         private JObject SendOrderCustomFieldCreation(JObject field, string endpoint, out ResultResponse resultResponse)
         {
             var parameters = new GenericParameters();
