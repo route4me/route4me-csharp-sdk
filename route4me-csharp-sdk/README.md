@@ -2700,6 +2700,31 @@ The [device schema](https://github.com/route4me/route4me-json-schemas/blob/af8c1
 
 Responses retain additional JSON fields and literal date strings. Empty or JSON-null successful responses return null. Failures return null with a fixed error description, and the example prints only a completion message.
 
+#### Create Operational Assessment accounts explicitly
+
+The following `Route4MeManager` methods send caller-supplied JSON to `https://oa.route4me.com`, with the manager's API key in the query:
+
+| Method | POST path | Published request |
+| --- | --- | --- |
+| `CreateOaAdmin(account, out error)` | `/api/v1/user/admins` | [Administrator](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Route4Me%20OA/User/User_admin_create.bat) |
+| `CreateOaParticipant(account, out error)` | `/api/v1/user/participants` | [Participant](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Participants/User_participant_create.sh) |
+| `CreateOaParticipantTelematicsConnection(participantUserId, connection, out error)` | `/api/v1/user/participants/{participantUserId}/telematics-connection` | [Connection](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_create.sh) |
+| `CreateOaVendor(account, out error)` | `/api/v1/user/vendors` | [Vendor account](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_create.sh) |
+
+Supply a non-null `JObject` prepared by your application for the intended test-account operation. Fields are sent at the JSON root without a `payload` envelope, additional defaults or changes to the caller's object. Empty objects, omitted fields, explicit nulls, false values and zero values remain available for server validation. The [participant payload](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_participant_create_data.json) includes account fields and an integer `origin_r4m_member_id`; the [connection payload](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_participant_telematics_connection_create_data.json) includes connection settings. Pass an unescaped participant ID for the connection path; it does not overwrite any identifier supplied in the body.
+
+Invoke only the intended operation, using your own prepared payload without logging its contents:
+
+```csharp
+var receipt = manager.CreateOaParticipant(participantRequest, out var error);
+if (!string.IsNullOrEmpty(error))
+    Console.WriteLine("The creation request failed.");
+else if (receipt != null)
+    Console.WriteLine("A creation response was received.");
+```
+
+The complete response object, including `data`, optional `metadata` and additional fields, is returned without inferring success from individual fields. Responses can contain confidential account or connection information; keep them in authorized memory and do not log or print them. The existing OA transport retains normal TLS validation, disables cookies and redirects, uses a five-minute POST deadline and returns fixed errors. Empty or JSON-null successful bodies remain null. The separate `/participants/register` method and existing active-state operations are unchanged.
+
 #### Update Operational Assessment accounts
 
 These methods use the configured OA API key and send one JSON `PUT` request to `https://oa.route4me.com`:
