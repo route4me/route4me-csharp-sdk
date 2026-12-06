@@ -69,6 +69,28 @@ var authentication = route4Me.AuthenticateLegacyMemberJson(memberEmail, memberPa
 
 The full response can contain a session GUID, API key and member settings. Check the returned `status` before treating the member as authenticated. Keep the inputs and the response out of logs. An empty successful response returns null with an empty error string. [Response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/Members_authenticate_response.json)
 
+### Register a legacy member with JSON
+
+`Route4MeManager.RegisterLegacyMemberJson` sends `POST https://api.route4me.com/actions/register_action.php`, with the configured API key and the explicit plan in the query. The JSON field names follow the published Node client. Supply explicit terms and password-confirmation values and set `format` to the string `json`. [Published Node request](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/members.js#L419)
+
+```csharp
+var account = new Newtonsoft.Json.Linq.JObject
+{
+    ["strIndustry"] = industry,
+    ["strFirstName"] = firstName,
+    ["strLastName"] = lastName,
+    ["strEmail"] = email,
+    ["device_type"] = deviceType,
+    ["strPassword_1"] = password,
+    ["strPassword_2"] = passwordConfirmation,
+    ["chkTerms"] = termsDecision,
+    ["format"] = "json"
+};
+var registration = route4Me.RegisterLegacyMemberJson(plan, account, out var error);
+```
+
+The full response preserves `status`, the string `session_id` and additional fields. Check the returned status to determine whether signup succeeded. Keep the input and response out of logs. An empty successful response returns null with an empty error string. [Published response shape](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Members/new_account_registration_RESPONSE.json)
+
 ### Request expiry of one explicit legacy member session
 
 `Route4MeManager.ExpireMemberSession` implements the variant published in the [Linux](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/member_session_expire.sh) and [Windows](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Members/member_session_expire.bat) examples and [Go SDK](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/session_expiration.go): bodyless `GET https://api.route4me.com/datafeed/session/expire_session.php` with the configured API key, explicit `session_guid`, positive `user_id` and `format=json` in the query. Despite the GET verb, this requests a session-ending action. Invoke it only for the intended session in a test account:
