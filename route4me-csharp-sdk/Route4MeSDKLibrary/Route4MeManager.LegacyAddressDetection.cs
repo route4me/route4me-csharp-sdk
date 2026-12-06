@@ -73,15 +73,18 @@ namespace Route4MeSDK
         }
 
         private async Task<Tuple<JObject, string>> SubmitLegacyRouteMutationAsync(string endpoint,
-            LegacyEncodedQueryParameters query, JObject body, string label)
+            LegacyEncodedQueryParameters query, JObject body, string label, HttpMethod method = null)
         {
             try
             {
                 var client = _legacyRouteMutationClient ?? LegacyRouteMutationClient.Value;
-                using (var request = new HttpRequestMessage(HttpMethod.Put, endpoint + query.Serialize()))
+                using (var request = new HttpRequestMessage(method ?? HttpMethod.Put, endpoint + query.Serialize()))
                 {
-                    request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8);
-                    request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                    if (body != null)
+                    {
+                        request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8);
+                        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                    }
                     using (var response = await client.SendAsync(request).ConfigureAwait(false))
                     {
                         if (!response.IsSuccessStatusCode)
