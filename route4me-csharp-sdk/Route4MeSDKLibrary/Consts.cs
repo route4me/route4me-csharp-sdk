@@ -294,6 +294,7 @@
         public const string OrderGroupOptimizationProfileAssignment =
             MainHost + "/orders/aggregation/assign-optimization-profile";
         public const string AvoidanceZones = MainHost + "/avoidance";
+        public const string Territories = MainHost + "/territories";
 
         #endregion
     }
