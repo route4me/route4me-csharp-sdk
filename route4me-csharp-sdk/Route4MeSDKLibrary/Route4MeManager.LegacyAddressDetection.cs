@@ -12,16 +12,16 @@ namespace Route4MeSDK
 {
     public sealed partial class Route4MeManager
     {
-        private static readonly Lazy<HttpClient> LegacyAddressDetectionClient = new Lazy<HttpClient>(() =>
+        private static readonly Lazy<HttpClient> LegacyRouteMutationClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(new Uri(R4MEInfrastructureSettings.GetAddress)
                 .GetLeftPart(UriPartial.Authority), allowAutoRedirect: false, useCookies: false));
-        private readonly HttpClient _legacyAddressDetectionClient;
+        private readonly HttpClient _legacyRouteMutationClient;
 
         internal Route4MeManager(Func<string, HttpClientHolder> acquireHttpClientHolder,
-            HttpClient legacyAddressDetectionClient, string apiKey) : this(apiKey, acquireHttpClientHolder)
+            HttpClient legacyRouteMutationClient, string apiKey) : this(apiKey, acquireHttpClientHolder)
         {
-            _legacyAddressDetectionClient = legacyAddressDetectionClient ??
-                throw new ArgumentNullException(nameof(legacyAddressDetectionClient));
+            _legacyRouteMutationClient = legacyRouteMutationClient ??
+                throw new ArgumentNullException(nameof(legacyRouteMutationClient));
         }
 
         /// <summary>Sets the detected-visit flag on one route destination.</summary>
@@ -67,22 +67,20 @@ namespace Route4MeSDK
             var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
             query.ParametersCollection.Add("route_id", routeId);
             query.ParametersCollection.Add("route_destination_id", destinationId.ToString(CultureInfo.InvariantCulture));
-            return CompleteAsyncRequest(() => SubmitAddressDetectionFlagAsync(query, flag, value, operation),
-                out errorString);
+            var body = new JObject { [flag] = value };
+            return CompleteAsyncRequest(() => SubmitLegacyRouteMutationAsync(
+                R4MEInfrastructureSettings.GetAddress, query, body, "Detected address " + operation), out errorString);
         }
 
-        private async Task<Tuple<JObject, string>> SubmitAddressDetectionFlagAsync(
-            LegacyEncodedQueryParameters query, string flag, bool value, string operation)
+        private async Task<Tuple<JObject, string>> SubmitLegacyRouteMutationAsync(string endpoint,
+            LegacyEncodedQueryParameters query, JObject body, string label)
         {
-            var label = "Detected address " + operation;
             try
             {
-                var client = _legacyAddressDetectionClient ?? LegacyAddressDetectionClient.Value;
-                using (var request = new HttpRequestMessage(HttpMethod.Put,
-                    R4MEInfrastructureSettings.GetAddress + query.Serialize()))
+                var client = _legacyRouteMutationClient ?? LegacyRouteMutationClient.Value;
+                using (var request = new HttpRequestMessage(HttpMethod.Put, endpoint + query.Serialize()))
                 {
-                    var json = new JObject { [flag] = value };
-                    request.Content = new StringContent(json.ToString(Formatting.None), Encoding.UTF8);
+                    request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8);
                     request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                     using (var response = await client.SendAsync(request).ConfigureAwait(false))
                     {
