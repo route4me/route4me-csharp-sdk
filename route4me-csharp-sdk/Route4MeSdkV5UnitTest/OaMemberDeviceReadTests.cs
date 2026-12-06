@@ -9,6 +9,7 @@ using System.Web;
 using Newtonsoft.Json.Linq;
 using Route4MeSDK;
 using Route4MeSDK.QueryTypes;
+using Route4MeSDKLibrary;
 using Xunit;
 
 namespace Route4MeSdkV5UnitTest
