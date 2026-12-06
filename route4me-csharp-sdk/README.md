@@ -711,6 +711,32 @@ if (error == null && result?.Data != null)
 
 The `string[]` input is left unchanged. The returned `PlannedRouteStatusResponse.Data` contains the existing `RouteStatusResponse` model, including nullable coordinates and 64-bit Unix timestamps. A null input array returns an error before sending a request; empty arrays and individual ID values are sent for API validation. HTTP, transport and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
+### Submit an explicit legacy route geometry document
+
+The [published C SDK contract](https://github.com/route4me/route4me-c-sdk/blob/7a5a775371033ca70697de8db2f928d966cf4dde/include/route4me.h) defines three JSON POST requests to `https://api.route4me.com/api.v4/route.php`. Each sends the configured API key and explicit route ID in the query:
+
+| Method | Additional query fields |
+| --- | --- |
+| `GetRoutePathPointsViaPost` | `route_path_output=Points` |
+| `GetRouteCompressedPathPointsViaPost` | `route_path_output=Points`, `compress_path_points=true` |
+| `GetRouteDirectionsViaPost` | `directions=1` |
+
+These POST operations forward a caller-supplied route document and are **not guaranteed to be read-only**. Use an intended test-account route and document. Choose the required operation explicitly; the SDK does not generate route fields or infer a body from the route ID:
+
+```csharp
+var routeDocument = Newtonsoft.Json.Linq.JObject.Parse(
+    System.IO.File.ReadAllText(testRouteDocumentPath));
+var receipt = route4Me.GetRouteDirectionsViaPost(testRouteId, routeDocument, out var error);
+if (!string.IsNullOrEmpty(error))
+    Console.WriteLine("The route geometry POST request failed.");
+else if (receipt != null)
+    Console.WriteLine("A route geometry receipt was returned.");
+```
+
+The complete response object retains coordinate arrays, opaque encoded paths, directions and additional fields. Encoded paths are not decoded; date-like strings remain strings, and nested nulls, false values and numeric IDs are preserved. The supplied JSON object and its parent remain unchanged. A null document is rejected; an explicit empty object is forwarded for service validation.
+
+The [implementation of the published POST variants](https://github.com/route4me/route4me-c-sdk/blob/7a5a775371033ca70697de8db2f928d966cf4dde/src/route4me.c#L1541) distinguishes recomputation as PUT. Existing `GetRoute`, `GetRouteCompressedPathPoints` and `RecomputeRouteDirections` retain their requests and behavior. Each new POST uses a five-minute deadline covering response buffering, without redirects, cookies or application retries. Empty or JSON-null successful replies return null. Failures return fixed diagnostics; do not print route documents or response payloads.
+
 ### Find route insertion positions
 
 `Route4MeManagerV5.FindRouteInsertionPositions` sends the [documented synchronous lookup](https://integrate.route4me.com/reference/lookup-for-new-destination) to `POST /modules/api/v5.0/routes/lookup-for-new-destination`. It returns suggested insertion positions without changing routes. Use an API key and existing route from an account reserved for testing:
