@@ -5527,6 +5527,94 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Looks up scheduled route copies using the published schedule_uid request.</summary>
+        /// <param name="routeId">The route ID string, sent as supplied.</param>
+        /// <param name="scheduleUid">The schedule UID string, sent as schedule_uid.</param>
+        /// <param name="routeDate">The route date string, sent as supplied.</param>
+        /// <param name="resultResponse">The error response if the request fails.</param>
+        /// <returns>The original body bytes for HTTP 200, 201, 202 or 204, or null on failure.</returns>
+        public byte[] GetScheduledRouteCopiesByUid(string routeId, string scheduleUid, string routeDate,
+            out ResultResponse resultResponse)
+        {
+            if (routeId == null || scheduleUid == null || routeDate == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Supply route ID, schedule UID and route date as strings."));
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                resultResponse = BuildErrorResponse(new InvalidOperationException("A Route4Me API key is required."));
+                return null;
+            }
+
+            try
+            {
+                var result = Task.Run(() => GetScheduledRouteCopiesByUidAsync(routeId, scheduleUid, routeDate))
+                    .GetAwaiter().GetResult();
+                resultResponse = result.Item2;
+                return result.Item1;
+            }
+            catch (OperationCanceledException)
+            {
+                resultResponse = BuildErrorResponse(new TimeoutException(
+                    "Scheduled route copies by UID request was canceled or timed out."));
+                return null;
+            }
+            catch (Exception)
+            {
+                resultResponse = BuildErrorResponse(new HttpRequestException(
+                    "Scheduled route copies by UID request failed."));
+                return null;
+            }
+        }
+
+        private async Task<Tuple<byte[], ResultResponse>> GetScheduledRouteCopiesByUidAsync(string routeId,
+            string scheduleUid, string routeDate)
+        {
+            var query = new GenericParameters();
+            query.ParametersCollection.Add("api_key", _mApiKey);
+            var endpoint = R4MEInfrastructureSettingsV5.RouteScheduleCopies + query.Serialize();
+            var body = new JObject
+            {
+                ["route_id"] = routeId,
+                ["schedule_uid"] = scheduleUid,
+                ["route_date"] = routeDate
+            };
+            var client = _routeExportClient ?? RouteExportClient.Value;
+
+            using (var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5)))
+            using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint))
+            {
+                request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
+                using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                    deadline.Token).ConfigureAwait(false))
+                {
+                    switch (response.StatusCode)
+                    {
+                        case HttpStatusCode.OK:
+                        case HttpStatusCode.Created:
+                        case HttpStatusCode.Accepted:
+                        case HttpStatusCode.NoContent:
+                            break;
+                        default:
+                            var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+                            return Tuple.Create((byte[])null, BuildErrorResponse(new HttpRequestException(
+                                "Scheduled route copies by UID request failed (HTTP " + status + ").")));
+                    }
+
+                    if (response.Content == null) return Tuple.Create(Array.Empty<byte>(), (ResultResponse)null);
+
+                    using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                    using (var buffer = new MemoryStream())
+                    {
+                        await stream.CopyToAsync(buffer, 81920, deadline.Token).ConfigureAwait(false);
+                        return Tuple.Create(buffer.ToArray(), (ResultResponse)null);
+                    }
+                }
+            }
+        }
+
         #endregion
 
         #region Route Destinations
