@@ -119,6 +119,7 @@
         public const string LegacyWebApiRoutes = MainHostWeb + "/routes";
         public const string RouteBreaks = MainHost + "/route-breaks";
         public const string RouteDirections = Routes + "/{routeId}/directions";
+        internal const string RouteExport = MainHost + "/route-export/{routeId}/export";
         public const string RouteInsertionLookup = Routes + "/lookup-for-new-destination";
         public const string RouteCustomData = Routes + "/{routeId}/custom-data";
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
