@@ -868,6 +868,14 @@ else if (receipt != null)
 
 The full `JObject` retains the server's `deleted` Boolean and any additional fields, as established by the [published Go response](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/routing/routing.go). A false value remains false; HTTP success does not create or change a deletion result. Empty or JSON-null successful bodies return null. Invalid input, HTTP, transport and parsing failures return null with a fixed error description. The existing address-endpoint `RemoveRouteDestination`, bulk action and V5 deletion methods retain their separate contracts.
 
+### Read a legacy address through the WWW route endpoint
+
+`Route4MeManager.GetLegacyRouteAddressViaRoute` sends a bodyless `GET https://www.route4me.com/api.v4/route.php` with the manager's API key, route ID and positive 64-bit destination ID. It returns the original HTTP 2xx response bytes, including an empty array for an empty body. [Published C request](https://github.com/route4me/route4me-c-sdk/blob/21e3ba0d7b98a5d7c65fe40cc8313fc1b5607222/src/route4me.c#L364)
+
+```csharp
+var body = route4Me.GetLegacyRouteAddressViaRoute(testRouteId, testDestinationId, out var error);
+```
+
 ### Delete route destinations through the legacy bulk action
 
 This operation deletes destinations. Use only IDs from a test account that you intend to remove. `Route4MeManager.DeleteRouteDestinations` sends the [published POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/delete_route_destinations_action.sh) to `https://api.route4me.com/actions/route/delete_route_destination.php`:
