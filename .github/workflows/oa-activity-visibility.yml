@@ -1,4 +1,4 @@
-name: Offline OA activity visibility checks
+name: Offline OA activity visibility and depot checks
 
 on:
   pull_request:
@@ -7,8 +7,10 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/Activities/SetOaActivityVisibility.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/ReadOaDepots.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OaActivityVisibilityTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OaDepotReadTests.cs
       - .github/workflows/oa-activity-visibility.yml
   push:
     branches: [master]
@@ -17,8 +19,10 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/Activities/SetOaActivityVisibility.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/ReadOaDepots.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OaActivityVisibilityTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OaDepotReadTests.cs
       - .github/workflows/oa-activity-visibility.yml
 
 permissions:
@@ -54,3 +58,13 @@ jobs:
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
           if ($passed.Count -ne 21) { throw 'Expected 21 passing OA activity visibility cases.' }
+      - name: Run offline depot read cases
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.OaDepotReadTests'
+          $results = Join-Path $env:RUNNER_TEMP 'oa-depot-reads'
+          dotnet test $env:TEST_PROJECT --no-build --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
+          if ($passed.Count -ne 22) { throw 'Expected 22 passing OA depot read cases.' }
