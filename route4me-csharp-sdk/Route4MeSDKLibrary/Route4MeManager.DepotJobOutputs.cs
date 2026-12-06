@@ -15,6 +15,28 @@ namespace Route4MeSDK
     {
         private const string DepotJobViewPath = "/depots/api/v0.1/job/view/";
         private const string DepotJobDownloadPath = "/depots/api/v0.1/job/download/";
+        private const string DepotChannelPath = "/depots/api/v0.1/channel/";
+        private const string DepotDocumentationPath = "/depots/docs/";
+
+        /// <summary>Reads the public depot service channel information.</summary>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete channel object, or null when absent or the request failed.</returns>
+        /// <example><code>var channel = new Route4MeManager(null).GetDepotChannel(out var error);</code></example>
+        public JObject GetDepotChannel(out string errorString)
+        {
+            return CompleteAsyncRequest(() => ReadDepotOutputAsync(string.Empty, DepotChannelPath, "Depot channel",
+                ReadDepotJsonAsync<JObject>, "object"), out errorString);
+        }
+
+        /// <summary>Reads the public depot service Swagger documentation.</summary>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete Swagger object, or null when absent or the request failed.</returns>
+        /// <example><code>var swagger = new Route4MeManager(null).GetDepotDocumentation(out var error);</code></example>
+        public JObject GetDepotDocumentation(out string errorString)
+        {
+            return CompleteAsyncRequest(() => ReadDepotOutputAsync(string.Empty, DepotDocumentationPath,
+                "Depot documentation", ReadDepotJsonAsync<JObject>, "object"), out errorString);
+        }
 
         /// <summary>Reads the detailed view of a depot job, including locations and depots.</summary>
         /// <param name="jobId">The unescaped job ID, including any leading zeros.</param>
@@ -22,7 +44,7 @@ namespace Route4MeSDK
         /// <returns>The complete response array, or null when the response is absent or the request failed.</returns>
         public JArray ViewDepotJob(string jobId, out string errorString)
         {
-            return ReadDepotJobOutput<JArray>(jobId, DepotJobViewPath, "Depot job view", ReadDepotJobViewAsync,
+            return ReadDepotJobOutput<JArray>(jobId, DepotJobViewPath, "Depot job view", ReadDepotJsonAsync<JArray>,
                 out errorString);
         }
 
@@ -45,16 +67,16 @@ namespace Route4MeSDK
                 return null;
             }
 
-            return CompleteAsyncRequest(() => ReadDepotJobOutputAsync(jobId, path, operation, readResponse),
+            return CompleteAsyncRequest(() => ReadDepotOutputAsync(jobId, path, operation, readResponse, "array"),
                 out errorString);
         }
 
-        private async Task<Tuple<T, string>> ReadDepotJobOutputAsync<T>(string jobId, string path, string operation,
-            Func<HttpResponseMessage, Task<T>> readResponse) where T : class
+        private async Task<Tuple<T, string>> ReadDepotOutputAsync<T>(string pathSegment, string path, string operation,
+            Func<HttpResponseMessage, Task<T>> readResponse, string jsonShape) where T : class
         {
             try
             {
-                var endpoint = DepotJobHost + path + Uri.EscapeDataString(jobId);
+                var endpoint = DepotJobHost + path + Uri.EscapeDataString(pathSegment);
                 var client = _depotJobClientOverride ?? DepotJobClient.Value;
                 using (var request = new HttpRequestMessage(HttpMethod.Get, endpoint))
                 using (var response = await client.SendAsync(request).ConfigureAwait(false))
@@ -69,7 +91,7 @@ namespace Route4MeSDK
             }
             catch (JsonException)
             {
-                return Tuple.Create<T, string>(null, operation + " response was not a JSON array.");
+                return Tuple.Create<T, string>(null, operation + " response was not a JSON " + jsonShape + ".");
             }
             catch (OperationCanceledException)
             {
@@ -81,11 +103,11 @@ namespace Route4MeSDK
             }
         }
 
-        private static async Task<JArray> ReadDepotJobViewAsync(HttpResponseMessage response)
+        private static async Task<T> ReadDepotJsonAsync<T>(HttpResponseMessage response) where T : JToken
         {
             var json = response.Content == null ? string.Empty :
                 await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-            return JsonConvert.DeserializeObject<JArray>(json, new JsonSerializerSettings
+            return JsonConvert.DeserializeObject<T>(json, new JsonSerializerSettings
             {
                 DateParseHandling = DateParseHandling.None,
                 FloatParseHandling = FloatParseHandling.Decimal

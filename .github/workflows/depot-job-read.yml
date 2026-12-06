@@ -56,4 +56,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 44) { throw 'Expected 44 passing depot job read cases.' }
+          if ($passed.Count -ne 58) { throw 'Expected 58 passing depot read cases.' }
