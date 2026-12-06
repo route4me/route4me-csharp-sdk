@@ -7,6 +7,12 @@ namespace Route4MeSDKTest
     {
         static void Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "legacy-telematics-connections")
+            {
+                Environment.ExitCode = LegacyTelematicsConnectionsExample.Run();
+                return;
+            }
+
             var examples = new Route4MeExamples();
 
             // Available values for the variable executeOption:
