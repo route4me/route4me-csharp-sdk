@@ -1183,6 +1183,27 @@ if (string.IsNullOrEmpty(error) && users != null)
 
 An empty array is returned as an empty page. JSON null or an empty response body returns null. A failed request or malformed response returns null with an error.
 
+### List a page of V5 team users
+
+Use [the paginated team user endpoint](https://integrate.route4me.com/reference/list-users-paginated) to request one page with optional search, driver and optimization problem filters. The response retains the member rows in `items`, the reported `total` and the server's `error` array.
+
+```csharp
+var options = new Route4MeSDK.QueryTypes.V5.TeamMemberPageParameters
+{
+    Page = 1,
+    PerPage = 25,
+    DriversOnly = true
+};
+var page = route4MeV5.ListTeamMembersPaginated(options, out var error);
+if (error == null && page != null)
+{
+    var users = page["items"] as Newtonsoft.Json.Linq.JArray;
+    var total = page["total"];
+    Console.WriteLine($"Users in this page: {users?.Count ?? 0}");
+    Console.WriteLine($"Total reported by the API: {total}");
+}
+```
+
 ### Upload a V5 team file
 
 `Route4MeManagerV5.UploadTeamFile` sends the file bytes and tag in a multipart request. Use a test account, a test workbook and the tag for that upload in this [published Excel upload example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/UploadFIles/upload_excel_file.bat).
