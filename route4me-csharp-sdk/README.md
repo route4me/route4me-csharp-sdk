@@ -59,6 +59,16 @@ The [published request](https://github.com/route4me/route4me-net-core/blob/084c5
 
 These methods use the notes API's collection envelope. The existing `GetAllCustomNoteTypes` and `CreateCustomNoteType` methods continue to use `/modules/api/v5.0/custom-note-type` with their established contracts.
 
+### Authenticate a legacy member with JSON
+
+`Route4MeManager.AuthenticateLegacyMemberJson` sends the legacy JSON `POST https://api.route4me.com/actions/authenticate.php`. It sends the manager's API key in the query and `strEmail`, `strPassword` and `format: "json"` in the JSON body. [Node.js request](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/members.js#L363) and [Python request](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/members.py#L84)
+
+```csharp
+var authentication = route4Me.AuthenticateLegacyMemberJson(memberEmail, memberPassword, out var error);
+```
+
+The full response can contain a session GUID, API key and member settings. Check the returned `status` before treating the member as authenticated. Keep the inputs and the response out of logs. An empty successful response returns null with an empty error string. [Response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/Members_authenticate_response.json)
+
 ### Request expiry of one explicit legacy member session
 
 `Route4MeManager.ExpireMemberSession` implements the variant published in the [Linux](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/member_session_expire.sh) and [Windows](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Members/member_session_expire.bat) examples and [Go SDK](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/session_expiration.go): bodyless `GET https://api.route4me.com/datafeed/session/expire_session.php` with the configured API key, explicit `session_guid`, positive `user_id` and `format=json` in the query. Despite the GET verb, this requests a session-ending action. Invoke it only for the intended session in a test account:
