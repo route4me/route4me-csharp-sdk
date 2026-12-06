@@ -1,10 +1,11 @@
-name: Offline route custom data key tests
+name: Offline route custom data read tests
 
 on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteCustomDataKeysTests.cs
       - .github/workflows/route-custom-data-keys.yml
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteCustomDataKeysTests.cs
       - .github/workflows/route-custom-data-keys.yml
 
@@ -34,7 +36,7 @@ jobs:
           dotnet-version: 3.1.426
       - name: Restore the test project
         run: dotnet restore $env:TEST_PROJECT
-      - name: Run offline route custom data key cases
+      - name: Run offline route custom data read cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.RouteCustomDataKeysTests'
@@ -42,4 +44,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/route-custom-data-keys/results.trx" -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
-          if ($passed.Count -ne 8) { throw 'Expected eight passing route custom data key cases.' }
+          if ($passed.Count -ne 30) { throw 'Expected 30 passing route custom data read cases.' }
+          $expected = @{
+            RetrievesTheCompleteCustomDataObject = 2
+            CustomDataEncodesTheKeyOnceAndOmitsAbsentKeys = 3
+            InvalidCustomDataRouteIdsNeverReachTransport = 7
+            CustomDataPreservesEmptyAndNullResponses = 4
+            CustomDataFailuresUseTheExistingErrorShape = 6
+          }
+          foreach ($method in $expected.Keys) {
+            $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
+            if ($cases.Count -ne $expected[$method]) { throw "Missing passing cases for $suite.$method" }
+          }
