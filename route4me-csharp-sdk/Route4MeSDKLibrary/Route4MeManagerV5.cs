@@ -1551,6 +1551,34 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Order Group Optimization Profile Assignment
+
+        /// <summary>Assigns an optimization profile to a V5 order group.</summary>
+        /// <param name="groupId">The order group ID.</param>
+        /// <param name="optimizationProfileId">The optimization profile ID.</param>
+        /// <param name="resultResponse">The error response when input is invalid or the request fails.</param>
+        /// <returns>The complete response text, including JSON or plain text, or null on failure.</returns>
+        public string AssignOptimizationProfileToOrderGroup(string groupId, string optimizationProfileId,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(groupId) || string.IsNullOrWhiteSpace(optimizationProfileId))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "An order group ID and an optimization profile ID are required."));
+                return null;
+            }
+
+            var body = new JObject
+            {
+                ["group_id"] = groupId,
+                ["optimization_profile_id"] = optimizationProfileId
+            };
+            return SendV5JsonBodyForText(body, R4MEInfrastructureSettingsV5.OrderGroupOptimizationProfileAssignment,
+                HttpMethodType.Post, out resultResponse);
+        }
+
+        #endregion
+
         #region Archived Orders
 
         /// <summary>Lists archived orders using the V5 archive endpoint. This does not archive orders.</summary>
@@ -2242,14 +2270,7 @@ namespace Route4MeSDK
         private JToken SendTeamMemberJson(JObject body, string endpoint, HttpMethodType method,
             out ResultResponse resultResponse)
         {
-            var request = new GenericParameters();
-            if (!string.IsNullOrEmpty(_mApiKey))
-                request.ParametersCollection.Add("api_key", _mApiKey);
-
-            string json;
-            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
-                json = GetJsonObjectFromAPI<string>(request, endpoint, method,
-                    content, true, out resultResponse, patchMediaType: "application/json", useParameterApiKey: true);
+            var json = SendV5JsonBodyForText(body, endpoint, method, out resultResponse);
             if (json == null) return null;
 
             try
@@ -2265,6 +2286,17 @@ namespace Route4MeSDK
                 resultResponse = BuildErrorResponse(exception);
                 return null;
             }
+        }
+
+        private string SendV5JsonBodyForText(JObject body, string endpoint, HttpMethodType method,
+            out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                request.ParametersCollection.Add("api_key", _mApiKey);
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                return GetJsonObjectFromAPI<string>(request, endpoint, method,
+                    content, true, out resultResponse, patchMediaType: "application/json", useParameterApiKey: true);
         }
 
         /// <summary>
