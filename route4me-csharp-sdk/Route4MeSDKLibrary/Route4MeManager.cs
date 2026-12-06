@@ -2861,7 +2861,7 @@ namespace Route4MeSDK
             return response;
         }
 
-        private sealed class AddressBookRequestWithApiKey : GenericParameters
+        private sealed class LegacyEncodedQueryParameters : GenericParameters
         {
             [HttpQueryMemberAttribute(Name = "api_key", EmitDefaultValue = false)]
             public string ApiKey { get; set; }
@@ -2886,7 +2886,7 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var request = new AddressBookRequestWithApiKey
+            var request = new LegacyEncodedQueryParameters
             {
                 ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
             };
@@ -2932,7 +2932,7 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var request = new AddressBookRequestWithApiKey
+            var request = new LegacyEncodedQueryParameters
             {
                 ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
             };
@@ -5135,6 +5135,61 @@ namespace Route4MeSDK
         }
 
         #endregion
+
+        #endregion
+
+        #region Grouped Statistics
+
+        /// <summary>Gets grouped event counts from the Route4Me OA statistics API.</summary>
+        /// <param name="statistic">The event to count.</param>
+        /// <param name="fromTimestamp">The from_ts Unix timestamp in seconds.</param>
+        /// <param name="trimTimestamp">The trim_ts Unix timestamp in seconds.</param>
+        /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
+        /// <returns>The complete response with data rows, or null on failure or an empty or JSON-null response.</returns>
+        public JObject GetGroupedStatistics(GroupedStatistic statistic, long fromTimestamp, long trimTimestamp,
+            out string errorString)
+        {
+            string operation;
+            switch (statistic)
+            {
+                case GroupedStatistic.GpsTracksReceived: operation = "gps-track/received"; break;
+                case GroupedStatistic.AnalysisSessionsCreated: operation = "analysis-session/created"; break;
+                case GroupedStatistic.DepotsDetected: operation = "depot/detected"; break;
+                case GroupedStatistic.RoutesCreated: operation = "route/created"; break;
+                case GroupedStatistic.RouteDestinationsCreated: operation = "route-destination/created"; break;
+                case GroupedStatistic.StopsDetected: operation = "stop/detected"; break;
+                case GroupedStatistic.TelematicsConnectionsCreated: operation = "telematic-connection/created"; break;
+                default:
+                    errorString = "A supported grouped statistic is required.";
+                    return null;
+            }
+
+            var request = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            request.ParametersCollection.Add("from_ts", fromTimestamp.ToString(CultureInfo.InvariantCulture));
+            request.ParametersCollection.Add("trim_ts", trimTimestamp.ToString(CultureInfo.InvariantCulture));
+            var endpoint = "https://oa.route4me.com/api/v1/statistics/" + operation + "/count-grouped";
+
+            var json = GetStringResponseFromAPI(request, endpoint, HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Grouped statistics request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Grouped statistics response was not a JSON object.";
+                return null;
+            }
+        }
 
         #endregion
 
