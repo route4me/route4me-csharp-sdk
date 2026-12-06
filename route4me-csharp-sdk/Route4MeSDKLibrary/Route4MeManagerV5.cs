@@ -5984,6 +5984,109 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Recurring Schedule Definitions
+
+        /// <summary>Gets the collection of recurring schedule definitions.</summary>
+        /// <param name="resultResponse">The error response when the request or JSON is invalid.</param>
+        /// <returns>The complete schedule collection response.</returns>
+        public JObject GetSchedules(out ResultResponse resultResponse)
+        {
+            return SendScheduleDefinitionRequest(HttpMethod.Get, R4MEInfrastructureSettingsV5.RecurringSchedules,
+                null, null, out resultResponse);
+        }
+
+        /// <summary>Creates a recurring schedule definition from the supplied JSON object.</summary>
+        /// <param name="definition">The exact request object, including the schedule representation.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including any returned schedule definitions.</returns>
+        public JObject CreateSchedule(JObject definition, out ResultResponse resultResponse)
+        {
+            if (definition == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(definition)));
+                return null;
+            }
+
+            return SendScheduleDefinitionRequest(HttpMethod.Post, R4MEInfrastructureSettingsV5.RecurringSchedules,
+                definition, null, out resultResponse);
+        }
+
+        /// <summary>Deletes the recurring schedule definition for the supplied schedule UID.</summary>
+        /// <param name="scheduleUid">A nonempty schedule UID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the input, request or JSON is invalid.</param>
+        /// <param name="withRoutes">Pass true to also delete associated routes, or false to keep them.
+        /// Null omits the flag and uses the server's schedule-only default.</param>
+        /// <returns>The complete response object, or null for an empty, JSON-null or failed response.</returns>
+        public JObject DeleteSchedule(string scheduleUid, out ResultResponse resultResponse, bool? withRoutes = null)
+        {
+            if (string.IsNullOrWhiteSpace(scheduleUid) || scheduleUid == "." || scheduleUid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A schedule UID other than a dot segment is required.", nameof(scheduleUid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringSchedules + "/" + Uri.EscapeDataString(scheduleUid);
+            return SendScheduleDefinitionRequest(HttpMethod.Delete, endpoint, null, withRoutes, out resultResponse);
+        }
+
+        private JObject SendScheduleDefinitionRequest(HttpMethod method, string endpoint, JObject body,
+            bool? withRoutes, out ResultResponse resultResponse)
+        {
+            var reply = Task.Run(() => SendScheduleDefinitionRequestAsync(method, endpoint, body, withRoutes))
+                .GetAwaiter().GetResult();
+            resultResponse = reply.Item2;
+            return ReadV5JsonObject(reply.Item1, ref resultResponse);
+        }
+
+        private async Task<Tuple<string, ResultResponse>> SendScheduleDefinitionRequestAsync(HttpMethod method,
+            string endpoint, JObject body, bool? withRoutes)
+        {
+            const string requestName = "Recurring schedule definition request";
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                if (withRoutes.HasValue)
+                    parameters.ParametersCollection.Add("with_routes", withRoutes.Value ? "true" : "false");
+
+                var path = new Uri(endpoint + parameters.Serialize()).PathAndQuery;
+                var client = _routeExportClient ?? RouteExportClient.Value;
+                using (var content = body == null ? null :
+                    new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var request = method == HttpMethod.Post ? null : new HttpRequestMessage(method, path))
+                using (var response = await (request == null
+                    ? client.PostWithTimeoutAsync(path, content)
+                    : client.SendAsync(request)).ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+                        var error = BuildErrorResponse(new HttpRequestException(requestName + " failed (HTTP " + status + ")."));
+                        error.Code = (int)response.StatusCode;
+                        return Tuple.Create<string, ResultResponse>(null, error);
+                    }
+
+                    var json = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    return Tuple.Create<string, ResultResponse>(json, null);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<string, ResultResponse>(null, BuildErrorResponse(new TimeoutException(
+                    requestName + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<string, ResultResponse>(null, BuildErrorResponse(new HttpRequestException(
+                    requestName + " failed.")));
+            }
+        }
+
+        #endregion
+
         #region Recurring Schedule Lookup
 
         /// <summary>Gets a recurring schedule by its schedule UID.</summary>
