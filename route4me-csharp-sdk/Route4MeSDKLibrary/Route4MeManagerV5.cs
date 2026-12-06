@@ -2099,32 +2099,37 @@ namespace Route4MeSDK
                         return Tuple.Create(member, (ResultResponse)null);
                     }
 
-                    ResultResponse error;
-                    try
-                    {
-                        error = JsonConvert.DeserializeObject<ResultResponse>(body);
-                    }
-                    catch (JsonException)
-                    {
-                        error = null;
-                    }
-
-                    if (error?.Messages == null || error.Messages.Count == 0)
-                    {
-                        error = new ResultResponse
-                        {
-                            Messages = new Dictionary<string, string[]> { { "Response", new[] { body } } }
-                        };
-                    }
-                    if (error.Code == 0) error.Code = (int)response.StatusCode;
-                    error.Status = false;
-                    return Tuple.Create((JObject)null, error);
+                    return Tuple.Create((JObject)null, ReadV5WriteError(body, response.StatusCode));
                 }
             }
             catch (Exception exception)
             {
                 return Tuple.Create((JObject)null, BuildErrorResponse(exception));
             }
+        }
+
+        private static ResultResponse ReadV5WriteError(string body, HttpStatusCode statusCode)
+        {
+            ResultResponse error;
+            try
+            {
+                error = JsonConvert.DeserializeObject<ResultResponse>(body);
+            }
+            catch (JsonException)
+            {
+                error = null;
+            }
+
+            if (error?.Messages == null || error.Messages.Count == 0)
+            {
+                error = new ResultResponse
+                {
+                    Messages = new Dictionary<string, string[]> { { "Response", new[] { body } } }
+                };
+            }
+            if (error.Code == 0) error.Code = (int)statusCode;
+            error.Status = false;
+            return error;
         }
 
         /// <summary>
@@ -5271,6 +5276,61 @@ namespace Route4MeSDK
                 R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleId,
                 HttpMethodType.Delete,
                 out resultResponse);
+        }
+
+        /// <summary>Submits a bulk request to activate vehicles asynchronously.</summary>
+        /// <param name="vehicleIds">One or more vehicle IDs, each consisting of 32 hexadecimal characters.</param>
+        /// <param name="resultResponse">The error response when the activation request is invalid or fails.</param>
+        /// <returns>An HTTP 202 acceptance acknowledgment, or null on failure. Acceptance does not mean activation is complete.</returns>
+        public ResultResponse ActivateVehicles(string[] vehicleIds, out ResultResponse resultResponse)
+        {
+            if (vehicleIds == null || vehicleIds.Length == 0 || vehicleIds.Any(id =>
+                id == null || id.Length != 32 || !Guid.TryParseExact(id, "N", out _)))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Supply one or more vehicle IDs consisting of 32 hexadecimal characters.", nameof(vehicleIds)));
+                return null;
+            }
+
+            var body = new JObject { ["vehicle_ids"] = new JArray(vehicleIds) };
+            var response = Task.Run(() => ActivateVehiclesCoreAsync(body)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<ResultResponse, ResultResponse>> ActivateVehiclesCoreAsync(JObject body)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                var endpoint = R4MEInfrastructureSettingsV5.Vehicles + "/bulk/activate";
+                var uri = new Uri(endpoint + parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
+                    .ConfigureAwait(false))
+                {
+                    if (response.StatusCode == HttpStatusCode.Accepted)
+                        return Tuple.Create(new ResultResponse { Status = true, Code = 202 }, (ResultResponse)null);
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var error = BuildErrorResponse(new HttpRequestException("Expected HTTP 202 for vehicle activation."));
+                        error.Code = (int)response.StatusCode;
+                        return Tuple.Create((ResultResponse)null, error);
+                    }
+
+                    var bodyText = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    return Tuple.Create((ResultResponse)null, ReadV5WriteError(bodyText, response.StatusCode));
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((ResultResponse)null, BuildErrorResponse(exception));
+            }
         }
 
         /// <summary>Temporarily assigns a vehicle using a numeric member ID and Unix expiration seconds.</summary>
