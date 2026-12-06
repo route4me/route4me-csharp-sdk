@@ -5495,20 +5495,32 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region OA System Algorithms
+        #region OA System Algorithms and Vendors
 
         /// <summary>Lists the system algorithms available in Route4Me Operational Assessment.</summary>
         /// <param name="errorString">An empty string on success or an error description on failure.</param>
         /// <returns>The complete JSON response containing the algorithm list, or null when unavailable.</returns>
         public JObject GetOaSystemAlgorithms(out string errorString)
         {
+            return GetOaDirectoryResponse("https://oa.route4me.com/api/v1/algos/", "OA system algorithms", out errorString);
+        }
+
+        /// <summary>Lists vendors in Route4Me Operational Assessment using the manager's API key.</summary>
+        /// <param name="errorString">An empty string on success or an error description on failure.</param>
+        /// <returns>The complete JSON object containing the vendor array in data, or null when unavailable.</returns>
+        public JObject GetOaVendors(out string errorString)
+        {
+            return GetOaDirectoryResponse("https://oa.route4me.com/api/v1/vendors", "OA vendors", out errorString);
+        }
+
+        private JObject GetOaDirectoryResponse(string endpoint, string operation, out string errorString)
+        {
             var request = new LegacyEncodedQueryParameters
             {
                 ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
             };
-            var json = GetStringResponseFromAPI(request, "https://oa.route4me.com/api/v1/algos/",
-                HttpMethodType.Get, out var transportError);
-            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "OA system algorithms request failed.";
+            var json = GetStringResponseFromAPI(request, endpoint, HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : operation + " request failed.";
             if (json == null || errorString.Length != 0) return null;
 
             try
@@ -5521,7 +5533,7 @@ namespace Route4MeSDK
             }
             catch (JsonException)
             {
-                errorString = "OA system algorithms response was not a JSON object.";
+                errorString = operation + " response was not a JSON object.";
                 return null;
             }
         }
