@@ -7582,6 +7582,58 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Reads the published V5 device tracking history for an explicit vehicle ID.</summary>
+        /// <param name="vehicleId">The nonblank vehicle ID, encoded as one query value.</param>
+        /// <param name="resultResponse">A fixed error description for invalid input or request failure.</param>
+        /// <returns>The original bytes for a complete HTTP response, or null when none is available.</returns>
+        public byte[] GetDeviceTrackingHistory(string vehicleId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(vehicleId) || string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A vehicle ID and Route4Me API key are required."));
+                return null;
+            }
+
+            var result = Task.Run(() => GetDeviceTrackingHistoryAsync(vehicleId)).GetAwaiter().GetResult();
+            resultResponse = result.Item2;
+            return result.Item1;
+        }
+
+        private async Task<Tuple<byte[], ResultResponse>> GetDeviceTrackingHistoryAsync(string vehicleId)
+        {
+            try
+            {
+                var url = R4MEInfrastructureSettingsV5.MainHost + "/gps?api_key=" +
+                    Uri.EscapeDataString(_mApiKey) + "&format=json&vehicle_id=" + Uri.EscapeDataString(vehicleId);
+                var client = _routeExportClient ?? RouteExportClient.Value;
+                using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+                using (var response = await client.SendAsync(request).ConfigureAwait(false))
+                {
+                    var body = response.Content == null ? Array.Empty<byte>() :
+                        await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    if (response.StatusCode == HttpStatusCode.OK)
+                        return Tuple.Create(body, (ResultResponse)null);
+
+                    var status = (int)response.StatusCode;
+                    var error = BuildErrorResponse(new HttpRequestException("Device tracking history request failed (HTTP " +
+                        status.ToString(CultureInfo.InvariantCulture) + ")."));
+                    error.Code = status;
+                    return Tuple.Create(body, error);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create((byte[])null, BuildErrorResponse(new TimeoutException(
+                    "Device tracking history request was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create((byte[])null, BuildErrorResponse(new HttpRequestException(
+                    "Device tracking history request failed.")));
+            }
+        }
+
         /// <summary>Exports a member's tracking history in JSON format.</summary>
         /// <param name="memberId">The member ID, formatted as an invariant integer.</param>
         /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
