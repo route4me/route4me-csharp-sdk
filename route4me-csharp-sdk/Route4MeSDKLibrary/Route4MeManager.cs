@@ -5154,6 +5154,36 @@ namespace Route4MeSDK
                 return null;
             }
 
+            return ReadRapidStreetArray(R4MEInfrastructureSettings.RapidStreetZipcode, zipCode, null,
+                "Rapid Street ZIP", out errorString);
+        }
+
+        /// <summary>Lists Rapid Street records matching a ZIP code and house number.</summary>
+        /// <param name="zipCode">The unescaped ZIP code, including any leading zeros.</param>
+        /// <param name="houseNumber">The unescaped house number, including any leading zeros.</param>
+        /// <param name="errorString">An empty string on success, or a fixed input, request or parsing error.</param>
+        /// <returns>The complete JSON array, or null on failure, JSON null or an empty response.</returns>
+        public JArray GetRapidStreetsByZipcodeAndHouseNumber(string zipCode, string houseNumber, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(zipCode) || zipCode == "." || zipCode == "..")
+            {
+                errorString = "A Rapid Street ZIP code other than a dot segment is required.";
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(houseNumber) || houseNumber == "." || houseNumber == "..")
+            {
+                errorString = "A Rapid Street house number other than a dot segment is required.";
+                return null;
+            }
+
+            return ReadRapidStreetArray(R4MEInfrastructureSettings.RapidStreetService, zipCode, houseNumber,
+                "Rapid Street house lookup", out errorString);
+        }
+
+        private JArray ReadRapidStreetArray(string baseEndpoint, string zipCode, string houseNumber, string operation,
+            out string errorString)
+        {
             var parameters = new LegacyEncodedQueryParameters
             {
                 ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
@@ -5161,14 +5191,15 @@ namespace Route4MeSDK
             string json;
             try
             {
-                var endpoint = R4MEInfrastructureSettings.RapidStreetZipcode + "/" + Uri.EscapeDataString(zipCode) + "/";
+                var endpoint = baseEndpoint + "/" + Uri.EscapeDataString(zipCode) + "/";
+                if (houseNumber != null) endpoint += Uri.EscapeDataString(houseNumber) + "/";
                 json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out var transportError);
-                errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Rapid Street ZIP request failed.";
+                errorString = string.IsNullOrEmpty(transportError) ? string.Empty : operation + " request failed.";
                 if (json == null || errorString.Length != 0) return null;
             }
             catch (UriFormatException)
             {
-                errorString = "Rapid Street ZIP request failed.";
+                errorString = operation + " request failed.";
                 return null;
             }
 
@@ -5182,7 +5213,7 @@ namespace Route4MeSDK
             }
             catch (JsonException)
             {
-                errorString = "Rapid Street ZIP response was not a JSON array.";
+                errorString = operation + " response was not a JSON array.";
                 return null;
             }
         }

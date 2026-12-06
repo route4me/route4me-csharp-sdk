@@ -400,6 +400,18 @@ if (string.IsNullOrEmpty(zipError) && streets != null)
 
 An empty array stays empty. JSON null and an empty response body return null. Input, request and parsing failures set `zipError`.
 
+### Look up Rapid Street records by ZIP code and house number
+
+`GetRapidStreetsByZipcodeAndHouseNumber` returns the complete JSON array from `GET https://rapid.route4me.com/street_data/service/{zipCode}/{houseNumber}/`. Pass both values as text to preserve leading zeros. The SDK encodes them as separate path segments and sends the manager's API key in the query. [Published Rapid Street house lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Geocoding/get_street_addresses_zip_house_all.sh)
+
+```csharp
+var matches = route4Me.GetRapidStreetsByZipcodeAndHouseNumber("00601", "17", out var houseError);
+if (string.IsNullOrEmpty(houseError) && matches != null)
+    Console.WriteLine($"Matching street records: {matches.Count}");
+```
+
+An empty array stays empty. JSON null and an empty response body return null. Input, request and parsing failures set `houseError`.
+
 ### Run the legacy save-geocoded address example
 
 `Route4MeExamples.SaveGeocodedAddressesToDatabase` calls the existing legacy SDK method with an already available temporary optimization ID containing geocoded addresses. The [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/save_geocoded_addresses.sh) sends `POST /api/address_book/save_geocoded.php` with the API key in the query and a JSON string `optimization_problem_id` in the body, matching this SDK method.
@@ -2507,6 +2519,18 @@ For each of the four modes, use the corresponding `Type` and `Parameters` below 
 | After one hour of total elapsed time | `certain_number_of_total_elapsed_time` | `new long[] { 3600 }` |
 
 The method preserves the supplied arrays and integer values and leaves value validation to the API. `ReplaceExistingBreaks` is required: both `false` and `true` are sent explicitly. The returned `status` preserves the API's boolean result.
+
+### Read a depot job by ID
+
+`Route4MeManager.GetDepotJob` requests `GET https://apps.route4me.com/depots/api/v0.1/jobs/{jobId}` with the manager's API key in the query. Supply the unescaped job ID as text to preserve leading zeros. The response is an array, including when the request specifies a single ID. [Published depot job lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Depot%20API/get_job_by_id.bat)
+
+```csharp
+var jobs = route4Me.GetDepotJob(testDepotJobId, out var jobError);
+if (string.IsNullOrEmpty(jobError) && jobs != null)
+    Console.WriteLine($"Depot job records returned: {jobs.Count}");
+```
+
+The returned array preserves every record and field. An empty array stays empty, and JSON null or an empty response body returns null. Input, request and parsing failures set `jobError`.
 
 ### Run the route datatable configuration examples
 
