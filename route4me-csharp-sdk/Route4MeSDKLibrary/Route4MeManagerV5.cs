@@ -4313,6 +4313,43 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Gets the route destinations linked to an order.</summary>
+        /// <param name="orderUuid">The order UUID, encoded as one path segment.</param>
+        /// <param name="resultResponse">The error response when the UUID, request or response is invalid.</param>
+        /// <returns>The complete response object containing the items array, or null when unavailable.</returns>
+        public JObject GetDestinationsByOrder(string orderUuid, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(orderUuid) || orderUuid == "." || orderUuid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "An order UUID other than a dot segment is required.", nameof(orderUuid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RouteDestinations + "/order/" + Uri.EscapeDataString(orderUuid);
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            var json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Get, null, true,
+                out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Gets available destination columns and their saved display order.</summary>
         /// <param name="columnsConfiguratorKey">The saved configuration key.</param>
         /// <param name="resultResponse">The error response when the request fails.</param>
