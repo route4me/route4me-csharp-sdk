@@ -6856,28 +6856,74 @@ namespace Route4MeSDK
         /// <returns>The complete response object, including its results array, or null when absent.</returns>
         public JObject GetVehiclesByState(string state, out ResultResponse resultResponse)
         {
-            switch (state)
+            if (!IsVehicleListState(state))
             {
-                case "active":
-                case "all":
-                case "pending":
-                case "deleted":
-                    break;
-                default:
-                    resultResponse = BuildErrorResponse(new ArgumentException(
-                        "Select a vehicle state of active, all, pending or deleted.", nameof(state)));
-                    return null;
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Select a vehicle state of active, all, pending or deleted.", nameof(state)));
+                return null;
             }
 
             var query = new GenericParameters();
             if (!string.IsNullOrEmpty(_mApiKey)) query.ParametersCollection.Add("api_key", _mApiKey);
             query.ParametersCollection.Add("show", state);
-            var json = GetJsonObjectFromAPI<string>(query, R4MEInfrastructureSettingsV5.Vehicles,
+            return ReadVehicleList(query, R4MEInfrastructureSettingsV5.Vehicles, "Vehicle state", out resultResponse);
+        }
+
+        /// <summary>Reads a single page from the V5 vehicles pagination endpoint.</summary>
+        /// <param name="page">The requested page, or null to use the server default.</param>
+        /// <param name="perPage">The requested page size, or null to use the server default.</param>
+        /// <param name="resultResponse">The error response when the request or response is invalid.</param>
+        /// <param name="state">An optional scope of active, all, pending or deleted.</param>
+        /// <param name="searchQuery">An optional vehicle alias search.</param>
+        /// <param name="orderBy">Optional field and direction pairs in priority order.</param>
+        /// <returns>The complete page object, including the results array, or null on failure or absent body.</returns>
+        /// <example><code>var page = managerV5.GetPaginatedVehicles(1, 25, out var error, state: "active");</code></example>
+        public JObject GetPaginatedVehicles(ulong? page, ulong? perPage, out ResultResponse resultResponse,
+            string state = null, string searchQuery = null, IReadOnlyList<KeyValuePair<string, string>> orderBy = null)
+        {
+            if (!string.IsNullOrEmpty(state) && !IsVehicleListState(state))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Select a vehicle state of active, all, pending or deleted.", nameof(state)));
+                return null;
+            }
+
+            var query = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) query.ParametersCollection.Add("api_key", _mApiKey);
+            if (page.HasValue) query.ParametersCollection.Add("page", page.Value.ToString(CultureInfo.InvariantCulture));
+            if (perPage.HasValue)
+                query.ParametersCollection.Add("per_page", perPage.Value.ToString(CultureInfo.InvariantCulture));
+            if (!string.IsNullOrEmpty(state)) query.ParametersCollection.Add("show", state);
+            if (!string.IsNullOrEmpty(searchQuery)) query.ParametersCollection.Add("search_query", searchQuery);
+            if (orderBy != null)
+            {
+                for (var index = 0; index < orderBy.Count; index++)
+                {
+                    var order = orderBy[index];
+                    var key = "order_by[" + index.ToString(CultureInfo.InvariantCulture) + "]";
+                    query.ParametersCollection.Add(key + "[0]", order.Key ?? string.Empty);
+                    query.ParametersCollection.Add(key + "[1]", order.Value ?? string.Empty);
+                }
+            }
+
+            return ReadVehicleList(query, R4MEInfrastructureSettingsV5.Vehicles + "/paginate", "V5 vehicle page",
+                out resultResponse);
+        }
+
+        private static bool IsVehicleListState(string state)
+        {
+            return state == "active" || state == "all" || state == "pending" || state == "deleted";
+        }
+
+        private JObject ReadVehicleList(GenericParameters query, string endpoint, string operation,
+            out ResultResponse resultResponse)
+        {
+            var json = GetJsonObjectFromAPI<string>(query, endpoint,
                 HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
             if (resultResponse != null)
             {
                 var code = resultResponse.Code;
-                resultResponse = BuildErrorResponse(new HttpRequestException("Vehicle state request failed."));
+                resultResponse = BuildErrorResponse(new HttpRequestException(operation + " request failed."));
                 resultResponse.Code = code;
                 return null;
             }
@@ -6894,7 +6940,7 @@ namespace Route4MeSDK
             catch (JsonException)
             {
                 resultResponse = BuildErrorResponse(new JsonSerializationException(
-                    "Vehicle state response was not a JSON object."));
+                    operation + " response was not a JSON object."));
                 return null;
             }
         }

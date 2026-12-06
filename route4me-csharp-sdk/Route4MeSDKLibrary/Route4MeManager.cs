@@ -5511,6 +5511,46 @@ namespace Route4MeSDK
                 out errorString);
         }
 
+        /// <summary>Reads one page from the legacy modules vehicles endpoint.</summary>
+        /// <param name="page">The requested page, or null to use the server default.</param>
+        /// <param name="perPage">The requested page size, or null to use the server default.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete page object, including the vehicles and pagination metadata, or null on failure.</returns>
+        /// <example><code>var page = manager.GetPaginatedVehicles(1, 25, out var error);</code></example>
+        public JObject GetPaginatedVehicles(long? page, long? perPage, out string errorString)
+        {
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            query.ParametersCollection.Add("with_pagination", "true");
+            if (page.HasValue) query.ParametersCollection.Add("page", page.Value.ToString(CultureInfo.InvariantCulture));
+            if (perPage.HasValue)
+                query.ParametersCollection.Add("perPage", perPage.Value.ToString(CultureInfo.InvariantCulture));
+
+            var json = GetJsonObjectFromAPI<string>(query, R4MEInfrastructureSettings.Vehicle_V4, HttpMethodType.Get,
+                true, out errorString);
+            if (!string.IsNullOrEmpty(errorString))
+            {
+                errorString = "Legacy vehicle page request failed.";
+                return null;
+            }
+
+            try
+            {
+                var result = json == null ? null : JsonConvert.DeserializeObject<JObject>(json,
+                    new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                if (result == null) errorString = "Legacy vehicle page response was not a JSON object.";
+                return result;
+            }
+            catch (JsonException)
+            {
+                errorString = "Legacy vehicle page response was not a JSON object.";
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Returns a vehicle
         /// </summary>
