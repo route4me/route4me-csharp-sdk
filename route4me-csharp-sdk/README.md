@@ -1369,6 +1369,21 @@ if (string.IsNullOrEmpty(error) && response is Newtonsoft.Json.Linq.JArray drive
 
 The published shared output contains driver rows with `driver_id`, `driver_alias` and `driver_email`. This method returns the complete `JToken` without requiring that shape, preserving additional fields, mixed values and date-like strings. An empty body returns null; JSON null remains a JSON null token. Request or JSON parsing failures return null and set a fixed error description. No filters or pagination are added, and the existing legacy user and V5 team methods retain their contracts.
 
+### Edit one member through the legacy member endpoint
+
+`Route4MeManager.EditLegacyMember` sends `PUT https://www.route4me.com/api/member/view_users.php` with the manager's API key in the query. Supply the intended test member through `member_id` as a positive JSON integer or nonblank string, and include only the fields you want to change. Values are sent as supplied, including empty strings, zero, false and null for those fields. [Published Linux request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/edit_legacy_member.sh) and [Windows request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Members/edit_legacy_member.bat)
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["member_id"] = testMemberId,
+    ["member_phone"] = testPhone
+};
+var receipt = route4Me.EditLegacyMember(changes, out var error);
+```
+
+An HTTP 200 response returns the original body bytes, including an empty array for an empty body. Check the receipt according to your application's contract and handle it as confidential. Other statuses and request errors return null and set a fixed error description. [Published Go receipt handling](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/legacy_member.go)
+
 ### List users through the legacy member endpoint
 
 `Route4MeManager.GetMemberUsers` requests `GET /api/member/view_users.php` with the manager's API key and the server's default listing options. It returns the full JSON object, including the `results` array. [Published member user listing](https://route4me.github.io/route4me-api-docs/#members-sub-users)
