@@ -3042,6 +3042,73 @@ namespace Route4MeSDK
             return response != null ? response.Status ? 1 : 0 : 0;
         }
 
+        /// <summary>Marks or clears a route address as departed using the legacy PUT operation.</summary>
+        /// <param name="routeId">The ID of the route that contains the address.</param>
+        /// <param name="addressId">The route destination's address ID.</param>
+        /// <param name="memberId">The ID of the member whose departure is being recorded.</param>
+        /// <param name="isDeparted">True to mark the address as departed or false to clear the mark.</param>
+        /// <param name="errorString">An empty string on success or a credential-free error description.</param>
+        /// <returns>The complete JSON response, including status, or null when unavailable.</returns>
+        public JObject MarkAddressDepartedViaPut(string routeId, long addressId, long memberId, bool isDeparted,
+            out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || addressId <= 0 || memberId <= 0)
+            {
+                errorString = "A route ID and positive address and member IDs are required.";
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                errorString = "A Route4Me API key is required.";
+                return null;
+            }
+
+            return CompleteAsyncRequest(() => MarkAddressDepartedViaPutAsync(routeId, addressId, memberId, isDeparted),
+                out errorString);
+        }
+
+        private async Task<Tuple<JObject, string>> MarkAddressDepartedViaPutAsync(string routeId, long addressId,
+            long memberId, bool isDeparted)
+        {
+            try
+            {
+                var query = new GenericParameters();
+                query.ParametersCollection.Add("api_key", _mApiKey);
+                query.ParametersCollection.Add("route_id", routeId);
+                query.ParametersCollection.Add("address_id", addressId.ToString(CultureInfo.InvariantCulture));
+                query.ParametersCollection.Add("member_id", memberId.ToString(CultureInfo.InvariantCulture));
+                query.ParametersCollection.Add("is_departed", isDeparted ? "1" : "0");
+                var uri = new Uri(R4MEInfrastructureSettings.MarkAddressDeparted + query.Serialize());
+
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(HttpMethod.Put, uri.PathAndQuery))
+                using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode)
+                        return Tuple.Create((JObject)null, "Address departure request failed (HTTP " +
+                            ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                    var json = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var result = JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                    return Tuple.Create(result, string.Empty);
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create((JObject)null, "Address departure response was not a JSON object.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create((JObject)null, "Address departure request failed.");
+            }
+        }
+
         /// <summary>
         ///     The request parameters for an adress marking process as marked as departed.
         /// </summary>
