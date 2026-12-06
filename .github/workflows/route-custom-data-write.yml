@@ -55,7 +55,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 22) { throw 'Expected 22 passing route custom-data write cases.' }
+          if ($passed.Count -ne 40) { throw 'Expected 40 passing route custom-data write cases.' }
           $expected = @{
             SendsFlatStringMapToTheExactRoutePathAndKeepsTheCompleteSavedObject = 2
             SendsAnExplicitEmptyObjectForClearingTheMap = 1
@@ -66,6 +66,10 @@ jobs:
             ReportsInvalidSuccessJson = 2
             PreservesStructuredHttpErrors = 1
             LegacyUpdateKeepsItsDestinationPathQueryAndEnvelope = 1
+            ClearSendsOneExplicitNullFieldAndRetainsTheResponse = 2
+            ClearRequiresExplicitRouteFieldAndKey = 6
+            ClearKeepsEmptySuccessfulResponses = 3
+            ClearKeepsErrorsFixedAndDoesNotRepeatTheRequest = 7
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
