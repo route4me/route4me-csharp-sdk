@@ -120,6 +120,7 @@
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
         public const string RoutesDuplicate = MainHost + "/routes/duplicate";
         public const string RoutesMerge = MainHost + "/routes/merge";
+        public const string RoutesList = Routes + "/list";
         public const string RoutesPaginate = MainHost + "/routes/paginate";
         public const string RoutesFallbackPaginate = MainHost + "/routes/fallback/paginate";
         public const string RoutesFallbackDatatable = MainHost + "/routes/fallback/datatable";
