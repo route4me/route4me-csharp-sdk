@@ -1272,6 +1272,71 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Clustered Locations
+
+        /// <summary>Reads V5 address-book locations grouped into map clusters.</summary>
+        /// <param name="request">Optional location filters, nested clustering options and with_clusters.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete clusters and locations response or null on failure or an absent response.</returns>
+        public JObject GetLocationsClustering(JObject request, out ResultResponse resultResponse)
+        {
+            var reply = Task.Run(() => ReadLocationsClusteringAsync(request ?? new JObject()))
+                .GetAwaiter().GetResult();
+            resultResponse = reply.Item2;
+            return reply.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> ReadLocationsClusteringAsync(JObject body)
+        {
+            const string requestName = "Locations clustering request";
+            try
+            {
+                var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
+                var uri = new Uri(R4MEInfrastructureSettingsV5.ContactHost + "/locations/clustering" + query);
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
+                    .ConfigureAwait(false))
+                {
+                    if (response.StatusCode != HttpStatusCode.OK)
+                    {
+                        var code = (int)response.StatusCode;
+                        var error = BuildErrorResponse(new HttpRequestException(requestName + " failed (HTTP " +
+                            code.ToString(CultureInfo.InvariantCulture) + ")."));
+                        error.Code = code;
+                        return Tuple.Create<JObject, ResultResponse>(null, error);
+                    }
+
+                    var json = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var clusters = JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                    return Tuple.Create(clusters, (ResultResponse)null);
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new JsonSerializationException(
+                        "Locations clustering response was not a JSON object.")));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(requestName + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(requestName + " failed.")));
+            }
+        }
+
+        #endregion
+
         #region Member Configuration Settings
 
         /// <summary>Gets member configuration settings using this client's API key.</summary>
