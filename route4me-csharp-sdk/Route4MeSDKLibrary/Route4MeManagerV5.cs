@@ -7054,6 +7054,47 @@ namespace Route4MeSDK
             return GetFacilityTypeResponse<JObject>(endpoint, out resultResponse);
         }
 
+        /// <summary>Lists facility types through the /facilities/types compatibility endpoint.</summary>
+        /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
+        /// <returns>The complete object containing the types under data, or null when unavailable.</returns>
+        public JObject GetLegacyFacilityTypes(out ResultResponse resultResponse)
+        {
+            return GetLegacyFacilityTypeResponse(R4MEInfrastructureSettingsV5.LegacyFacilityTypes, out resultResponse);
+        }
+
+        /// <summary>Gets a facility type through the /facilities/types/{id} compatibility endpoint.</summary>
+        /// <param name="facilityTypeId">The non-negative facility_type_id to retrieve.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete facility type object, or null when unavailable.</returns>
+        public JObject GetLegacyFacilityType(long facilityTypeId, out ResultResponse resultResponse)
+        {
+            if (facilityTypeId < 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(facilityTypeId),
+                    "A non-negative facility type ID is required."));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.LegacyFacilityTypes + "/" +
+                facilityTypeId.ToString(CultureInfo.InvariantCulture);
+            return GetLegacyFacilityTypeResponse(endpoint, out resultResponse);
+        }
+
+        private JObject GetLegacyFacilityTypeResponse(string endpoint, out ResultResponse resultResponse)
+        {
+            var result = GetFacilityTypeResponse<JObject>(endpoint, out resultResponse);
+            if (resultResponse != null)
+            {
+                var code = resultResponse.Code;
+                var exitCode = resultResponse.ExitCode;
+                resultResponse = BuildErrorResponse(new HttpRequestException("Legacy facility type request failed."));
+                resultResponse.Code = code;
+                resultResponse.ExitCode = exitCode;
+            }
+
+            return result;
+        }
+
         private T GetFacilityTypeResponse<T>(string endpoint, out ResultResponse resultResponse) where T : class
         {
             var parameters = new GenericParameters();
