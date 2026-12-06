@@ -2508,6 +2508,22 @@ Use `nameof(Route4MeExamples.GetRouteDataTableFallbackConfig)` for the fallback 
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads its settings. Each selection reads one configuration without changing routes. The hosted check compiles the runner and exercises both SDK requests using synthetic HTTP responses; it does not run the configured account examples.
 
+### Send explicit flags in a legacy route update
+
+`Route4MeManager.UpdateRouteWithFlags` sends the typed route update to `PUT /api.v4/route.php`. Supply `true` or `false` to send that Boolean for the selected flag. Supply `null` to keep the corresponding `RouteParametersQuery` property's usual serialization.
+
+```csharp
+var manager = new Route4MeManager(testAccountApiKey);
+var request = new Route4MeSDK.QueryTypes.RouteParametersQuery { RouteId = testRouteId };
+var route = manager.UpdateRouteWithFlags(
+    request,
+    approvedForExecution: false,
+    unlinkFromMasterOptimization: null,
+    errorString: out var error);
+```
+
+This sends `"approved_for_execution": false` for the test route. An explicit `unlinkFromMasterOptimization: true` requests unlinking from the master optimization.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
@@ -24,8 +25,11 @@ using AddressBookContact = Route4MeSDK.DataTypes.AddressBookContact;
 using AddressBookContactsResponse = Route4MeSDK.DataTypes.AddressBookContactsResponse;
 using DataObject = Route4MeSDK.DataTypes.DataObject;
 using DataObjectRoute = Route4MeSDK.DataTypes.DataObjectRoute;
+using JsonReaderOptions = System.Text.Json.JsonReaderOptions;
+using JsonTokenType = System.Text.Json.JsonTokenType;
 using RouteParameters = Route4MeSDK.DataTypes.RouteParameters;
 using StatusResponse = Route4MeSDK.DataTypes.StatusResponse;
+using Utf8JsonReader = System.Text.Json.Utf8JsonReader;
 
 namespace Route4MeSDK
 {
@@ -49,7 +53,7 @@ namespace Route4MeSDK
         private const string OaDepotPath = "/api/v1/depot/";
         private static readonly Lazy<HttpClient> OaActivityVisibilityClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(OaHost, allowAutoRedirect: false));
-        private static readonly Lazy<HttpClient> OaDepotClient = new Lazy<HttpClient>(() =>
+        private static readonly Lazy<HttpClient> OaJsonReadClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(OaHost, allowAutoRedirect: false, useCookies: false));
 
         private readonly string _mApiKey;
@@ -534,6 +538,127 @@ namespace Route4MeSDK
                 result = ShiftRouteDateTimeByTz(result);
 
             return result;
+        }
+
+        /// <summary>Updates a legacy route with explicit overrides for its approval and unlink flags.</summary>
+        /// <param name="routeParameters">The route query and body parameters.</param>
+        /// <param name="approvedForExecution">The JSON Boolean to send, or null to keep the typed request's behavior.</param>
+        /// <param name="unlinkFromMasterOptimization">The JSON Boolean to send, or null to keep the typed request's behavior.</param>
+        /// <param name="errorString">The error message when the request fails.</param>
+        /// <returns>The updated route, or null when unavailable.</returns>
+        public DataObjectRoute UpdateRouteWithFlags(RouteParametersQuery routeParameters, bool? approvedForExecution,
+            bool? unlinkFromMasterOptimization, out string errorString)
+        {
+            if (routeParameters == null)
+            {
+                errorString = "Route parameters are required.";
+                return null;
+            }
+
+            if (!approvedForExecution.HasValue && !unlinkFromMasterOptimization.HasValue)
+                return UpdateRoute(routeParameters, out errorString);
+
+            HttpContent content;
+            try
+            {
+                content = CreateLegacyRouteUpdateContent(routeParameters, approvedForExecution,
+                    unlinkFromMasterOptimization);
+            }
+            catch (Exception error) when (error is System.Text.Json.JsonException || error is JsonException)
+            {
+                errorString = "Unable to serialize the route update.";
+                return null;
+            }
+
+            using (content)
+            {
+                var result = GetJsonObjectFromAPI<DataObjectRoute>(routeParameters,
+                    R4MEInfrastructureSettings.RouteHost,
+                    HttpMethodType.Put,
+                    content,
+                    out errorString);
+
+                if (result != null && routeParameters.ShiftByTimeZone)
+                    result = ShiftRouteDateTimeByTz(result);
+
+                return result;
+            }
+        }
+
+        private static HttpContent CreateLegacyRouteUpdateContent(RouteParametersQuery routeParameters,
+            bool? approvedForExecution, bool? unlinkFromMasterOptimization)
+        {
+            const string approvalKey = "approved_for_execution";
+            const string unlinkKey = "unlink_from_master_optimization";
+            var serialized = Encoding.UTF8.GetBytes(R4MeUtils.SerializeObjectToJson(routeParameters));
+            var reader = new Utf8JsonReader(serialized, new JsonReaderOptions { MaxDepth = int.MaxValue });
+            var unchangedStart = 0;
+            var hasMembers = false;
+
+            // Copy the legacy JSON verbatim except for the requested top-level Boolean values.
+            using (var output = new MemoryStream())
+            {
+                while (reader.Read())
+                {
+                    if (reader.TokenType == JsonTokenType.EndObject && reader.CurrentDepth == 0)
+                    {
+                        var objectEnd = (int)reader.TokenStartIndex;
+                        output.Write(serialized, unchangedStart, objectEnd - unchangedStart);
+                        if (approvedForExecution.HasValue)
+                        {
+                            WriteRouteUpdateFlag(output, approvalKey, approvedForExecution.Value, hasMembers);
+                            hasMembers = true;
+                        }
+                        if (unlinkFromMasterOptimization.HasValue)
+                            WriteRouteUpdateFlag(output, unlinkKey, unlinkFromMasterOptimization.Value, hasMembers);
+
+                        output.Write(serialized, objectEnd, serialized.Length - objectEnd);
+                        var content = new ByteArrayContent(output.ToArray());
+                        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                        return content;
+                    }
+
+                    if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != 1)
+                        continue;
+
+                    hasMembers = true;
+                    bool? value;
+                    switch (reader.GetString())
+                    {
+                        case approvalKey:
+                            value = approvedForExecution;
+                            approvedForExecution = null;
+                            break;
+                        case unlinkKey:
+                            value = unlinkFromMasterOptimization;
+                            unlinkFromMasterOptimization = null;
+                            break;
+                        default:
+                            continue;
+                    }
+
+                    if (!value.HasValue)
+                        continue;
+
+                    if (!reader.Read() || (reader.TokenType != JsonTokenType.True && reader.TokenType != JsonTokenType.False))
+                        throw new System.Text.Json.JsonException("The serialized route flag is not a Boolean.");
+
+                    var valueStart = (int)reader.TokenStartIndex;
+                    output.Write(serialized, unchangedStart, valueStart - unchangedStart);
+                    var replacement = Encoding.UTF8.GetBytes(value.Value ? "true" : "false");
+                    output.Write(replacement, 0, replacement.Length);
+                    unchangedStart = (int)reader.BytesConsumed;
+                }
+            }
+
+            throw new System.Text.Json.JsonException("The serialized route is not a JSON object.");
+        }
+
+        private static void WriteRouteUpdateFlag(Stream output, string key, bool value, bool hasMembers)
+        {
+            var separator = hasMembers ? "," : "";
+            var fragment = Encoding.UTF8.GetBytes(separator + "\"" + key + "\":" + (value ? "true" : "false"));
+            output.Write(fragment, 0, fragment.Length);
         }
 
         /// <summary>Changes the name of a route through the legacy rename action.</summary>
@@ -5971,7 +6096,7 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region OA System Algorithms and Vendors
+        #region OA System Algorithms, Vendors, Depots and Detected Routes
 
         /// <summary>Lists the system algorithms available in Route4Me Operational Assessment.</summary>
         /// <param name="errorString">An empty string on success or an error description on failure.</param>
@@ -6002,7 +6127,8 @@ namespace Route4MeSDK
             }
 
             var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
-            return ReadOaDepot(() => OaDepotPath + Uri.EscapeDataString(depotId), query, out errorString);
+            return ReadOaJsonResponse(() => OaDepotPath + Uri.EscapeDataString(depotId), query,
+                "OA depot", out errorString);
         }
 
         /// <summary>Lists depots for a member in Route4Me Operational Assessment.</summary>
@@ -6022,10 +6148,63 @@ namespace Route4MeSDK
             query.ParametersCollection.Add("member_id", memberId);
             if (algorithmId != null) query.ParametersCollection.Add("algo_id", algorithmId);
 
-            return ReadOaDepot(() => OaDepotPath, query, out errorString);
+            return ReadOaJsonResponse(() => OaDepotPath, query, "OA depot", out errorString);
         }
 
-        private JObject ReadOaDepot(Func<string> path, LegacyEncodedQueryParameters query, out string errorString)
+        /// <summary>Lists detected routes for an Operational Assessment member within the supplied bounds.</summary>
+        /// <param name="memberId">The member's numeric Route4Me ID.</param>
+        /// <param name="timestampFrom">The start timestamp, including zero when specified.</param>
+        /// <param name="timestampTo">The end timestamp, including zero when specified.</param>
+        /// <param name="errorString">An empty string on success or a credential-free error description.</param>
+        /// <returns>The complete JSON response with detected routes in data, or null when unavailable.</returns>
+        public JObject ListOaDetectedRoutes(BigInteger memberId, BigInteger timestampFrom, BigInteger timestampTo,
+            out string errorString)
+        {
+            return ReadOaDetectedRoutes(memberId, null, timestampFrom, timestampTo, out errorString);
+        }
+
+        /// <summary>Gets the detected-route data for a member and an internal route ID.</summary>
+        /// <param name="memberId">The member's numeric Route4Me ID.</param>
+        /// <param name="internalRouteId">The opaque internal route ID, encoded as one path segment.</param>
+        /// <param name="errorString">An empty string on success or a credential-free error description.</param>
+        /// <param name="timestampFrom">The optional start timestamp.</param>
+        /// <param name="timestampTo">The optional end timestamp.</param>
+        /// <returns>The complete JSON response, including the data array, or null when unavailable.</returns>
+        public JObject GetOaDetectedRoute(BigInteger memberId, string internalRouteId, out string errorString,
+            BigInteger? timestampFrom = null, BigInteger? timestampTo = null)
+        {
+            if (string.IsNullOrEmpty(internalRouteId) || internalRouteId == "." || internalRouteId == "..")
+            {
+                errorString = "An internal route ID other than a dot segment is required.";
+                return null;
+            }
+
+            return ReadOaDetectedRoutes(memberId, internalRouteId, timestampFrom, timestampTo, out errorString);
+        }
+
+        private JObject ReadOaDetectedRoutes(BigInteger memberId, string internalRouteId, BigInteger? timestampFrom,
+            BigInteger? timestampTo, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                errorString = "An Operational Assessment API key is required.";
+                return null;
+            }
+
+            var path = "/api/v1/audit/members/" + memberId.ToString(CultureInfo.InvariantCulture) + "/detected-routes";
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            if (timestampFrom.HasValue)
+                query.ParametersCollection.Add("timestamp_from", timestampFrom.Value.ToString(CultureInfo.InvariantCulture));
+            if (timestampTo.HasValue)
+                query.ParametersCollection.Add("timestamp_to", timestampTo.Value.ToString(CultureInfo.InvariantCulture));
+
+            return ReadOaJsonResponse(
+                () => internalRouteId == null ? path : path + "/" + Uri.EscapeDataString(internalRouteId),
+                query, "OA detected routes", out errorString);
+        }
+
+        private JObject ReadOaJsonResponse(Func<string> path, LegacyEncodedQueryParameters query, string operation,
+            out string errorString)
         {
             if (string.IsNullOrEmpty(_mApiKey))
             {
@@ -6033,22 +6212,22 @@ namespace Route4MeSDK
                 return null;
             }
 
-            return CompleteAsyncRequest(() => ReadOaDepotAsync(path, query), out errorString);
+            return CompleteAsyncRequest(() => ReadOaJsonResponseAsync(path, query, operation), out errorString);
         }
 
-        private async Task<Tuple<JObject, string>> ReadOaDepotAsync(Func<string> path,
-            LegacyEncodedQueryParameters query)
+        private async Task<Tuple<JObject, string>> ReadOaJsonResponseAsync(Func<string> path,
+            LegacyEncodedQueryParameters query, string operation)
         {
             try
             {
-                var client = _oaClientOverride ?? OaDepotClient.Value;
+                var client = _oaClientOverride ?? OaJsonReadClient.Value;
                 using (var request = new HttpRequestMessage(HttpMethod.Get, OaHost + path() + query.Serialize()))
                 {
                     request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                     using (var response = await client.SendAsync(request).ConfigureAwait(false))
                     {
                         if (!response.IsSuccessStatusCode)
-                            return Tuple.Create<JObject, string>(null, "OA depot request failed (HTTP " +
+                            return Tuple.Create<JObject, string>(null, operation + " request failed (HTTP " +
                                 ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
 
                         var body = response.Content == null ? string.Empty :
@@ -6064,15 +6243,15 @@ namespace Route4MeSDK
             }
             catch (JsonException)
             {
-                return Tuple.Create<JObject, string>(null, "OA depot response was not a JSON object.");
+                return Tuple.Create<JObject, string>(null, operation + " response was not a JSON object.");
             }
             catch (OperationCanceledException)
             {
-                return Tuple.Create<JObject, string>(null, "OA depot request was canceled or timed out.");
+                return Tuple.Create<JObject, string>(null, operation + " request was canceled or timed out.");
             }
             catch (Exception)
             {
-                return Tuple.Create<JObject, string>(null, "OA depot request failed.");
+                return Tuple.Create<JObject, string>(null, operation + " request failed.");
             }
         }
 
