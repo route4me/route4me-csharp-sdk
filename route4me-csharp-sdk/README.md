@@ -967,6 +967,16 @@ if (facilities?["data"] is Newtonsoft.Json.Linq.JArray rows)
         Console.WriteLine(facility["facility_alias"]);
 ```
 
+### Submit a bulk vehicle activation
+
+Pass the IDs of vehicles you intend to activate. The [bulk activation endpoint](https://integrate.route4me.com/reference/activate-vehicles) returns HTTP 202 when it accepts the request for asynchronous processing.
+
+```csharp
+var accepted = route4MeV5.ActivateVehicles(new[] { testVehicleId }, out var error);
+if (error == null && accepted?.Code == 202)
+    Console.WriteLine("Vehicle activation request accepted.");
+```
+
 ### Temporarily assign a vehicle to a member
 
 `Route4MeManagerV5.AssignVehicleToMember` sends the [current assignment request](https://integrate.route4me.com/reference/create-temporary-vehicle.md) to `POST /modules/api/v5.0/vehicles/assign`. This changes the vehicle's member assignment. Use a test account with an existing test vehicle and member, and choose the intended expiration time in Unix seconds:
