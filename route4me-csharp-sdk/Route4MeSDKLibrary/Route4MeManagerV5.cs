@@ -3310,6 +3310,44 @@ namespace Route4MeSDK
                 parseWithNewtonJson: true);
         }
 
+        /// <summary>Gets the custom data stored on one route.</summary>
+        /// <param name="routeId">The route's 32-character hexadecimal ID.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete custom data object, or null on failure or an empty or JSON-null response.</returns>
+        /// <example><code>var customData = manager.GetRouteCustomData(routeId, out var error);</code></example>
+        public JObject GetRouteCustomData(string routeId, out ResultResponse resultResponse)
+        {
+            if (routeId == null || routeId.Length != 32 || !Guid.TryParseExact(routeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal route ID is required.", nameof(routeId)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.RouteCustomData.Replace("{routeId}", routeId);
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            var json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Get, null, true,
+                out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Sets the specified routes to planned status.</summary>
         /// <param name="routeIds">Route IDs to include in the JSON body. The array is not modified.</param>
         /// <param name="resultResponse">The error response when the array is null or the request fails.</param>
