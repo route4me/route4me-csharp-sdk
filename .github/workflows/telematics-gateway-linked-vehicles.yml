@@ -51,13 +51,18 @@ jobs:
           dotnet-version: 3.1.426
       - name: Compile the example runner
         run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
-      - name: Run offline telematics gateway linked vehicle cases
+      - name: Build the .NET Standard SDK
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --configuration Release --framework netstandard2.0
+      - name: Run offline linked vehicle and depot transport cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.TelematicsGatewayConnectionVehiclesTests'
+          $depotSuite = 'Route4MeSdkV5UnitTest.DepotJobReadTests'
           $results = Join-Path $env:RUNNER_TEMP 'telematics-gateway-linked-vehicles'
-          dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
+          dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite|FullyQualifiedName~$depotSuite" --results-directory $results --logger 'trx;LogFileName=results.trx'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
           if ($passed.Count -ne 20) { throw 'Expected 20 passing telematics gateway linked vehicle cases.' }
+          $depotPassed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$depotSuite.") })
+          if ($depotPassed.Count -eq 0) { throw 'Expected passing depot transport cases.' }
