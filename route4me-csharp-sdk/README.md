@@ -352,6 +352,18 @@ if (string.IsNullOrEmpty(error) && preview?["sample_csv_data"] is Newtonsoft.Jso
 
 The complete `JObject` preserves the [published preview response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/preview_file_response_sample.json): `csv_header`, `sample_csv_data`, `sample_parsed_data`, `address_count` and any additional fields. Date-like strings remain strings. JSON null or an empty body returns null with an empty error string; failures return null with a fixed error description. This method does not read a local file or submit an upload or geocoding request.
 
+### Geocode one address with detailed results
+
+`Route4MeManager.GeocodeAddressDetailed` follows the [published single-address lookup](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/geocoding/GeocodingManager.java#L105): `GET https://api.route4me.com/api/address.php`, with encoded `api_key` and singular `address`, plus `format=json` and `detailed=true`. Use a test account and an address you intend to geocode:
+
+```csharp
+var matches = route4Me.GeocodeAddressDetailed(testAddress, out var error);
+if (string.IsNullOrEmpty(error) && matches != null)
+    Console.WriteLine($"Geocoding matches returned: {matches.Count}");
+```
+
+The returned `JArray` preserves every result and additional fields, including the [published row fields](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/Geocodings.java): `key`, `name`, `bbox`, `lat`, `lng`, `confidence`, `type`, `postalCode`, `countryRegion`, `coordinates`, `curbside_coordinates` and `rooftop_coordinates`. Date-like strings, nulls and zero values retain their meanings. Empty arrays stay empty; JSON null or an empty body returns null with an empty error string. Missing address text, request failures and malformed JSON return null with a fixed error description. Avoid printing addresses, coordinates, credentials or raw responses. Existing `Geocoding`, `BatchGeocoding` and file-geocoding methods keep their own endpoints and behavior.
+
 ### Geocode a legacy uploaded file
 
 `Route4MeManager.GeocodeUploadedFile` sends the [published bodyless POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file_geocoding.sh) to `/actions/upload/csv-xls-geocode.php`, with only the manager's `api_key` and the case-sensitive `strUploadID` query field. Supply an existing upload from a test account that you intend to geocode:
@@ -412,6 +424,18 @@ Route4Me permits any paying subscriber to interact with every part of its system
 The API is RESTful, which means that it’s web based and can be accessed by other programs and machines
 The API/SDK should be used to automate the route planning process, or to generate many routes with minimal manual intervention
 
+
+### Detect stops from a trace
+
+`Route4MeManager.DetectStops` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Stops/Stops_detect_stops.sh) to the Route4Me OA stop-detection endpoint. Use a synthetic trace in a test account following the [public request example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Stops/Stops_detect_stops_data.json).
+
+```csharp
+var result = route4Me.DetectStops(testDetectionOptions, out var error);
+if (string.IsNullOrEmpty(error) && result?["stops"] is Newtonsoft.Json.Linq.JArray stops)
+    Console.WriteLine($"Detected stops returned: {stops.Count}");
+```
+
+The SDK sends the trace and any supplied settings, such as `vehicle_median_int` and `max_distance`, as written. The API validates the request. The full result preserves the returned points, timestamps, stop durations, and additional values. Request failures populate `error`. Empty or JSON-null responses return null.
 
 ### Do optimized routes automatically appear inside my Route4Me account?
 Every Route4Me SDK instance needs a unique API key. The API key can be retrieved inside your Route4Me.com account, inside the Settings tab called API. When a route is planned, it appears inside the corresponding Route4Me account. Because Route4Me web and mobile accounts are synchronized, the routes will appear in both environments at the same time.
@@ -604,6 +628,20 @@ if (error == null && result != null)
 ```
 
 The complete `JObject` preserves the returned `status`, optional status metadata and additional fields. A returned false status stays false. Empty or JSON-null responses return null without a synthesized success value; invalid route IDs and request or parsing failures set `error`.
+
+### Delete a route's schedule items
+
+`Route4MeManagerV5.DeleteRouteScheduleItems` sends the [published bodyless DELETE](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/delete_route_schedule_items.sh) to `/modules/api/v5.0/recurring-routes/route-schedules/{routeId}/items`. Select an existing route in a test account whose schedule items you intend to delete:
+
+```csharp
+var response = route4MeV5.DeleteRouteScheduleItems(testRouteId, out var error);
+if (error == null && response != null)
+    Console.WriteLine("The API returned a schedule-items deletion response.");
+```
+
+The route ID is encoded as one path segment. The request sends only the manager's API key as a query value and no payload bytes. The full `JObject` preserves either the [published schema's `data` array envelope](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/recurring-routes.json) or the [sibling SDK's status object](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs#L469), including additional fields and explicit false or null values. Inspect that response to determine the API's reported outcome; the SDK does not infer success from an empty body. Empty or JSON-null responses return null without an error. Invalid IDs, request failures and malformed JSON return null and set `error`.
+
+`DeleteRouteSchedule` continues to call the separate assignment-deletion path without `/items`.
 
 ### Preview a route's recurring schedule
 
