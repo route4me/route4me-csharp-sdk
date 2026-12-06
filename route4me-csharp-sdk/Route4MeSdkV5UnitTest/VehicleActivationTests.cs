@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Route4MeSDK;
 using Route4MeSDKLibrary;
@@ -19,6 +20,141 @@ namespace Route4MeSdkV5UnitTest
         private const string FirstId = "B97C3EEE6997A58B70C06E60EA0E5CF9";
         private const string SecondId = "abcd1234abcd1234abcd1234abcd1234";
         private const string ActivationPath = "/modules/api/v5.0/vehicles/bulk/activate";
+        private const string SyncPath = "/modules/api/v5.0/vehicles/sync/pending";
+
+        [Theory]
+        [InlineData("external_telematics_vehicle_ids", false)]
+        [InlineData("external_telematics_vehicle_id", true)]
+        public void SyncSendsThePublishedVehicleBodyAndPreservesTheCompleteReply(string externalIdField, bool stringContent)
+        {
+            const string apiKey = "fixture+literal%20&key#";
+            var vehicle = new JObject
+            {
+                ["vehicle_alias"] = "Example telematics vehicle 東",
+                ["r4m_telematics_gateway_connection_id"] = 9007199254740993L,
+                ["r4m_telematics_gateway_vehicle_id"] = 2,
+                [externalIdField] = 3
+            };
+            var original = vehicle.ToString(Formatting.None);
+            const string payload = "{\"vehicle_id\":\"fixture-created\",\"vehicle_alias\":\"Example telematics vehicle 東\"," +
+                "\"r4m_telematics_gateway_connection_id\":9007199254740993,\"update_timestamp\":\"2030-01-02T03:04:05Z\"," +
+                "\"additional\":{\"amount\":0.1234567890123456789012345678,\"tags\":[false,null]}}";
+            using (var transport = new ActivationTransport(200, payload, stringContent, apiKey))
+            {
+                var result = transport.Manager.SyncPendingTelematicsData(vehicle, out var error);
+
+                Assert.Null(error);
+                Assert.Equal("fixture-created", (string)result["vehicle_id"]);
+                Assert.Equal("Example telematics vehicle 東", (string)result["vehicle_alias"]);
+                Assert.Equal(9007199254740993L, (long)result["r4m_telematics_gateway_connection_id"]);
+                Assert.Equal(JTokenType.String, result["update_timestamp"].Type);
+                Assert.Equal("2030-01-02T03:04:05Z", (string)result["update_timestamp"]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)result["additional"]["amount"]);
+                Assert.True(JToken.DeepEquals(JArray.Parse("[false,null]"), result["additional"]["tags"]));
+                Assert.Equal(original, vehicle.ToString(Formatting.None));
+                AssertSyncRequest(transport, original, apiKey);
+                if (transport.ResponseStream != null) Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Fact]
+        public void SyncKeepsOptionalVehicleFieldsAndExplicitNulls()
+        {
+            var vehicle = new JObject
+            {
+                ["vehicle_alias"] = "Example truck",
+                ["vehicle_vin"] = "fixture-vin",
+                ["vehicle_reg_state_id"] = 0,
+                ["vehicle_reg_country_id"] = 223,
+                ["vehicle_license_plate"] = "",
+                ["vehicle_type_id"] = "pickup_truck",
+                ["vehicle_make"] = "Ford",
+                ["vehicle_model_year"] = 2020,
+                ["vehicle_model"] = JValue.CreateNull(),
+                ["vehicle_year_acquired"] = 2022,
+                ["fuel_type"] = "diesel",
+                ["r4m_telematics_gateway_connection_id"] = 1,
+                ["r4m_telematics_gateway_vehicle_id"] = 2
+            };
+            using (var transport = new ActivationTransport(200, "{}", apiKey: ""))
+            {
+                Assert.NotNull(transport.Manager.SyncPendingTelematicsData(vehicle, out var error));
+                Assert.Null(error);
+                AssertSyncRequest(transport, vehicle.ToString(Formatting.None), "");
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("{\"api_key\":null}")]
+        [InlineData("{\"api_token\":null}")]
+        [InlineData("{\"vendor_api_key\":null}")]
+        [InlineData("{\"password\":null}")]
+        [InlineData("{\"vehicle_alias\":{}}")]
+        [InlineData("{\"r4m_telematics_gateway_connection_id\":\"1\"}")]
+        public void RejectsUnsupportedSyncInputBeforeTransport(string payload)
+        {
+            using (var transport = new ActivationTransport())
+            {
+                var vehicle = payload == null ? null : JObject.Parse(payload);
+                Assert.Null(transport.Manager.SyncPendingTelematicsData(vehicle, out var error));
+
+                Assert.False(error.Status);
+                Assert.NotEmpty(error.Messages["Error"]);
+                Assert.Null(transport.Authority);
+                Assert.Equal(0, transport.Count);
+            }
+        }
+
+        [Theory]
+        [InlineData(200, "null")]
+        [InlineData(200, "")]
+        [InlineData(200, " \r\n\t")]
+        [InlineData(204, null)]
+        public void SyncHandlesEmptySuccessfulReplies(int status, string payload)
+        {
+            using (var transport = new ActivationTransport(status, payload))
+            {
+                Assert.Null(transport.Manager.SyncPendingTelematicsData(new JObject(), out var error));
+                Assert.Null(error);
+                AssertSyncRequest(transport, "{}");
+            }
+        }
+
+        [Theory]
+        [InlineData(406, "{\"messages\":{\"vehicle_alias\":[\"Invalid alias\"]}}", "vehicle_alias", "Invalid alias")]
+        [InlineData(500, "Fixture service error", "Response", "Fixture service error")]
+        [InlineData(200, "{\"vehicle_id\":]", "Error", null)]
+        [InlineData(200, "[]", "Error", null)]
+        public void SyncReportsHttpAndJsonErrorsWithoutRetrying(int status, string payload, string key, string expected)
+        {
+            using (var transport = new ActivationTransport(status, payload))
+            {
+                Assert.Null(transport.Manager.SyncPendingTelematicsData(new JObject(), out var error));
+
+                Assert.False(error.Status);
+                if (status >= 400) Assert.Equal(status, error.Code);
+                var message = Assert.Single(error.Messages[key]);
+                Assert.False(string.IsNullOrEmpty(message));
+                if (expected != null) Assert.Equal(expected, message);
+                AssertSyncRequest(transport, "{}");
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("unavailable")]
+        [InlineData("canceled")]
+        public void SyncDisposesRequestContentOnTransportFailures(string failure)
+        {
+            using (var transport = new ActivationTransport(failure: failure))
+            {
+                Assert.Null(transport.Manager.SyncPendingTelematicsData(new JObject(), out var error));
+                Assert.False(error.Status);
+                Assert.NotEmpty(error.Messages["Error"]);
+                AssertSyncRequest(transport, "{}");
+            }
+        }
 
         [Theory]
         [InlineData(null)]
@@ -147,19 +283,30 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        private static void AssertSyncRequest(ActivationTransport transport, string body, string apiKey = "fixture-key")
+        {
+            AssertVehiclePost(transport, SyncPath, apiKey);
+            Assert.Equal(body, transport.RequestBody);
+        }
+
         private static void AssertActivationRequest(ActivationTransport transport, string[] ids,
             string apiKey = "fixture-key")
+        {
+            AssertVehiclePost(transport, ActivationPath, apiKey);
+            var body = JObject.Parse(transport.RequestBody);
+            Assert.Single(body.Properties());
+            Assert.Equal(ids, Assert.IsType<JArray>(body["vehicle_ids"]).ToObject<string[]>());
+        }
+
+        private static void AssertVehiclePost(ActivationTransport transport, string path, string apiKey)
         {
             Assert.Equal(1, transport.Count);
             Assert.Equal("https://wh.route4me.com", transport.Authority);
             Assert.Equal(HttpMethod.Post, transport.Method);
-            Assert.Equal(ActivationPath, transport.Uri.AbsolutePath);
+            Assert.Equal(path, transport.Uri.AbsolutePath);
             Assert.Empty(transport.Uri.Fragment);
             Assert.Equal("application/json", transport.MediaType);
             Assert.Equal("utf-8", transport.Charset);
-            var body = JObject.Parse(transport.RequestBody);
-            Assert.Single(body.Properties());
-            Assert.Equal(ids, Assert.IsType<JArray>(body["vehicle_ids"]).ToObject<string[]>());
             Assert.True(transport.WasCancellable);
             Assert.False(transport.RequestStream.CanRead);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query);

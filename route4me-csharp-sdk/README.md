@@ -2116,6 +2116,24 @@ object[] executeParams = new object[] { "REPLACE_WITH_LICENSE_PLATE" };
 
 Run `dotnet run --project Route4MeSDKTest.csproj` from `route4me-csharp-sdk/Route4MeSDKTest`, where the runner reads `appsettings.json`. The guarded example only reports whether a vehicle was returned. It does not print the plate, vehicle details or errors containing request values. Existing lookup validation, query controls and wrapped-response behavior remain unchanged.
 
+### Synchronize a pending telematics vehicle
+
+`SyncPendingTelematicsData` sends vehicle details as JSON with `POST /modules/api/v5.0/vehicles/sync/pending`. Supply the alias and the numeric gateway connection and vehicle IDs for the pending vehicle. [Published cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/sync_pending_telematics.sh)
+
+```csharp
+var vehicle = new Newtonsoft.Json.Linq.JObject
+{
+    ["vehicle_alias"] = pendingVehicleAlias,
+    ["r4m_telematics_gateway_connection_id"] = gatewayConnectionId,
+    ["r4m_telematics_gateway_vehicle_id"] = gatewayVehicleId
+};
+var result = route4MeV5.SyncPendingTelematicsData(vehicle, out var syncError);
+if (syncError == null && result?["vehicle_id"] is Newtonsoft.Json.Linq.JValue vehicleId)
+    Console.WriteLine(vehicleId);
+```
+
+The optional external vehicle ID uses `external_telematics_vehicle_id` in the schema and `external_telematics_vehicle_ids` in the cURL sample. The SDK sends the supplied spelling. It returns the complete vehicle response and reports input, request and JSON parsing failures in `syncError`. [Vehicle API schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/vehicles.json)
+
 ### Run the latest vehicle locations example
 
 The example in `Route4MeSDKTest/Examples/API5/Vehicles/GetVehicleLocations.cs` calls `Route4MeManagerV5.GetVehicleLocations` and prints each vehicle's ID, coordinates and activity timestamp in Unix seconds. It handles an empty response and reports request errors.
