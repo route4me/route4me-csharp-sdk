@@ -2695,6 +2695,24 @@ var route = manager.UpdateRouteWithFlags(
 
 This sends `"approved_for_execution": false` for the test route. An explicit `unlinkFromMasterOptimization: true` requests unlinking from the master optimization.
 
+### Verify a test device license
+
+`Route4MeManager.VerifyDeviceLicense(deviceId, deviceType, out error)` submits the [published device request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/device_license_record_data.json) to `POST https://api.route4me.com/api/device/verify_device_license.php`. The manager's API key is encoded in the query; the JSON body contains the supplied `device_id` and `device_type` strings plus `format: "json"`. The device ID, device type and API key must be nonblank and are otherwise sent unchanged.
+
+This request may record a device entitlement. Invoke it only for a test account and device you intend to submit:
+
+```csharp
+var bytes = route4Me.VerifyDeviceLicense(deviceId, deviceType, out var error);
+if (bytes == null)
+    Console.Error.WriteLine(error);
+else
+    Console.WriteLine("Received the device license response ({0} bytes).", bytes.Length);
+```
+
+As in the [published Go method](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/device_license.go) and its [raw-response transport](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/route4me.go), HTTP 200 returns unparsed bytes; an empty body returns an empty array. JSON, text and other bytes remain unchanged. Receiving bytes does not establish whether a license was granted. Other HTTP statuses, cancellation and transport failures return null with a fixed error that excludes request and response contents. The client retains normal TLS validation, disables cookies and redirects, and does not retry the request. The existing five-minute POST deadline includes response buffering; the client's overall timeout remains 30 minutes. Keep returned bytes in authorized memory rather than logging their contents.
+
+The runnable example is `VerifyDeviceLicense` in `Route4MeSDKTest/Examples/Members/VerifyDeviceLicense.cs`. Select `executeOption = "VerifyDeviceLicense"` in the existing runner and set `executeParams` to `new object[] { deviceId, deviceType }` using your test device values. Run from `route4me-csharp-sdk/Route4MeSDKTest` so the existing settings loader resolves its configuration. Runner defaults are unchanged; hosted checks compile the example and exercise only synthetic HTTP handlers.
+
 ### Examples and Tests
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
