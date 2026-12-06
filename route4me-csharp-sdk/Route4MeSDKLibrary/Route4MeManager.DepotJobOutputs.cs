@@ -17,6 +17,7 @@ namespace Route4MeSDK
         private const string DepotJobDownloadPath = "/depots/api/v0.1/job/download/";
         private const string DepotChannelPath = "/depots/api/v0.1/channel/";
         private const string DepotDocumentationPath = "/depots/docs/";
+        private const string DepotTerritoriesPath = "/depots/territory/api/v1.0/territory/";
 
         /// <summary>Reads the public depot service channel information.</summary>
         /// <param name="errorString">An empty string on success, or a fixed error description.</param>
@@ -58,6 +59,24 @@ namespace Route4MeSDK
                 ReadDepotJobDownloadAsync, out errorString);
         }
 
+        /// <summary>Reads one explicit page from the apps-hosted depot territory collection.</summary>
+        /// <param name="page">The unsigned page number sent to the service.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The successful HTTP response status, headers and body bytes, or null on failure.</returns>
+        public DepotTerritoryResponse GetDepotTerritories(ulong page, out string errorString)
+        {
+            if (string.IsNullOrEmpty(_mApiKey))
+            {
+                errorString = "A Route4Me API key is required.";
+                return null;
+            }
+
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            query.ParametersCollection.Add("page", page.ToString(CultureInfo.InvariantCulture));
+            return CompleteAsyncRequest(() => ReadDepotOutputAsync(string.Empty, DepotTerritoriesPath,
+                "Depot territory", ReadDepotTerritoryAsync, null, query), out errorString);
+        }
+
         private T ReadDepotJobOutput<T>(string jobId, string path, string operation,
             Func<HttpResponseMessage, Task<T>> readResponse, out string errorString) where T : class
         {
@@ -72,11 +91,12 @@ namespace Route4MeSDK
         }
 
         private async Task<Tuple<T, string>> ReadDepotOutputAsync<T>(string pathSegment, string path, string operation,
-            Func<HttpResponseMessage, Task<T>> readResponse, string jsonShape) where T : class
+            Func<HttpResponseMessage, Task<T>> readResponse, string jsonShape,
+            LegacyEncodedQueryParameters query = null) where T : class
         {
             try
             {
-                var endpoint = DepotJobHost + path + Uri.EscapeDataString(pathSegment);
+                var endpoint = DepotJobHost + path + Uri.EscapeDataString(pathSegment) + query?.Serialize();
                 var client = _depotJobClientOverride ?? DepotJobClient.Value;
                 using (var request = new HttpRequestMessage(HttpMethod.Get, endpoint))
                 using (var response = await client.SendAsync(request).ConfigureAwait(false))
@@ -89,7 +109,7 @@ namespace Route4MeSDK
                     return Tuple.Create(result, string.Empty);
                 }
             }
-            catch (JsonException)
+            catch (JsonException) when (jsonShape != null)
             {
                 return Tuple.Create<T, string>(null, operation + " response was not a JSON " + jsonShape + ".");
             }
@@ -119,6 +139,19 @@ namespace Route4MeSDK
             var body = response.Content == null ? Array.Empty<byte>() :
                 await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
 
+            return new DepotJobDownloadResponse(response.StatusCode, SnapshotDepotHeaders(response), body);
+        }
+
+        private static async Task<DepotTerritoryResponse> ReadDepotTerritoryAsync(HttpResponseMessage response)
+        {
+            var body = response.Content == null ? Array.Empty<byte>() :
+                await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+
+            return new DepotTerritoryResponse(response.StatusCode, SnapshotDepotHeaders(response), body);
+        }
+
+        private static IReadOnlyDictionary<string, IReadOnlyList<string>> SnapshotDepotHeaders(HttpResponseMessage response)
+        {
             var headers = response.Headers.AsEnumerable();
             if (response.Content != null) headers = headers.Concat(response.Content.Headers);
             var snapshot = headers
@@ -126,8 +159,7 @@ namespace Route4MeSDK
                 .ToDictionary(group => group.Key,
                     group => (IReadOnlyList<string>)Array.AsReadOnly(group.SelectMany(header => header.Value).ToArray()),
                     StringComparer.OrdinalIgnoreCase);
-            return new DepotJobDownloadResponse(response.StatusCode,
-                new ReadOnlyDictionary<string, IReadOnlyList<string>>(snapshot), body);
+            return new ReadOnlyDictionary<string, IReadOnlyList<string>>(snapshot);
         }
     }
 }
