@@ -6000,6 +6000,47 @@ namespace Route4MeSDK
             return ReadFacilityResponse<JObject>(json, ref resultResponse);
         }
 
+        /// <summary>Creates a facility.</summary>
+        /// <param name="facility">The facility alias, address, coordinates and facility types, with any optional fields.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete created facility object, or null on failure or an empty or JSON-null response.</returns>
+        /// <example>
+        /// <code>
+        /// var facility = new JObject
+        /// {
+        ///     ["facility_alias"] = "North Depot",
+        ///     ["address"] = "123 Main Street",
+        ///     ["coordinates"] = new JObject { ["lat"] = 40.71, ["lng"] = -74.01 },
+        ///     ["facility_types"] = new JArray(new JObject { ["facility_type_id"] = 123, ["is_default"] = true })
+        /// };
+        /// var created = manager.CreateFacility(facility, out var error);
+        /// </code>
+        /// </example>
+        public JObject CreateFacility(JObject facility, out ResultResponse resultResponse)
+        {
+            if (facility == null ||
+                facility["facility_alias"]?.Type != JTokenType.String ||
+                facility["address"]?.Type != JTokenType.String ||
+                facility["coordinates"]?.Type != JTokenType.Object ||
+                facility["facility_types"]?.Type != JTokenType.Array)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Facility creation requires facility_alias and address strings, a coordinates object and a facility_types array.",
+                    nameof(facility)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+            string json;
+            using (var content = new StringContent(facility.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.Facilities,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            }
+            return ReadFacilityResponse<JObject>(json, ref resultResponse);
+        }
+
         /// <summary>Updates a facility by its 32-character hexadecimal ID.</summary>
         /// <param name="facilityId">The facility ID returned by the API.</param>
         /// <param name="facility">The facility update payload, including all fields required by the API.</param>
