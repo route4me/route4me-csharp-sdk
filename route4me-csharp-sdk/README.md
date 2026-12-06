@@ -591,6 +591,23 @@ if (error == null && result != null)
 
 The separate `/modules/api/v5.0/routes/master-route` operation accepts route parameters and addresses; this recurring-route method does not call that endpoint.
 
+### Create a route schedule assignment
+
+`Route4MeManagerV5.CreateRouteSchedule` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/create_route_schedule.sh) to `/modules/api/v5.0/recurring-routes/route-schedules`. Select an existing route and schedule in your test account that you intend to associate:
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["route_id"] = routeIdInTestAccount,
+    ["schedule_uid"] = scheduleUidInTestAccount
+};
+var result = route4MeV5.CreateRouteSchedule(request, out var error);
+if (error == null && result?["data"] is Newtonsoft.Json.Linq.JArray assignments)
+    Console.WriteLine($"Schedule assignments returned: {assignments.Count}");
+```
+
+The two ID fields must be JSON strings; the API validates their values. The [published request type](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteSchedule.cs) also supports an integer `member_id` and string `vehicle_id`. Only supplied fields are sent, retaining explicit null, zero, false and nested values without modifying the caller's object. The complete `JObject` response preserves its `data` array, additional fields and date-like strings. Empty or JSON-null responses return null without inventing a success value; request failures and invalid JSON return null and set `error`. Avoid printing the request, returned route details or account information.
+
 ### List V5 route schedule assignments
 
 `Route4MeManagerV5.GetRouteSchedulesList` sends the bodyless `GET /modules/api/v5.0/recurring-routes/route-schedules` request from the [current official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/list_route_schedules.sh), using only the manager's API key:
