@@ -1712,6 +1712,25 @@ if (locations?.Items != null)
         Console.WriteLine(location["address_1"]);
 ```
 
+### Send a GPS position with the legacy POST request
+
+Supply a position for the route and device you intend to update. The SDK sends the fields in the query and returns the complete response text, including any API status and transaction ID. The Node.js request supplies the JSON response format using `frm=JSON`. [Published cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Tracking/set_gps_position.sh) · [Node.js SDK contract](https://github.com/route4me/route4me-nodejs-sdk/blob/c36b7e77a67168ad5d75a146567631833bcef875/src/resources/tracking.js)
+
+```csharp
+var position = new Route4MeSDK.QueryTypes.RouteTrackingParameters
+{
+    MemberId = testMemberId,
+    RouteId = testRouteId,
+    Course = 90,
+    Speed = 0,
+    Latitude = 40.5,
+    Longitude = -73.5,
+    DeviceType = "iphone",
+    DeviceGuid = testDeviceGuid
+};
+var responseText = route4Me.CreateRouteTracking(position, out var error);
+```
+
 ### Download device location history
 
 Use `GetDeviceLocationHistoryRaw` to retrieve the response text in any [documented history format](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/TrackingHistory_request.dtd): `json`, `xml`, `csv`, or `txt`.

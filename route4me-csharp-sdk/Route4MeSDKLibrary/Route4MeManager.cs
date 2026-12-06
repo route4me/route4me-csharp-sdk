@@ -1467,6 +1467,63 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Records a GPS position using the legacy query-only POST request.</summary>
+        /// <param name="parameters">The GPS position and device information. Null fields are omitted.</param>
+        /// <param name="errorString">An empty string on success, or an input or request error.</param>
+        /// <returns>The complete response text, including any status and tracking ID, or null on failure.</returns>
+        public string CreateRouteTracking(RouteTrackingParameters parameters, out string errorString)
+        {
+            if (parameters == null)
+            {
+                errorString = "Route tracking parameters are required.";
+                return null;
+            }
+
+            var request = new GenericParameters();
+            var query = request.ParametersCollection;
+            if (!string.IsNullOrEmpty(_mApiKey)) query.Add("api_key", _mApiKey);
+            query.Add("frm", "JSON");
+            if (parameters.MemberId.HasValue)
+                query.Add("member_id", parameters.MemberId.Value.ToString(CultureInfo.InvariantCulture));
+            if (parameters.RouteId != null) query.Add("route_id", parameters.RouteId);
+            if (parameters.Course.HasValue)
+                query.Add("course", parameters.Course.Value.ToString(CultureInfo.InvariantCulture));
+            if (parameters.Speed.HasValue)
+                query.Add("speed", parameters.Speed.Value.ToString("R", CultureInfo.InvariantCulture));
+            if (parameters.Latitude.HasValue)
+                query.Add("lat", parameters.Latitude.Value.ToString("R", CultureInfo.InvariantCulture));
+            if (parameters.Longitude.HasValue)
+                query.Add("lng", parameters.Longitude.Value.ToString("R", CultureInfo.InvariantCulture));
+            if (parameters.DeviceType != null) query.Add("device_type", parameters.DeviceType);
+            if (parameters.DeviceGuid != null) query.Add("device_guid", parameters.DeviceGuid);
+
+            return CompleteAsyncRequest(() => CreateRouteTrackingCoreAsync(request), out errorString);
+        }
+
+        private async Task<Tuple<string, string>> CreateRouteTrackingCoreAsync(GenericParameters request)
+        {
+            try
+            {
+                var uri = new Uri(R4MEInfrastructureSettings.SetGpsHost + request.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, null)
+                    .ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode)
+                        return Tuple.Create((string)null, "Route tracking request failed (HTTP " +
+                            ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                    var answer = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    return Tuple.Create(answer, string.Empty);
+                }
+            }
+            catch (Exception)
+            {
+                return Tuple.Create((string)null, "Route tracking request failed.");
+            }
+        }
+
         /// <summary>
         ///     The request parameters for the find asset process.
         /// </summary>
