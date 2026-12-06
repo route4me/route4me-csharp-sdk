@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Specialized;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -64,6 +65,110 @@ namespace Route4MeSdkV5UnitTest
                 }
             }
             finally { CultureInfo.CurrentCulture = previousCulture; }
+        }
+
+        [Theory]
+        [InlineData(true, "true")]
+        [InlineData(false, "false")]
+        public void FilteredListingPreservesCompleteEnvelopeAndEncodesQuery(bool mergePages, string expectedMergePages)
+        {
+            const string key = "fixture&plus+literal%20#key";
+            const string search = "Café 東 & + \"quoted\" %20 #";
+            using (var transport = new CollectionTransport(Payload, apiKey: key))
+            {
+                var options = new VehicleCapacityProfileListOptions
+                {
+                    Page = 2,
+                    PerPage = 25,
+                    MergePages = mergePages,
+                    SearchQuery = search
+                };
+                var result = transport.Manager.ListVehicleCapacityProfiles(options, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(ParseJson(Payload), result));
+                Assert.True(transport.ResponseStream.IsDisposed);
+                var query = ReadCollectionQuery(transport);
+                Assert.Equal(5, query.Count);
+                Assert.Equal(key, Assert.Single(query.GetValues("api_key")));
+                Assert.Equal("2", Assert.Single(query.GetValues("page")));
+                Assert.Equal("25", Assert.Single(query.GetValues("per_page")));
+                Assert.Equal(expectedMergePages, Assert.Single(query.GetValues("merge_pages")));
+                var filters = JObject.Parse(Assert.Single(query.GetValues("filters")));
+                Assert.Single(filters.Properties());
+                Assert.Equal(search, (string)filters["search_query"]);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void FilteredListingOmitsUnsetOptions(bool nullOptions)
+        {
+            using (var transport = new CollectionTransport("{\"data\":[]}"))
+            {
+                var options = nullOptions ? null : new VehicleCapacityProfileListOptions();
+                var result = transport.Manager.ListVehicleCapacityProfiles(options, out var error);
+
+                Assert.Null(error);
+                Assert.Empty((JArray)result["data"]);
+                AssertRequest(transport);
+            }
+        }
+
+        [Fact]
+        public void FilteredListingKeepsExplicitEmptySearch()
+        {
+            using (var transport = new CollectionTransport("{}"))
+            {
+                var options = new VehicleCapacityProfileListOptions { SearchQuery = string.Empty };
+                Assert.NotNull(transport.Manager.ListVehicleCapacityProfiles(options, out var error));
+
+                Assert.Null(error);
+                var query = ReadCollectionQuery(transport);
+                Assert.Equal(2, query.Count);
+                Assert.Equal("fixture-key", query["api_key"]);
+                var filters = JObject.Parse(Assert.Single(query.GetValues("filters")));
+                Assert.Single(filters.Properties());
+                Assert.Equal(string.Empty, (string)filters["search_query"]);
+            }
+        }
+
+        [Theory]
+        [InlineData(4, null, "page", "4")]
+        [InlineData(null, 50, "per_page", "50")]
+        public void FilteredListingSendsPaginationOptionsIndependently(int? page, int? perPage, string key, string value)
+        {
+            using (var transport = new CollectionTransport("{}"))
+            {
+                var options = new VehicleCapacityProfileListOptions { Page = page, PerPage = perPage };
+                Assert.NotNull(transport.Manager.ListVehicleCapacityProfiles(options, out var error));
+
+                Assert.Null(error);
+                var query = ReadCollectionQuery(transport);
+                Assert.Equal(2, query.Count);
+                Assert.Equal("fixture-key", query["api_key"]);
+                Assert.Equal(value, Assert.Single(query.GetValues(key)));
+            }
+        }
+
+        [Theory]
+        [InlineData("{", null)]
+        [InlineData("{}", "404")]
+        public void FilteredListingUsesExistingErrorHandling(string payload, string failure)
+        {
+            using (var transport = new CollectionTransport(payload, failure))
+            {
+                var options = new VehicleCapacityProfileListOptions { Page = 3 };
+                Assert.Null(transport.Manager.ListVehicleCapacityProfiles(options, out var error));
+
+                Assert.False(error.Status);
+                var message = Assert.Single(error.Messages["Error"]);
+                Assert.False(string.IsNullOrEmpty(message));
+                if (failure != null) Assert.Contains(failure, message);
+                var query = ReadCollectionQuery(transport);
+                Assert.Equal("3", query["page"]);
+            }
         }
 
         [Theory]
@@ -184,14 +289,7 @@ namespace Route4MeSdkV5UnitTest
 
         private static void AssertRequest(CollectionTransport transport)
         {
-            Assert.Equal(1, transport.AcquireCount);
-            Assert.Equal(1, transport.RequestCount);
-            Assert.Equal("https://wh.route4me.com", transport.Authority);
-            Assert.Equal(HttpMethod.Get, transport.Method);
-            Assert.Equal(CapacityPath, transport.Uri.AbsolutePath);
-            Assert.Equal(string.Empty, transport.Uri.Fragment);
-            Assert.False(transport.HasBody);
-            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            var query = ReadCollectionQuery(transport);
             Assert.Equal(1, query.Count);
             Assert.Equal("fixture-key", query["api_key"]);
             Assert.Null(query["merge_pages"]);
@@ -201,6 +299,18 @@ namespace Route4MeSdkV5UnitTest
             Assert.Null(query["per_page"]);
             Assert.Null(query["filters"]);
             Assert.Null(query["order_by"]);
+        }
+
+        private static NameValueCollection ReadCollectionQuery(CollectionTransport transport)
+        {
+            Assert.Equal(1, transport.AcquireCount);
+            Assert.Equal(1, transport.RequestCount);
+            Assert.Equal("https://wh.route4me.com", transport.Authority);
+            Assert.Equal(HttpMethod.Get, transport.Method);
+            Assert.Equal(CapacityPath, transport.Uri.AbsolutePath);
+            Assert.Equal(string.Empty, transport.Uri.Fragment);
+            Assert.False(transport.HasBody);
+            return HttpUtility.ParseQueryString(transport.Uri.Query);
         }
 
         private sealed class CollectionTransport : HttpMessageHandler
@@ -218,11 +328,11 @@ namespace Route4MeSdkV5UnitTest
             internal bool HasBody;
             internal TrackingStream ResponseStream;
 
-            internal CollectionTransport(string payload, string failure = null)
+            internal CollectionTransport(string payload, string failure = null, string apiKey = "fixture-key")
             {
                 this.payload = payload;
                 this.failure = failure;
-                Manager = new Route4MeManagerV5("fixture-key", Acquire);
+                Manager = new Route4MeManagerV5(apiKey, Acquire);
             }
 
             private HttpClientHolder Acquire(string authority)

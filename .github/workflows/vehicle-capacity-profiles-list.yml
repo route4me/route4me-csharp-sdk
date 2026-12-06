@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/VehicleCapacityProfileListOptions.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/VehicleCapacityProfilesListTests.cs
@@ -13,6 +14,7 @@ on:
     branches: [master]
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/VehicleCapacityProfileListOptions.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/VehicleCapacityProfilesListTests.cs
@@ -49,9 +51,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 22) { throw 'Expected 22 passing capacity-profile listing cases.' }
+          if ($passed.Count -ne 31) { throw 'Expected 31 passing capacity-profile listing cases.' }
           $expected = @{
             ReadsCompleteCollectionWithoutQueryOptionsOrFollowingLinks = 2
+            FilteredListingPreservesCompleteEnvelopeAndEncodesQuery = 2
+            FilteredListingOmitsUnsetOptions = 2
+            FilteredListingKeepsExplicitEmptySearch = 1
+            FilteredListingSendsPaginationOptionsIndependently = 2
+            FilteredListingUsesExistingErrorHandling = 2
             PreservesEitherPublishedPreviousLinkKey = 2
             KeepsMissingEmptyAndNullCollections = 7
             FailuresUseExistingGetAndParsingErrors = 8
