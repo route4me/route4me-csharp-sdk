@@ -1851,6 +1851,51 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Gets one page of V5 team users with optional scalar filters.</summary>
+        /// <param name="parameters">Filters and page options. Null uses the API defaults.</param>
+        /// <param name="resultResponse">The error response when the request or JSON response is invalid.</param>
+        /// <returns>The complete page with items, total and error fields, or null on failure or an empty response.</returns>
+        public JObject ListTeamMembersPaginated(TeamMemberPageParameters parameters,
+            out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                request.ParametersCollection.Add("api_key", _mApiKey);
+            if (parameters != null)
+            {
+                if (parameters.Query != null) request.ParametersCollection.Add("query", parameters.Query);
+                if (parameters.DriversOnly.HasValue)
+                    request.ParametersCollection.Add("drivers_only", parameters.DriversOnly.Value ? "true" : "false");
+                if (parameters.OptimizationProblemId != null)
+                    request.ParametersCollection.Add("optimization_problem_id", parameters.OptimizationProblemId);
+                if (parameters.Page.HasValue)
+                    request.ParametersCollection.Add("page",
+                        parameters.Page.Value.ToString(CultureInfo.InvariantCulture));
+                if (parameters.PerPage.HasValue)
+                    request.ParametersCollection.Add("per_page",
+                        parameters.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.TeamUsers + "/paginate";
+            var json = GetJsonObjectFromAPI<string>(request, endpoint, HttpMethodType.Get,
+                null, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Retrieves the complete V5 team member JSON object by its numeric ID.</summary>
         /// <param name="userId">The member ID. The API validates its allowed range.</param>
         /// <param name="resultResponse">The error response when the request or JSON parsing fails.</param>
