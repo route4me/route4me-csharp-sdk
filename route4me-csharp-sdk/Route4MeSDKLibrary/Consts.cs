@@ -264,6 +264,7 @@
         public const string ContactsGetAllPaginated = ContactHost + "/addresses/index/pagination";
         public const string AddressBookLocationsList = ContactHost + "/locations/list";
         public const string AddressBookLocationExportColumns = ContactHost + "/locations/export/columns";
+        public const string AddressBookLocationHeatmap = ContactHost + "/locations/heatmap";
         public const string ContactsGetClusters = ContactHost + "/addresses/index/clustering";
         public const string ContactsFind = ContactHost + "/addresses/show";
         public const string ContactsAddNew = ContactHost + "/addresses";
