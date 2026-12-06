@@ -234,6 +234,100 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RetainsComparisonDetailsOnExistingVendorReads(bool useGetAll)
+        {
+            const string payload = "{\"vendors\":[{\"id\":\"55\",\"name\":\"First provider\",\"slug\":\"first-provider\"," +
+                "\"size\":\"global\",\"is_integrated\":\"1\",\"features\":[{\"id\":\"01\",\"name\":\"GPS tracking\"," +
+                "\"slug\":\"gps-tracking\",\"feature_group\":\"Fleet management\"}],\"countries\":[{\"id\":\"230\"," +
+                "\"country_code\":\"US\",\"country_name\":\"United States\"}]},{\"id\":\"56\",\"name\":\"Second provider\"," +
+                "\"features\":[{\"id\":\"02\",\"name\":\"Driver reports\",\"slug\":\"driver-reports\"," +
+                "\"feature_group\":\"Analytics\"}],\"countries\":[{\"id\":\"038\",\"country_code\":\"CA\"," +
+                "\"country_name\":\"Canada\"}]}]}";
+            using (var transport = new InventoryTransport(payload))
+            {
+                var parameters = new TelematicsVendorParameters { Vendors = "55,56" };
+                var response = useGetAll
+                    ? transport.Manager.GetAllTelematicsVendors(parameters, out var error)
+                    : transport.Manager.SearchTelematicsVendors(parameters, out error);
+
+                Assert.Equal(string.Empty, error);
+                Assert.Collection(response.Vendors,
+                    first =>
+                    {
+                        Assert.Equal("55", first.ID);
+                        Assert.Equal("First provider", first.Name);
+                        Assert.Equal("first-provider", first.Slug);
+                        Assert.Equal("global", first.Size);
+                        Assert.Equal("1", first.IsIntegrated);
+                        var feature = Assert.Single(first.Features);
+                        Assert.Equal("01", feature.ID);
+                        Assert.Equal("GPS tracking", feature.Name);
+                        Assert.Equal("gps-tracking", feature.Slug);
+                        Assert.Equal("Fleet management", feature.FeatureGroup);
+                        var country = Assert.Single(first.Countries);
+                        Assert.Equal("230", country.ID);
+                        Assert.Equal("US", country.CountryCode);
+                        Assert.Equal("United States", country.CountryName);
+                    },
+                    second =>
+                    {
+                        Assert.Equal("56", second.ID);
+                        Assert.Equal("02", Assert.Single(second.Features).ID);
+                        Assert.Equal("038", Assert.Single(second.Countries).ID);
+                    });
+                AssertVendorRequest(transport, ("vendors", "55,56"));
+            }
+        }
+
+        [Theory]
+        [InlineData("", false)]
+        [InlineData(",\"features\":null,\"countries\":null", false)]
+        [InlineData(",\"features\":[],\"countries\":[]", true)]
+        public void PreservesLegacyVendorSearchAndOptionalComparisonFields(string fields, bool hasArrays)
+        {
+            var payload = "{\"vendors\":[{\"id\":\"55\",\"name\":\"First provider\",\"description\":\"Existing description\"" +
+                fields + "}]}";
+            using (var transport = new InventoryTransport(payload))
+            {
+                var parameters = new TelematicsVendorParameters { Country = "US", Search = "first provider" };
+                var response = transport.Manager.SearchTelematicsVendors(parameters, out var error);
+
+                Assert.Equal(string.Empty, error);
+                var vendor = Assert.Single(response.Vendors);
+                Assert.Equal("First provider", vendor.Name);
+                Assert.Equal("Existing description", vendor.Description);
+                if (hasArrays)
+                {
+                    Assert.Empty(vendor.Features);
+                    Assert.Empty(vendor.Countries);
+                }
+                else
+                {
+                    Assert.Null(vendor.Features);
+                    Assert.Null(vendor.Countries);
+                }
+                AssertVendorRequest(transport, ("country", "US"), ("s", "first provider"));
+            }
+        }
+
+        private static void AssertVendorRequest(InventoryTransport transport, params (string Name, string Value)[] filters)
+        {
+            Assert.Equal(1, transport.AcquireCount);
+            Assert.Equal(1, transport.RequestCount);
+            Assert.Equal("https://telematics.route4me.com", transport.Authority);
+            Assert.Equal("/api/vendors.php", transport.Uri.AbsolutePath);
+            Assert.Equal(HttpMethod.Get, transport.Method);
+            Assert.False(transport.HasBody);
+            Assert.Null(transport.Authorization);
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            Assert.Equal(filters.Length + 1, query.Count);
+            Assert.Equal(ManagerKey, Assert.Single(query.GetValues("api_key")));
+            foreach (var filter in filters) Assert.Equal(filter.Value, Assert.Single(query.GetValues(filter.Name)));
+        }
+
         private static JToken ParseJson(string json)
         {
             using (var text = new StringReader(json))
