@@ -6629,21 +6629,21 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Vehicle Bulk Update
+        #region Vehicle Bulk Operations
 
-        private static readonly Lazy<HttpClient> VehicleBulkUpdateClient = new Lazy<HttpClient>(() =>
+        private static readonly Lazy<HttpClient> VehicleBulkClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(
                 new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
                 allowAutoRedirect: false, useCookies: false));
-        private readonly HttpClient _vehicleBulkUpdateClient;
+        private readonly HttpClient _vehicleBulkClient;
 
         internal Route4MeManagerV5(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
             HttpClient addressBookJobStatusClient, HttpClient routeExportClient,
-            HttpClient automaticTerritoriesCreateClient, HttpClient vehicleBulkUpdateClient)
+            HttpClient automaticTerritoriesCreateClient, HttpClient vehicleBulkClient)
             : this(apiKey, acquireHttpClientHolder, addressBookJobStatusClient, routeExportClient,
                 automaticTerritoriesCreateClient)
         {
-            _vehicleBulkUpdateClient = vehicleBulkUpdateClient;
+            _vehicleBulkClient = vehicleBulkClient;
         }
 
         /// <summary>Submits an asynchronous update for explicit V5 vehicles.</summary>
@@ -6664,7 +6664,7 @@ namespace Route4MeSDK
             {
                 var id = (update as JObject)?["vehicle_id"];
                 var vehicleId = id?.Type == JTokenType.String ? (string)id : null;
-                if (vehicleId?.Length != 32 || !Guid.TryParseExact(vehicleId, "N", out _))
+                if (!IsVehicleBulkId(vehicleId))
                 {
                     resultResponse = BuildErrorResponse(new ArgumentException(
                         "Each vehicle update must contain a 32-character hexadecimal vehicle_id.", nameof(vehicles)));
@@ -6683,10 +6683,9 @@ namespace Route4MeSDK
             const string operation = "Vehicle bulk update request";
             try
             {
-                var query = new GenericParameters();
-                if (!string.IsNullOrEmpty(_mApiKey)) query.ParametersCollection.Add("api_key", _mApiKey);
+                var query = CreateVehicleBulkQuery();
                 var endpoint = new Uri(R4MEInfrastructureSettingsV5.Vehicles + "/bulk/update" + query.Serialize());
-                var client = _vehicleBulkUpdateClient ?? VehicleBulkUpdateClient.Value;
+                var client = _vehicleBulkClient ?? VehicleBulkClient.Value;
                 using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8))
                 {
                     content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
@@ -6725,6 +6724,126 @@ namespace Route4MeSDK
                 return Tuple.Create<VehicleBulkUpdateResponse, ResultResponse>(null,
                     BuildErrorResponse(new HttpRequestException(operation + " failed.")));
             }
+        }
+
+        /// <summary>Submits a bulk deactivation request for the specified vehicles.</summary>
+        /// <param name="vehicleIds">A nonempty array of 32-character hexadecimal vehicle IDs.</param>
+        /// <param name="resultResponse">The error response when validation or submission fails.</param>
+        /// <returns>The complete HTTP 202 JSON acknowledgment, or null on failure.</returns>
+        /// <remarks>The server processes the request asynchronously after acknowledging it.</remarks>
+        public JObject BulkDeactivateVehicles(string[] vehicleIds, out ResultResponse resultResponse)
+        {
+            return SubmitVehicleBulkOperation("deactivate", vehicleIds, out resultResponse);
+        }
+
+        /// <summary>Submits a bulk restoration request for the specified deleted vehicles.</summary>
+        /// <param name="vehicleIds">A nonempty array of 32-character hexadecimal vehicle IDs.</param>
+        /// <param name="resultResponse">The error response when validation or submission fails.</param>
+        /// <returns>The complete HTTP 202 JSON acknowledgment, or null on failure.</returns>
+        /// <remarks>The server processes the request asynchronously after acknowledging it.</remarks>
+        public JObject BulkRestoreVehicles(string[] vehicleIds, out ResultResponse resultResponse)
+        {
+            return SubmitVehicleBulkOperation("restore", vehicleIds, out resultResponse);
+        }
+
+        /// <summary>Submits a bulk deletion request for the specified vehicles.</summary>
+        /// <param name="vehicleIds">A nonempty array of 32-character hexadecimal vehicle IDs.</param>
+        /// <param name="resultResponse">The error response when validation or submission fails.</param>
+        /// <returns>The complete HTTP 202 JSON acknowledgment, or null on failure.</returns>
+        /// <remarks>The server processes the request asynchronously after acknowledging it.</remarks>
+        public JObject BulkDeleteVehicles(string[] vehicleIds, out ResultResponse resultResponse)
+        {
+            return SubmitVehicleBulkOperation("delete", vehicleIds, out resultResponse);
+        }
+
+        private JObject SubmitVehicleBulkOperation(string action, string[] vehicleIds, out ResultResponse resultResponse)
+        {
+            if (vehicleIds == null || vehicleIds.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Supply at least one vehicle ID.", nameof(vehicleIds)));
+                return null;
+            }
+
+            var query = CreateVehicleBulkQuery();
+            for (var index = 0; index < vehicleIds.Length; index++)
+            {
+                var vehicleId = vehicleIds[index];
+                if (!IsVehicleBulkId(vehicleId))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Each vehicle ID must be a 32-character hexadecimal string.", nameof(vehicleIds)));
+                    return null;
+                }
+                query.ParametersCollection.Add("vehicle_ids[" + index.ToString(CultureInfo.InvariantCulture) + "]",
+                    vehicleId);
+            }
+
+            var result = Task.Run(() => SubmitVehicleBulkOperationAsync(action, query)).GetAwaiter().GetResult();
+            resultResponse = result.Item2;
+            return result.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> SubmitVehicleBulkOperationAsync(string action,
+            GenericParameters query)
+        {
+            const string operation = "Vehicle bulk request";
+            const string invalidAcknowledgment = "Vehicle bulk request did not return a JSON acknowledgment.";
+            try
+            {
+                var endpoint = new Uri(R4MEInfrastructureSettingsV5.Vehicles + "/bulk/" + action + query.Serialize());
+                var client = _vehicleBulkClient ?? VehicleBulkClient.Value;
+                using (var response = await client.PostWithTimeoutAsync(endpoint.PathAndQuery, null).ConfigureAwait(false))
+                {
+                    if (response.StatusCode != HttpStatusCode.Accepted)
+                    {
+                        var code = (int)response.StatusCode;
+                        var error = BuildErrorResponse(new HttpRequestException(operation + " failed (HTTP " +
+                            code.ToString(CultureInfo.InvariantCulture) + ")."));
+                        error.Code = code;
+                        return Tuple.Create<JObject, ResultResponse>(null, error);
+                    }
+
+                    var json = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var acknowledgment = JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                    return acknowledgment == null
+                        ? Tuple.Create<JObject, ResultResponse>(null,
+                            BuildErrorResponse(new JsonSerializationException(invalidAcknowledgment)))
+                        : Tuple.Create(acknowledgment, (ResultResponse)null);
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new JsonSerializationException(invalidAcknowledgment)));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(operation + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(operation + " failed.")));
+            }
+        }
+
+        private GenericParameters CreateVehicleBulkQuery()
+        {
+            var query = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) query.ParametersCollection.Add("api_key", _mApiKey);
+            return query;
+        }
+
+        private static bool IsVehicleBulkId(string vehicleId)
+        {
+            return vehicleId?.Length == 32 && Guid.TryParseExact(vehicleId, "N", out _);
         }
 
         #endregion
