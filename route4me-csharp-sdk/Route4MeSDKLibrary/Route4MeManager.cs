@@ -5143,6 +5143,33 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Lists the complete Rapid Street records from the general listing.</summary>
+        /// <param name="errorString">An empty string on success, or a fixed request or parsing error.</param>
+        /// <returns>The complete JSON array, or null on failure, JSON null or an empty response.</returns>
+        public JArray GetRapidStreets(out string errorString)
+        {
+            return ReadRapidStreetArray(R4MEInfrastructureSettings.RapidStreetData, null, null,
+                "Rapid Street listing", out errorString);
+        }
+
+        /// <summary>Lists one explicit page of complete Rapid Street records.</summary>
+        /// <param name="offset">A positive offset. The published endpoint requires a nonzero offset.</param>
+        /// <param name="limit">The positive maximum number of records to request.</param>
+        /// <param name="errorString">An empty string on success, or a fixed input, request or parsing error.</param>
+        /// <returns>The complete JSON array, or null on failure, JSON null or an empty response.</returns>
+        public JArray GetRapidStreets(int offset, int limit, out string errorString)
+        {
+            if (offset <= 0 || limit <= 0)
+            {
+                errorString = "A positive Rapid Street offset and limit are required.";
+                return null;
+            }
+
+            return ReadRapidStreetArray(R4MEInfrastructureSettings.RapidStreetData,
+                offset.ToString(CultureInfo.InvariantCulture), limit.ToString(CultureInfo.InvariantCulture),
+                "Rapid Street listing", out errorString);
+        }
+
         /// <summary>Lists Rapid Street records for a ZIP code.</summary>
         /// <param name="zipCode">The ZIP code as text, including any leading zeros.</param>
         /// <param name="errorString">An empty string on success, or a fixed input, request or parsing error.</param>
@@ -5182,8 +5209,8 @@ namespace Route4MeSDK
                 "Rapid Street house lookup", out errorString);
         }
 
-        private JArray ReadRapidStreetArray(string baseEndpoint, string zipCode, string houseNumber, string operation,
-            out string errorString)
+        private JArray ReadRapidStreetArray(string baseEndpoint, string firstPathSegment, string secondPathSegment,
+            string operation, out string errorString)
         {
             var parameters = new LegacyEncodedQueryParameters
             {
@@ -5192,8 +5219,9 @@ namespace Route4MeSDK
             string json;
             try
             {
-                var endpoint = baseEndpoint + "/" + Uri.EscapeDataString(zipCode) + "/";
-                if (houseNumber != null) endpoint += Uri.EscapeDataString(houseNumber) + "/";
+                var endpoint = baseEndpoint + "/";
+                if (firstPathSegment != null) endpoint += Uri.EscapeDataString(firstPathSegment) + "/";
+                if (secondPathSegment != null) endpoint += Uri.EscapeDataString(secondPathSegment) + "/";
                 json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out var transportError);
                 errorString = string.IsNullOrEmpty(transportError) ? string.Empty : operation + " request failed.";
                 if (json == null || errorString.Length != 0) return null;
