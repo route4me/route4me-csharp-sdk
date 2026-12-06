@@ -31,30 +31,7 @@ namespace Route4MeSDK
                 return null;
             }
 
-            try
-            {
-                var reply = Task.Run(() => SubmitLegacyMemberJsonAuthenticationAsync(email, password))
-                    .GetAwaiter().GetResult();
-                errorString = reply.Item2;
-                return reply.Item1;
-            }
-            catch (OperationCanceledException)
-            {
-                errorString = "Legacy member authentication request was canceled or timed out.";
-                return null;
-            }
-            catch (Exception)
-            {
-                errorString = "Legacy member authentication request failed.";
-                return null;
-            }
-        }
-
-        private async Task<Tuple<JObject, string>> SubmitLegacyMemberJsonAuthenticationAsync(string email, string password)
-        {
             var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
-            var endpoint = R4MEInfrastructureSettings.UserAuthentication + query.Serialize();
-            var client = _legacyRouteMutationClient ?? LegacyRouteMutationClient.Value;
             var body = new JObject
             {
                 ["strEmail"] = email,
@@ -62,7 +39,38 @@ namespace Route4MeSDK
                 ["format"] = "json"
             };
 
-            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8))
+            return CompleteLegacyMemberJsonPost(R4MEInfrastructureSettings.UserAuthentication, query, body,
+                "Legacy member authentication", out errorString);
+        }
+
+        private JObject CompleteLegacyMemberJsonPost(string endpoint, LegacyEncodedQueryParameters query,
+            JObject body, string operation, out string errorString)
+        {
+            try
+            {
+                var payload = body.ToString(Formatting.None);
+                var reply = Task.Run(() => SubmitLegacyMemberJsonPostAsync(endpoint + query.Serialize(), payload, operation))
+                    .GetAwaiter().GetResult();
+                errorString = reply.Item2;
+                return reply.Item1;
+            }
+            catch (OperationCanceledException)
+            {
+                errorString = operation + " request was canceled or timed out.";
+                return null;
+            }
+            catch (Exception)
+            {
+                errorString = operation + " request failed.";
+                return null;
+            }
+        }
+
+        private async Task<Tuple<JObject, string>> SubmitLegacyMemberJsonPostAsync(string endpoint, string payload,
+            string operation)
+        {
+            var client = _legacyRouteMutationClient ?? LegacyRouteMutationClient.Value;
+            using (var content = new StringContent(payload, Encoding.UTF8))
             {
                 content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                 using (var response = await client.PostWithTimeoutAsync(endpoint, content).ConfigureAwait(false))
@@ -72,7 +80,7 @@ namespace Route4MeSDK
                     {
                         var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
                         return Tuple.Create<JObject, string>(null,
-                            "Legacy member authentication request failed (HTTP " + status + ").");
+                            operation + " request failed (HTTP " + status + ").");
                     }
 
                     var json = response.Content == null ? string.Empty :
@@ -89,7 +97,7 @@ namespace Route4MeSDK
                     catch (JsonException)
                     {
                         return Tuple.Create<JObject, string>(null,
-                            "Legacy member authentication response was not a JSON object.");
+                            operation + " response was not a JSON object.");
                     }
                 }
             }

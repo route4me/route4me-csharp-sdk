@@ -260,6 +260,249 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task RegistrationSendsTheProvidedPlanAndJsonAndPreservesTheCompleteResult(bool status)
+        {
+            const string plan = " synthetic +/?%26&#雪 ";
+            var account = RegistrationFields();
+            account["strIndustry"] = " synthetic industry ";
+            account["strFirstName"] = "";
+            account["strLastName"] = JValue.CreateNull();
+            account["strEmail"] = Email;
+            account["device_type"] = "synthetic platform";
+            account["strPassword_1"] = Password;
+            account["extras"] = new JArray(JValue.CreateNull(), false, 9007199254740993L);
+            var snapshot = (JObject)account.DeepClone();
+            var fixture = "{\"status\":" + (status ? "true" : "false") + ",\"session_id\":\"000781\"," +
+                "\"session_guid\":\"" + SessionFixture + "\",\"api_key\":\"" + ReturnedKey +
+                "\",\"member_id\":9007199254740993,\"extra\":{\"date\":\"2030-01-01T12:00:00Z\"," +
+                "\"nullable\":null,\"ratio\":0.1234567890123456789012345678}}";
+
+            using (var transport = new AuthenticationTransport(fixture))
+            {
+                var result = transport.Manager.RegisterLegacyMemberJson(plan, account, out var error);
+                Assert.True(string.IsNullOrEmpty(error), "Expected HTTP success.");
+                Assert.NotNull(result);
+                Assert.Equal(status, (bool)result["status"]);
+                Assert.Equal(JTokenType.String, result["session_id"].Type);
+                Assert.Equal("000781", (string)result["session_id"]);
+                Assert.True((string)result["session_guid"] == SessionFixture, "Expected the confidential session field.");
+                Assert.True((string)result["api_key"] == ReturnedKey, "Expected the confidential key field.");
+                Assert.Equal(9007199254740993L, (long)result["member_id"]);
+                Assert.Equal(JTokenType.String, result["extra"]["date"].Type);
+                Assert.Equal(JTokenType.Null, result["extra"]["nullable"].Type);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)result["extra"]["ratio"]);
+                AssertRegistrationRequest(transport, plan);
+                Assert.True(JToken.DeepEquals(snapshot, JObject.Parse(transport.Body)), "JSON body changed.");
+                Assert.True(JToken.DeepEquals(snapshot, account), "Caller-owned JSON changed.");
+                Assert.False(transport.ResponseStream.CanRead);
+                await Assert.ThrowsAsync<ObjectDisposedException>(() => transport.RequestContent.ReadAsByteArrayAsync());
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        public void RegistrationRequiresAnExplicitPlan(string plan)
+        {
+            using (var transport = new AuthenticationTransport(null))
+            {
+                Assert.Null(transport.Manager.RegisterLegacyMemberJson(plan, RegistrationFields(), out var error));
+                Assert.True(error == "A legacy member registration plan is required.", "Expected a fixed plan error.");
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("{}")]
+        [InlineData("{\"chkTerms\":false,\"format\":\"json\"}")]
+        [InlineData("{\"strPassword_2\":\"\",\"format\":\"json\"}")]
+        public void RegistrationRequiresExplicitTermsAndConfirmationFields(string json)
+        {
+            using (var transport = new AuthenticationTransport(null))
+            {
+                var account = json == null ? null : JObject.Parse(json);
+                Assert.Null(transport.Manager.RegisterLegacyMemberJson("synthetic-plan", account, out var error));
+                Assert.True(error == "Legacy member registration requires explicit chkTerms and strPassword_2 fields.",
+                    "Expected a fixed account shape error.");
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData("absent")]
+        [InlineData("null")]
+        [InlineData("123")]
+        [InlineData("\"xml\"")]
+        [InlineData("\"JSON\"")]
+        public void RegistrationRequiresJsonFormatWithoutAddingIt(string format)
+        {
+            using (var transport = new AuthenticationTransport(null))
+            {
+                var account = RegistrationFields();
+                if (format == "absent") account.Remove("format");
+                else account["format"] = JToken.Parse(format);
+                Assert.Null(transport.Manager.RegisterLegacyMemberJson("synthetic-plan", account, out var error));
+                Assert.True(error == "Legacy member registration requires the JSON format string.",
+                    "Expected a fixed format error.");
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        public void RegistrationRequiresAConfiguredApiKey(string key)
+        {
+            using (var transport = new AuthenticationTransport(null, key: key))
+            {
+                Assert.Null(transport.Manager.RegisterLegacyMemberJson("synthetic-plan", RegistrationFields(), out var error));
+                Assert.True(error == "A Route4Me API key is required.", "Expected a fixed key error.");
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RegistrationDoesNotRewriteTermsOrConfirmationOrAddFields(bool nullValues)
+        {
+            const string plan = "synthetic-plan";
+            var account = RegistrationFields();
+            account["chkTerms"] = nullValues ? JValue.CreateNull() : new JValue("0");
+            account["strPassword_2"] = nullValues ? JValue.CreateNull() : new JValue("");
+            using (var transport = new AuthenticationTransport("{}"))
+            {
+                Assert.NotNull(transport.Manager.RegisterLegacyMemberJson(plan, account, out var error));
+                Assert.True(string.IsNullOrEmpty(error), "Expected HTTP success.");
+                AssertRegistrationRequest(transport, plan);
+                var sent = JObject.Parse(transport.Body);
+                Assert.Equal(3, sent.Count);
+                Assert.True(JToken.DeepEquals(account, sent), "Explicit terms or confirmation changed.");
+            }
+        }
+
+        [Theory]
+        [InlineData("", 200)]
+        [InlineData("null", 201)]
+        [InlineData(null, 204)]
+        public void RegistrationDoesNotInferSuccessFromAnEmptyResponse(string fixture, int status)
+        {
+            const string plan = "synthetic-plan";
+            using (var transport = new AuthenticationTransport(fixture, status))
+            {
+                Assert.Null(transport.Manager.RegisterLegacyMemberJson(plan, RegistrationFields(), out var error));
+                Assert.True(string.IsNullOrEmpty(error), "Expected an empty HTTP success.");
+                AssertRegistrationRequest(transport, plan);
+            }
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("false")]
+        [InlineData("{\"unreadable\":]")]
+        public void RegistrationReturnsFixedParsingErrors(string fixture)
+        {
+            const string plan = "synthetic-plan";
+            using (var transport = new AuthenticationTransport(fixture))
+            {
+                Assert.Null(transport.Manager.RegisterLegacyMemberJson(plan, RegistrationFields(), out var error));
+                Assert.True(error == "Legacy member registration response was not a JSON object.",
+                    "Expected a fixed parsing error.");
+                AssertRegistrationRequest(transport, plan);
+            }
+        }
+
+        [Theory]
+        [InlineData(302)]
+        [InlineData(307)]
+        [InlineData(308)]
+        [InlineData(400)]
+        [InlineData(500)]
+        public void RegistrationReturnsFixedHttpErrorsWithoutReplaying(int status)
+        {
+            const string plan = "synthetic-plan";
+            var fixture = "{\"detail\":\"" + ReturnedKey + "\"}";
+            using (var transport = new AuthenticationTransport(fixture, status))
+            {
+                var result = transport.Manager.RegisterLegacyMemberJson(plan, RegistrationFields(), out var error);
+                Assert.True(result == null, "Expected no response on an HTTP failure.");
+                Assert.True(error == "Legacy member registration request failed (HTTP " +
+                    status.ToString(CultureInfo.InvariantCulture) + ").", "Expected a fixed HTTP error.");
+                AssertRegistrationRequest(transport, plan);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("network", "failed.")]
+        [InlineData("read", "failed.")]
+        [InlineData("timeout", "was canceled or timed out.")]
+        public void RegistrationReturnsFixedTransportErrorsWithoutFallingBack(string failure, string suffix)
+        {
+            const string plan = "synthetic-plan";
+            using (var transport = new AuthenticationTransport("", failure: failure))
+            {
+                Assert.Null(transport.Manager.RegisterLegacyMemberJson(plan, RegistrationFields(), out var error));
+                Assert.True(error == "Legacy member registration request " + suffix, "Expected a fixed request error.");
+                AssertRegistrationRequest(transport, plan);
+                if (failure == "read") Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Fact]
+        public void RegistrationExistingFormStillUsesFormEncodingAndTypedResults()
+        {
+            const string plan = "synthetic-plan";
+            const string key = "synthetic-form-key";
+            using (var transport = new AuthenticationTransport("{\"status\":false,\"member_id\":42}", key: key))
+            {
+                var result = transport.Manager.UserRegistration(new MemberParameters
+                {
+                    Plan = plan,
+                    StrIndustry = "synthetic industry",
+                    StrFirstName = "synthetic first",
+                    StrLastName = "",
+                    StrEmail = Email,
+                    Format = "json",
+                    ChkTerms = 0,
+                    DeviceType = "synthetic device",
+                    StrPassword_1 = Password,
+                    StrPassword_2 = ""
+                }, out var error);
+
+                Assert.True(string.IsNullOrEmpty(error), "Expected a legacy form response.");
+                Assert.NotNull(result);
+                Assert.Equal(false, result.Status);
+                Assert.Equal(42, result.MemberId);
+                AssertWire(transport, key, "application/x-www-form-urlencoded", "/actions/register_action.php", plan);
+                Assert.Equal(1, transport.OriginalClientAcquisitions);
+                var form = HttpUtility.ParseQueryString(transport.Body, Encoding.UTF8);
+                Assert.Equal(9, form.Count);
+                Assert.True(form["strEmail"] == Email && form["strPassword_1"] == Password,
+                    "Expected both form credentials.");
+                Assert.Equal("", form["strPassword_2"]);
+                Assert.Equal("0", form["chkTerms"]);
+                Assert.Equal("json", form["format"]);
+            }
+        }
+
+        private static JObject RegistrationFields()
+        {
+            return new JObject { ["chkTerms"] = false, ["strPassword_2"] = "synthetic confirmation", ["format"] = "json" };
+        }
+
+        private static void AssertRegistrationRequest(AuthenticationTransport transport, string plan)
+        {
+            AssertWire(transport, ApiKey, "application/json", "/actions/register_action.php", plan);
+            Assert.Equal(0, transport.OriginalClientAcquisitions);
+        }
+
         private static void AssertJsonRequest(AuthenticationTransport transport, string email, string password, string key = ApiKey)
         {
             AssertWire(transport, key, "application/json");
@@ -273,12 +516,13 @@ namespace Route4MeSdkV5UnitTest
             Assert.Equal("json", (string)body["format"]);
         }
 
-        private static void AssertWire(AuthenticationTransport transport, string key, string contentType)
+        private static void AssertWire(AuthenticationTransport transport, string key, string contentType,
+            string path = "/actions/authenticate.php", string plan = null)
         {
             Assert.Equal(1, transport.Calls);
             Assert.Equal(HttpMethod.Post, transport.Method);
             Assert.Equal("https://api.route4me.com", transport.Uri.GetLeftPart(UriPartial.Authority));
-            Assert.Equal("/actions/authenticate.php", transport.Uri.AbsolutePath);
+            Assert.Equal(path, transport.Uri.AbsolutePath);
             Assert.True(string.IsNullOrEmpty(transport.Uri.Fragment), "Expected no URI fragment.");
             Assert.Equal(contentType, transport.ContentType);
             Assert.Equal("application/json", transport.Accept);
@@ -287,9 +531,10 @@ namespace Route4MeSdkV5UnitTest
             Assert.True(transport.HasCancellationToken);
             Assert.Equal(TimeSpan.FromMinutes(30), transport.Client.Timeout);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query, Encoding.UTF8);
-            Assert.Equal(1, query.Count);
+            Assert.Equal(plan == null ? 1 : 2, query.Count);
             var keys = query.GetValues("api_key");
             Assert.True(keys?.Length == 1 && keys[0] == key, "Expected one encoded manager API key.");
+            if (plan != null) Assert.Equal(plan, Assert.Single(query.GetValues("plan")));
         }
 
         private sealed class NonPumpingContext : SynchronizationContext
