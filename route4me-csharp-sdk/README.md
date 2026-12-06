@@ -538,6 +538,28 @@ if (error == null && result?.Data != null)
 
 The `string[]` input is left unchanged. The returned `PlannedRouteStatusResponse.Data` contains the existing `RouteStatusResponse` model, including nullable coordinates and 64-bit Unix timestamps. A null input array returns an error before sending a request; empty arrays and individual ID values are sent for API validation. HTTP, transport and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
+### Find route insertion positions
+
+`Route4MeManagerV5.FindRouteInsertionPositions` sends the [documented synchronous lookup](https://integrate.route4me.com/reference/lookup-for-new-destination) to `POST /modules/api/v5.0/routes/lookup-for-new-destination`. It returns suggested insertion positions without changing routes. Use an API key and existing route from an account reserved for testing:
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["lat"] = 0m,
+    ["lng"] = 0m, // Replace both coordinates with the test destination.
+    ["route_ids"] = new Newtonsoft.Json.Linq.JArray(testRouteId),
+    ["insert_mode"] = "optimal_after_last_visited",
+    ["recommend_by"] = "distance"
+};
+var options = route4MeV5.FindRouteInsertionPositions(request, out var error);
+if (error == null && options != null)
+    Console.WriteLine($"Insertion options returned: {options.Count}");
+```
+
+The request requires finite numeric `lat` and `lng`, including zero. Supply `scheduled_for` as `YYYY-MM-DD` when not supplying `route_ids`. Optional controls are `insert_mode` (`optimal_anywhere`, `optimal_after_last_visited`, `end_of_route`, `beginning_of_route`), `recommend_by` (`distance`, `duration`), integer `lookup_results_limit` and numeric `max_increase_percent_allowed`. Unset controls remain omitted so the service can apply its defaults; supplied nulls, zero values and additional fields are preserved, with detailed validation left to the API. The caller's JSON is not changed. This is the operation used by the [published sibling SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs#L553).
+
+The complete `JArray` retains route identifiers, recommended stop numbers, old and new time/distance values, nullable increases and time violations, and additional fields. Date-like strings remain strings. Empty arrays stay empty; empty or JSON-null responses return null without an error. Invalid required coordinates, request failures and malformed JSON return null and set `error`. Avoid printing coordinates, route details or the response payload. The existing methods that add destinations remain separate.
+
 ### Read a page of V5 route directions
 
 `Route4MeManagerV5.GetRouteDirections` uses the [documented V5 directions endpoint](https://integrate.route4me.com/reference/list-route-directions), `GET /modules/api/v5.0/routes/{route_id}/directions`:
@@ -594,6 +616,27 @@ Set `routeId` to an existing route ID and supply dates as `YYYY-MM-DD`. Date str
 
 Empty or JSON-null responses return null. Invalid route IDs, request failures and malformed JSON set `error`.
 
+### Update an existing recurring schedule
+
+`Route4MeManagerV5.UpdateSchedule` sends the [published schedule update](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/update_schedule.sh) to `PUT /modules/api/v5.0/recurring-routes/schedules/{scheduleUid}`. Use a schedule from a test account and supply the recurrence changes you intend to make:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject
+{
+    ["name"] = "Test recurrence",
+    ["schedule_blacklist"] = new Newtonsoft.Json.Linq.JArray(),
+    ["schedule"] = testScheduleJson,
+    ["timezone"] = "America/New_York"
+};
+var result = route4MeV5.UpdateSchedule(testScheduleUid, changes, out var error);
+if (error == null && result?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Schedule records returned: {rows.Count}");
+```
+
+`testScheduleJson` is a JSON **string**, as in the [current official request body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteSchedules/update_schedule_data.json). The method sends all supplied fields unchanged, preserving omission, explicit nulls, zero values and the caller's schedule representation, including arrays. It does not add defaults, remove fields or modify the input object; the API validates the supplied values. The complete response retains the [published `data` array](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/ScheduleList.cs), nested schedule values and additional fields. Empty or JSON-null responses return null; invalid input, request failures and malformed JSON set `error`.
+
+`UpdateRouteSchedule` remains the separate operation for changing a route's assignment at `/recurring-routes/route-schedules/{routeId}`.
+
 ### Create a recurring master route
 
 `Route4MeManagerV5.CreateRecurringMasterRoute` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/create_master_route.sh) to `/modules/api/v5.0/recurring-routes/master-routes`. Use an existing route and associated member and vehicle from a test account, with recurrence settings you intend to create:
@@ -621,6 +664,23 @@ if (error == null && result != null)
 `testScheduleJson` is a JSON **string**, as shown in the [published request body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/create_master_route_data.json). The method sends the caller's object unchanged, including explicit false, zero, null, omitted fields and the supplied schedule representation; the API validates individual fields. The full response retains the [published `status` and `data` object](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/CreateMasterRouteResponse.cs), nested schedule data and additional fields. Empty or JSON-null responses return null, while input, request and JSON errors set `error`. No polling or other API operation follows the POST.
 
 The separate `/modules/api/v5.0/routes/master-route` operation accepts route parameters and addresses; this recurring-route method does not call that endpoint.
+
+### Create a route schedule assignment
+
+`Route4MeManagerV5.CreateRouteSchedule` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/create_route_schedule.sh) to `/modules/api/v5.0/recurring-routes/route-schedules`. Select an existing route and schedule in your test account that you intend to associate:
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["route_id"] = routeIdInTestAccount,
+    ["schedule_uid"] = scheduleUidInTestAccount
+};
+var result = route4MeV5.CreateRouteSchedule(request, out var error);
+if (error == null && result?["data"] is Newtonsoft.Json.Linq.JArray assignments)
+    Console.WriteLine($"Schedule assignments returned: {assignments.Count}");
+```
+
+The two ID fields must be JSON strings; the API validates their values. The [published request type](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/RouteSchedule.cs) also supports an integer `member_id` and string `vehicle_id`. Only supplied fields are sent, retaining explicit null, zero, false and nested values without modifying the caller's object. The complete `JObject` response preserves its `data` array, additional fields and date-like strings. Empty or JSON-null responses return null without inventing a success value; request failures and invalid JSON return null and set `error`. Avoid printing the request, returned route details or account information.
 
 ### List V5 route schedule assignments
 
@@ -1002,6 +1062,20 @@ else
 The complete `JObject[]` retains the [published response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/Telematics%20Calls/get_telematics_vehicles_locations_RESPONSE.json), including the mixed field names `vehicle_id`, `EventDateTime`, `Speed`, `Latitude`, `Longitude`, and nested `custom_data`. Empty arrays stay empty; empty or JSON-null responses return null with an empty error string. Failures return null and a description that omits credentials, request URLs and response bodies. The example prints only the returned row count.
 
 This is the legacy gateway connection read. The production V5 `ListTelematicsConnections` and `GetVehicleLocations` operations keep their existing hosts, authentication and response models. Normal HTTPS certificate validation remains enabled.
+
+### Read grouped event statistics
+
+`Route4MeManager.GetGroupedStatistics` sends one [published statistics GET](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Statistics) to `oa.route4me.com`. Choose an event and pass Unix timestamps in seconds as the `from_ts` and `trim_ts` values.
+
+```csharp
+var result = route4Me.GetGroupedStatistics(
+    Route4MeSDK.QueryTypes.GroupedStatistic.RoutesCreated,
+    fromTimestamp, trimTimestamp, out var error);
+if (string.IsNullOrEmpty(error) && result?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Grouped count rows returned: {rows.Count}");
+```
+
+Available events are GPS tracks received, analysis sessions created, depots detected, routes created, route destinations created, stops detected, and telematics connections created. The complete response preserves each returned `time` and `counter` value and any additional fields. Errors populate `error`. An empty or JSON-null response returns null.
 
 ### List connection accounts from the legacy telematics gateway
 
