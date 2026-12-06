@@ -47,7 +47,7 @@ jobs:
           dotnet-version: 3.1.426
       - name: Build the .NET Standard SDK
         run: dotnet build $env:LIBRARY_PROJECT --configuration Release --framework netstandard2.0
-      - name: Run offline login and API key cases
+      - name: Run offline OA session and API key cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.OaSessionTests'
@@ -56,8 +56,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 70) { throw 'Expected 70 passing OA login and API key cases.' }
+          if ($passed.Count -ne 85) { throw 'Expected 85 passing OA session and API key cases.' }
           $expected = @{
+            LogoutSendsOnlyCookiesScopedToThePublishedRequest = 2
+            LogoutRequiresACookieForTheExactService = 4
+            LogoutPreservesServiceResultsAndSanitizesFailures = 8
+            LogoutCookiesAreConfinedToTheExplicitRequest = 1
             LoginSendsOnlyTheExactJsonFieldsAndOwnsItsContent = 1
             KeyListSendsTheSuppliedTokenOnlyInItsHeader = 2
             KeyCreationSendsOneAuthorizedPostAndPreservesTheReceipt = 2
