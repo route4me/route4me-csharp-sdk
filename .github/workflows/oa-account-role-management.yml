@@ -61,4 +61,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 27) { throw 'Expected 27 passing Operational Assessment account role cases.' }
+          if ($passed.Count -ne 53) { throw 'Expected 53 passing Operational Assessment account role cases.' }
