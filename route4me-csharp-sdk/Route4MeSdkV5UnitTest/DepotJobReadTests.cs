@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -387,6 +388,107 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Empty(error);
                 AssertDepotMetadataRequest(transport, documentation);
             }
+        }
+
+        [Theory]
+        [InlineData("0")]
+        [InlineData("1")]
+        [InlineData("9007199254740993")]
+        [InlineData("18446744073709551615")]
+        public void ReadsExactlyOneTerritoryPageAndPreservesRawResponse(string page)
+        {
+            const string contentType = "application/octet-stream";
+            var bytes = new byte[] { 0, 255, 128, 10, 32 };
+            var location = new Uri("https://example.invalid/unused-page");
+            using (var transport = new JobTransport(null, status: 206, binaryBody: bytes, configure: response =>
+            {
+                response.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+                response.Content.Headers.TryAddWithoutValidation("X-Fixture-Content", "opaque");
+                response.Headers.TryAddWithoutValidation("X-Fixture-Response", new[] { "first", "second" });
+                response.Headers.Location = location;
+            }))
+            {
+                var result = transport.Manager.GetDepotTerritories(ulong.Parse(page, CultureInfo.InvariantCulture),
+                    out var error);
+
+                Assert.Empty(error);
+                Assert.Equal(HttpStatusCode.PartialContent, result.StatusCode);
+                Assert.Equal(bytes, result.RawBody);
+                Assert.Equal(contentType, Assert.Single(result.Headers["CONTENT-TYPE"]));
+                Assert.Equal("opaque", Assert.Single(result.Headers["x-fixture-content"]));
+                Assert.Equal(new[] { "first", "second" }, result.Headers["x-fixture-response"]);
+                Assert.Equal(location.OriginalString, Assert.Single(result.Headers["location"]));
+                AssertTerritoryRequest(transport, page);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(null, 204)]
+        [InlineData("", 200)]
+        public void ReturnsEmptyTerritoryBytesForAbsentOrEmptySuccessfulContent(string body, int status)
+        {
+            using (var transport = new JobTransport(body, status))
+            {
+                var result = transport.Manager.GetDepotTerritories(1, out var error);
+
+                Assert.Empty(error);
+                Assert.Equal((HttpStatusCode)status, result.StatusCode);
+                Assert.Empty(result.RawBody);
+                AssertTerritoryRequest(transport, "1");
+            }
+        }
+
+        [Theory]
+        [InlineData(302)]
+        [InlineData(307)]
+        [InlineData(400)]
+        [InlineData(500)]
+        public void ReportsFixedTerritoryHttpFailuresWithoutFollowingAnotherRequest(int status)
+        {
+            using (var transport = new JobTransport("fixture-private", status,
+                configure: response => response.Headers.Location = new Uri("https://example.invalid/not-followed")))
+            {
+                Assert.Null(transport.Manager.GetDepotTerritories(1, out var error));
+                Assert.Equal("Depot territory request failed (HTTP " + status + ").", error);
+                AssertTerritoryRequest(transport, "1");
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public void RequiresAnApiKeyBeforeReadingTerritories(string key)
+        {
+            using (var transport = new JobTransport(null, key: key))
+            {
+                Assert.Null(transport.Manager.GetDepotTerritories(1, out var error));
+                Assert.Equal("A Route4Me API key is required.", error);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData("network", "Depot territory request failed.")]
+        [InlineData("canceled", "Depot territory request was canceled or timed out.")]
+        public void UsesFixedTransportErrorsForTerritoryRequests(string failure, string expected)
+        {
+            using (var transport = new JobTransport(null, failure: failure))
+            {
+                Assert.Null(transport.Manager.GetDepotTerritories(1, out var error));
+                Assert.Equal(expected, error);
+                AssertTerritoryRequest(transport, "1");
+            }
+        }
+
+        private static void AssertTerritoryRequest(JobTransport transport, string page)
+        {
+            AssertBodylessRequest(transport, "/depots/territory/api/v1.0/territory/");
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query, Encoding.UTF8);
+            Assert.Equal(2, query.AllKeys.Length);
+            Assert.Equal(Key, Assert.Single(query.GetValues("api_key")));
+            Assert.Equal(page, Assert.Single(query.GetValues("page")));
         }
 
         private static JObject ReadDepotMetadata(JobTransport transport, bool documentation, out string error)
