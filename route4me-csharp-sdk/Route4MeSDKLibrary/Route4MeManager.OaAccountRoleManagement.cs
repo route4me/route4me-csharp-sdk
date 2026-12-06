@@ -7,7 +7,7 @@ namespace Route4MeSDK
     public sealed partial class Route4MeManager
     {
         private const string OaRoleManagementUserPath = "/api/v1/user/";
-        private static readonly HttpMethod OaVendorActivationMethod = new HttpMethod("PATCH");
+        private static readonly HttpMethod OaActiveStatePatchMethod = new HttpMethod("PATCH");
 
         /// <summary>Sets the active state of one Operational Assessment vendor account.</summary>
         /// <param name="vendorId">The vendor ID, encoded as one path segment.</param>
@@ -16,15 +16,38 @@ namespace Route4MeSDK
         /// <returns>The complete response object, or null when unavailable.</returns>
         public JObject SetOaVendorActive(string vendorId, bool isActive, out string errorString)
         {
-            if (!IsOaReadableResourceId(vendorId))
-            {
-                errorString = "An OA vendor ID other than a dot segment is required.";
-                return null;
-            }
+            return SetOaRoleActive("vendors", "OA vendor", vendorId, isActive, out errorString);
+        }
 
-            return SendOaRoleManagementRequest(
-                () => OaRoleManagementUserPath + "vendors/" + Uri.EscapeDataString(vendorId),
-                OaVendorActivationMethod, "OA vendor activation", out errorString, new JObject { ["is_active"] = isActive });
+        /// <summary>Sets the active state of one Operational Assessment administrator.</summary>
+        /// <param name="adminId">The administrator ID, encoded as one path segment.</param>
+        /// <param name="isActive">The explicit new active state.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete response object, or null when unavailable.</returns>
+        public JObject SetOaAdminActive(string adminId, bool isActive, out string errorString)
+        {
+            return SetOaRoleActive("admins", "OA administrator", adminId, isActive, out errorString);
+        }
+
+        /// <summary>Sets the active state of one Operational Assessment affiliate.</summary>
+        /// <param name="affiliateId">The affiliate ID, encoded as one path segment.</param>
+        /// <param name="isActive">The explicit new active state.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete response object, or null when unavailable.</returns>
+        public JObject SetOaAffiliateActive(string affiliateId, bool isActive, out string errorString)
+        {
+            return SetOaRoleActive("affiliates", "OA affiliate", affiliateId, isActive, out errorString);
+        }
+
+        /// <summary>Sets the active state of one Operational Assessment participant.</summary>
+        /// <param name="participantId">The participant ID, encoded as one path segment.</param>
+        /// <param name="isActive">The explicit new active state.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete response object, or null when unavailable.</returns>
+        /// <remarks>The response can contain confidential account information. Avoid logging the response.</remarks>
+        public JObject SetOaParticipantActive(string participantId, bool isActive, out string errorString)
+        {
+            return SetOaRoleActive("participants", "OA participant", participantId, isActive, out errorString);
         }
 
         /// <summary>Updates the supplied fields of an Operational Assessment administrator.</summary>
@@ -92,6 +115,21 @@ namespace Route4MeSDK
 
             return SendOaRoleManagementRequest(() => OaRoleManagementUserPath + "participants/register",
                 HttpMethod.Post, "OA participant registration", out errorString, registration);
+        }
+
+        private JObject SetOaRoleActive(string resourcePath, string resourceName, string id, bool isActive,
+            out string errorString)
+        {
+            if (!IsOaReadableResourceId(id))
+            {
+                errorString = "An " + resourceName + " ID other than a dot segment is required.";
+                return null;
+            }
+
+            return SendOaRoleManagementRequest(
+                () => OaRoleManagementUserPath + resourcePath + "/" + Uri.EscapeDataString(id),
+                OaActiveStatePatchMethod, resourceName + " activation", out errorString,
+                new JObject { ["is_active"] = isActive });
         }
 
         private JObject SendOaRoleManagementRequest(Func<string> path, HttpMethod method, string operation,
