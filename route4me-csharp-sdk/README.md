@@ -913,9 +913,22 @@ if (error == null && capacityProfiles?["data"] is Newtonsoft.Json.Linq.JArray ro
     Console.WriteLine($"Capacity profile rows returned: {rows.Count}");
 ```
 
-The complete `JObject` retains the [published collection response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleCapacityProfilesResponse.cs), including `data`, `links`, `meta`, nulls, date strings and additional fields. The request uses the server's default page and filters. This method does not select a page, merge pages, apply filters or follow returned links; the example reports only the rows actually returned.
+The overload below supplies a page, a page size and a search filter. Set `MergePages = true` to request server-side page merging. Unset options use the server defaults. [Vehicle API schema](https://github.com/route4me/route4me-json-schemas/blob/master/API5/vehicles.json)
 
-Empty or JSON-null responses return null without an error. Request or JSON parsing failures set `error`. Existing capacity-profile lookup, deletion and vehicle-profile APIs remain unchanged.
+```csharp
+var filteredProfiles = route4MeV5.ListVehicleCapacityProfiles(
+    new Route4MeSDK.QueryTypes.V5.VehicleCapacityProfileListOptions
+    {
+        Page = 2,
+        PerPage = 25,
+        SearchQuery = "Refrigerated"
+    },
+    out var filteredError);
+if (filteredError == null && filteredProfiles?["data"] is Newtonsoft.Json.Linq.JArray filteredRows)
+    Console.WriteLine($"Capacity profiles on this page: {filteredRows.Count}");
+```
+
+Both overloads return the complete `JObject`, including `data`, `links`, `meta`, nulls, date strings and additional fields. Each call makes one request. Empty or JSON-null responses return null without an error. Request or JSON parsing failures set the error result. [Published collection response](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleCapacityProfilesResponse.cs)
 
 ### Retrieve a V5 vehicle capacity profile
 

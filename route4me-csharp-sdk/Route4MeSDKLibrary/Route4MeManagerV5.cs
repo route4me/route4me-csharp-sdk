@@ -5688,6 +5688,41 @@ namespace Route4MeSDK
         {
             var json = GetStringResponseFromAPI(new GenericParameters(),
                 R4MEInfrastructureSettingsV5.VehicleCapacityProfiles, HttpMethodType.Get, out resultResponse);
+            return ReadVehicleCapacityProfilesResponse(json, ref resultResponse);
+        }
+
+        /// <summary>Lists vehicle capacity profiles with optional pagination and search.</summary>
+        /// <param name="options">Pagination and search options. Null uses server defaults.</param>
+        /// <param name="resultResponse">The error response when the request fails or JSON is invalid.</param>
+        /// <returns>The complete collection object, including data, links and meta.</returns>
+        public JObject ListVehicleCapacityProfiles(VehicleCapacityProfileListOptions options,
+            out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) request.ParametersCollection.Add("api_key", _mApiKey);
+
+            if (options != null)
+            {
+                if (options.Page.HasValue)
+                    request.ParametersCollection.Add("page", options.Page.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.PerPage.HasValue)
+                    request.ParametersCollection.Add("per_page", options.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+                if (options.MergePages.HasValue)
+                    request.ParametersCollection.Add("merge_pages", options.MergePages.Value ? "true" : "false");
+                if (options.SearchQuery != null)
+                {
+                    var filters = new JObject { ["search_query"] = options.SearchQuery };
+                    request.ParametersCollection.Add("filters", filters.ToString(Formatting.None));
+                }
+            }
+
+            var json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.VehicleCapacityProfiles,
+                HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
+            return ReadVehicleCapacityProfilesResponse(json, ref resultResponse);
+        }
+
+        private static JObject ReadVehicleCapacityProfilesResponse(string json, ref ResultResponse resultResponse)
+        {
             if (json == null) return null;
 
             try
