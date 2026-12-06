@@ -1,9 +1,10 @@
-name: Offline legacy member JSON authentication
+name: Offline legacy member JSON authentication and signup
 
 on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyMemberJsonAuthentication.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyMemberJsonRegistration.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyAddressDetection.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
@@ -20,6 +21,7 @@ on:
     branches: [master]
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyMemberJsonAuthentication.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyMemberJsonRegistration.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyAddressDetection.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
@@ -55,7 +57,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard SDK
         run: dotnet build $env:LIBRARY_PROJECT --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline legacy authentication cases
+      - name: Run offline legacy authentication and signup cases
         shell: pwsh
         env:
           HTTP_PROXY: 'http://127.0.0.1:9'
@@ -69,6 +71,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 34) { throw 'Expected 34 passing legacy authentication cases.' }
+          if ($passed.Count -ne 68) { throw 'Expected 68 passing legacy authentication and signup cases.' }
+          $registration = @($passed | Where-Object { $_.testName.StartsWith("$suite.Registration") })
+          if ($registration.Count -ne 34) { throw 'Expected 34 passing legacy signup cases.' }
           $form = @($passed | Where-Object { $_.testName.StartsWith("$suite.ExistingUserAuthenticationRemainsAFormRequestWithTypedResponse") })
           if ($form.Count -ne 2) { throw 'Expected both legacy form authentication cases.' }
