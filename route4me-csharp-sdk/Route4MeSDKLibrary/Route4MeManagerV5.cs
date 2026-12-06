@@ -4719,6 +4719,80 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Requests clearing all custom data for a route using one null-valued field.</summary>
+        /// <param name="routeId">The 32-character hexadecimal route ID.</param>
+        /// <param name="fieldName">The explicit field name to send with a JSON null value.</param>
+        /// <param name="resultResponse">A fixed error description for invalid input or a failed request.</param>
+        /// <returns>The complete custom-data response object, or null when unavailable.</returns>
+        public JObject ClearRouteCustomData(string routeId, string fieldName, out ResultResponse resultResponse)
+        {
+            if (routeId == null || routeId.Length != 32 || !Guid.TryParseExact(routeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A 32-character hexadecimal route ID is required."));
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(fieldName) || string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A custom-data field name and Route4Me API key are required."));
+                return null;
+            }
+
+            var result = Task.Run(() => ClearRouteCustomDataAsync(routeId, fieldName)).GetAwaiter().GetResult();
+            resultResponse = result.Item2;
+            return result.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> ClearRouteCustomDataAsync(string routeId, string fieldName)
+        {
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.Routes + "/" + routeId + "/custom-data?api_key=" +
+                    Uri.EscapeDataString(_mApiKey);
+                var body = new JObject { [fieldName] = JValue.CreateNull() };
+                var client = _routeExportClient ?? RouteExportClient.Value;
+                using (var request = new HttpRequestMessage(HttpMethod.Put, endpoint))
+                {
+                    request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8);
+                    request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    using (var response = await client.SendAsync(request).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            var status = (int)response.StatusCode;
+                            var error = BuildErrorResponse(new HttpRequestException("Route custom-data clear request failed (HTTP " +
+                                status.ToString(CultureInfo.InvariantCulture) + ")."));
+                            error.Code = status;
+                            return Tuple.Create<JObject, ResultResponse>(null, error);
+                        }
+
+                        var text = response.Content == null ? string.Empty :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        return Tuple.Create(JsonConvert.DeserializeObject<JObject>(text, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        }), (ResultResponse)null);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null, BuildErrorResponse(new InvalidOperationException(
+                    "Route custom-data clear response was not a JSON object.")));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null, BuildErrorResponse(new TimeoutException(
+                    "Route custom-data clear request was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null, BuildErrorResponse(new HttpRequestException(
+                    "Route custom-data clear request failed.")));
+            }
+        }
+
         /// <summary>Retrieves custom data for multiple routes in one request.</summary>
         /// <param name="routeIds">The route IDs to look up.</param>
         /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
