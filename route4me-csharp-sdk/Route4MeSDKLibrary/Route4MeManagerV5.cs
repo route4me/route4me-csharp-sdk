@@ -1889,6 +1889,26 @@ namespace Route4MeSDK
             return ReadOrderCustomFieldResponse(json, ref resultResponse);
         }
 
+        /// <summary>Deletes one V5 order custom field by its integer ID.</summary>
+        /// <param name="orderCustomFieldId">The nonnegative V5 order custom field ID.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete status response, or null on failure or an empty or JSON-null response.</returns>
+        public JObject DeleteOrderCustomField(long orderCustomFieldId, out ResultResponse resultResponse)
+        {
+            if (orderCustomFieldId < 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(orderCustomFieldId),
+                    "The order custom field ID must be nonnegative."));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.OrderCustomFields + "/" +
+                orderCustomFieldId.ToString(CultureInfo.InvariantCulture);
+            var response = Task.Run(() => DeleteV5ResourceWithoutBodyAsync(endpoint)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
         /// <summary>Creates an order custom field from its V5 JSON definition.</summary>
         /// <param name="field">The name, label and type of the field, with optional type metadata.</param>
         /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
