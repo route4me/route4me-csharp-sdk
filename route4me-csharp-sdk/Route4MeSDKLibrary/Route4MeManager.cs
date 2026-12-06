@@ -10,7 +10,6 @@ using System.Net.Http.Headers;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using fastJSON;
 using Newtonsoft.Json;
@@ -4244,14 +4243,10 @@ namespace Route4MeSDK
             {
                 content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
-                var result = CompleteAsyncRequest(() => GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(request,
+                return CompleteAsyncRequest(() => GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(request,
                     R4MEInfrastructureSettings.FastGeocoder,
                     HttpMethodType.Post,
                     content, false), out errorString);
-
-                Thread.SpinWait(5000);
-
-                return result;
             }
 
             ;
@@ -4474,8 +4469,6 @@ namespace Route4MeSDK
                     HttpMethodType.Post,
                     content,
                     false), out errorString);
-
-            Thread.SpinWait(5000);
 
             return result?.Status ?? false;
         }
