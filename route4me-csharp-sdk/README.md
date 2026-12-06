@@ -749,6 +749,19 @@ Set `routeId` to an existing route ID from your account. The complete `JObject` 
 
 Empty or JSON-null responses return null. Invalid IDs, request failures and malformed JSON set `error`. This read does not assign or modify a schedule and does not change other route methods or sample runner defaults.
 
+### Replace the custom data for a V5 route
+
+Supply every key you want the route to retain. The API removes omitted keys and clears the map when you pass an empty dictionary. Use a test route for this example. [Published cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/update_route_custom_data.sh) · [Replacement behavior](https://github.com/route4me/route4me-python-sdk/blob/200aa4a649907a4799d42239f7c25a1d2e0c784a/route4me/routes_v5.py)
+
+```csharp
+var completeCustomData = new System.Collections.Generic.Dictionary<string, string>
+{
+    ["service_level"] = "standard",
+    ["purchase_order"] = "PO-42"
+};
+var saved = route4MeV5.ReplaceRouteCustomData(testRouteId, completeCustomData, out var error);
+```
+
 ### Read route status history
 
 `Route4MeManagerV5.GetRouteStatusHistory` retrieves `GET /modules/api/v5.0/route-status/{routeId}/history`, as used by the [official Python SDK](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route_status.py#L39).

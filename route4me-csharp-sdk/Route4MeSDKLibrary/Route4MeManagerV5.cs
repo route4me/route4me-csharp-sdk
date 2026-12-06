@@ -3929,6 +3929,57 @@ namespace Route4MeSDK
             return response;
         }
 
+        /// <summary>Replaces the entire custom-data map of a V5 route.</summary>
+        /// <param name="routeId">The 32-character hexadecimal route ID.</param>
+        /// <param name="customData">The desired string map. Omitted keys are removed, and an empty map clears it.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON response is invalid.</param>
+        /// <returns>The complete saved custom-data object, or null on failure or an empty response.</returns>
+        public JObject ReplaceRouteCustomData(string routeId, IReadOnlyDictionary<string, string> customData,
+            out ResultResponse resultResponse)
+        {
+            if (routeId == null || routeId.Length != 32 || !Guid.TryParseExact(routeId, "N", out _))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A 32-character hexadecimal route ID is required.", nameof(routeId)));
+                return null;
+            }
+
+            if (customData == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(customData)));
+                return null;
+            }
+
+            var body = new JObject();
+            foreach (var field in customData)
+            {
+                if (field.Value == null)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Route custom data values must be strings.", nameof(customData)));
+                    return null;
+                }
+                body.Add(field.Key, field.Value);
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Routes + "/" + routeId + "/custom-data";
+            var json = SendV5JsonBodyForText(body, endpoint, HttpMethodType.Put, out resultResponse);
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Retrieves custom data for multiple routes in one request.</summary>
         /// <param name="routeIds">The route IDs to look up.</param>
         /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
