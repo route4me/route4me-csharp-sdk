@@ -733,6 +733,31 @@ The request requires finite numeric `lat` and `lng`, including zero. Supply `sch
 
 The complete `JArray` retains route identifiers, recommended stop numbers, old and new time/distance values, nullable increases and time violations, and additional fields. Date-like strings remain strings. Empty arrays stay empty; empty or JSON-null responses return null without an error. Invalid required coordinates, request failures and malformed JSON return null and set `error`. Avoid printing coordinates, route details or the response payload. The existing methods that add destinations remain separate.
 
+### Read the complete fallback route datatable response
+
+`GetRouteDataTableWithoutElasticSearchRaw` sends the existing `RouteFilterParameters` JSON body to `POST https://wh.route4me.com/modules/api/v5.0/routes/fallback/datatable`. This is the [published fallback operation](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/Routes/AddonRoutesApi/Route.php#L221). Use a manager configured for a test account:
+
+```csharp
+var filters = new Route4MeSDK.QueryTypes.V5.RouteFilterParameters
+{
+    Page = 1,
+    PerPage = 10,
+    Directions = false,
+    Notes = false
+};
+var receipt = route4MeV5.GetRouteDataTableWithoutElasticSearchRaw(filters, out var error);
+if (error != null)
+    Console.WriteLine("The fallback datatable request failed.");
+else if (receipt is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Routes returned: {rows.Count}");
+else if (receipt is Newtonsoft.Json.Linq.JObject envelope && envelope["data"] is Newtonsoft.Json.Linq.JArray data)
+    Console.WriteLine($"Routes returned: {data.Count}");
+```
+
+The complete `JToken` preserves both a bare route array and the `data` envelope used by the [published .NET fallback reader](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs#L251). Additional fields, numeric IDs, false values and nested nulls are retained; date-like text remains text. The method does not extract routes or infer a success flag. Empty and JSON-null responses return null; request and JSON parsing failures set `error`.
+
+Filter serialization follows the existing typed method, including its omission and default rules. The caller's filters and additional query collection are unchanged; authentication uses the configured manager key. The request does not follow redirects or use cookies and has a five-minute deadline covering response buffering. Failures return fixed diagnostics; HTTP failures retain the numeric status in `error.Code`, without copying response bodies or exception details. The existing typed fallback, historical naming and ElasticSearch methods retain their behavior. Avoid printing route data.
+
 ### Read a page of V5 route directions
 
 `Route4MeManagerV5.GetRouteDirections` uses the [documented V5 directions endpoint](https://integrate.route4me.com/reference/list-route-directions), `GET /modules/api/v5.0/routes/{route_id}/directions`:
