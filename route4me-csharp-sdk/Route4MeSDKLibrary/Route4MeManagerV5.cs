@@ -1510,6 +1510,21 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Orders Platform Search
+
+        /// <summary>Searches V5 orders using the supplied orders-platform criteria.</summary>
+        /// <param name="request">Optional JSON criteria and pagination. Null sends an empty object.</param>
+        /// <param name="resultResponse">The request or JSON parsing error, if any.</param>
+        /// <returns>The complete search response, including results, total and any requested fields.</returns>
+        public JObject SearchOrders(JObject request, out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.MainHost + "/orders-platform";
+            var json = SendV5JsonBodyForText(request ?? new JObject(), endpoint, HttpMethodType.Post, out resultResponse);
+            return ReadV5JsonObject(json, ref resultResponse);
+        }
+
+        #endregion
+
         #region Orders Batch Creation
 
         /// <summary>Submits multiple orders in a single request.</summary>
@@ -3737,7 +3752,7 @@ namespace Route4MeSDK
             using (var content = new StringContent(body, Encoding.UTF8, "application/json"))
                 json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RoutesList,
                     HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
-            return ReadRoutesListResponse(json, ref resultResponse);
+            return ReadV5JsonObject(json, ref resultResponse);
         }
 
         /// <summary>Gets routes from the legacy V5 Web API using limit and offset pagination.</summary>
@@ -3758,10 +3773,10 @@ namespace Route4MeSDK
 
             var json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.LegacyWebApiRoutes,
                 HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
-            return ReadRoutesListResponse(json, ref resultResponse);
+            return ReadV5JsonObject(json, ref resultResponse);
         }
 
-        private static JObject ReadRoutesListResponse(string json, ref ResultResponse resultResponse)
+        private static JObject ReadV5JsonObject(string json, ref ResultResponse resultResponse)
         {
             if (json == null) return null;
 
@@ -3788,7 +3803,7 @@ namespace Route4MeSDK
         {
             const string endpoint = "https://wh.route4me.com/modules/api/v5.1/routes";
             var json = SendV5JsonBodyForText(request ?? new JObject(), endpoint, HttpMethodType.Post, out resultResponse);
-            return ReadRoutesListResponse(json, ref resultResponse);
+            return ReadV5JsonObject(json, ref resultResponse);
         }
 
         public DataObjectRoute[] GetAllRoutesWithPagination(RouteParametersQuery routeParameters,
