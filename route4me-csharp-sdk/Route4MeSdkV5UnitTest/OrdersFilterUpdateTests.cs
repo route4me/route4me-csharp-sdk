@@ -20,6 +20,8 @@ namespace Route4MeSdkV5UnitTest
     public class OrdersFilterUpdateTests
     {
         private const string UpdatePath = "/modules/api/v5.0/orders-platform/batch-update/filter";
+        private const string DeletePath = "/modules/api/v5.0/orders-platform/batch-delete";
+        private const string FixtureOrderId = "fixture-order";
 
         [Theory]
         [InlineData("en-US")]
@@ -265,6 +267,130 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("en-US")]
+        [InlineData("fr-FR")]
+        public void BatchDeletionPreservesIdsInInputOrderAndTheCompleteResponse(string cultureName)
+        {
+            var orderIds = new[] { "second /?&=# café 日本語", FixtureOrderId, "second /?&=# café 日本語" };
+            var snapshot = (string[])orderIds.Clone();
+            const string payload = "{'status':false,'async':true,'future':{'at':'2030-01-02T03:04:05+01:00'," +
+                "'count':9007199254740993,'amount':0.1234567890123456789012345678,'values':[null,0,false,{}]}}";
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                using (var transport = new OrdersTransport(payload))
+                {
+                    var result = transport.Manager.BatchDeleteOrders(orderIds, out var error);
+
+                    Assert.Null(error);
+                    Assert.True(JToken.DeepEquals(Parse(payload), result));
+                    Assert.Equal(JTokenType.String, result["future"]["at"].Type);
+                    Assert.Equal(9007199254740993L, result["future"]["count"].Value<long>());
+                    Assert.Equal(0.1234567890123456789012345678m, result["future"]["amount"].Value<decimal>());
+                    var body = Parse(transport.Body);
+                    Assert.Equal("order_ids", Assert.Single(body.Properties()).Name);
+                    Assert.Equal(snapshot, Assert.IsType<JArray>(body["order_ids"]).Values<string>());
+                    Assert.Equal(snapshot, orderIds);
+                    AssertBatchDeletePost(transport);
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
+        }
+
+        [Theory]
+        [InlineData("{'status':true}")]
+        [InlineData("{'status':false}")]
+        [InlineData("{'status':true,'async':true}")]
+        [InlineData("{'status':null}")]
+        [InlineData("{}")]
+        public void BatchDeletionReturnsStatusWithoutInferringSuccess(string payload)
+        {
+            using (var transport = new OrdersTransport(payload))
+            {
+                var result = transport.Manager.BatchDeleteOrders(new[] { FixtureOrderId }, out var error);
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(Parse(payload), result));
+                AssertBatchDeletePost(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData("fixture /?&=+# café 日本語 %26")]
+        [InlineData(null)]
+        [InlineData("")]
+        public void BatchDeletionEncodesTheKeyOnceAndOmitsAbsentKeys(string apiKey)
+        {
+            using (var transport = new OrdersTransport("{\"status\":true}", apiKey: apiKey))
+            {
+                var result = transport.Manager.BatchDeleteOrders(new[] { FixtureOrderId }, out var error);
+                Assert.Null(error);
+                Assert.True(result["status"].Value<bool>());
+                Assert.Equal("{\"order_ids\":[\"fixture-order\"]}", transport.Body);
+                AssertBatchDeletePost(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void BatchDeletionRequiresAtLeastOneOrderId(bool empty)
+        {
+            using (var transport = new OrdersTransport("{}"))
+            {
+                Assert.Null(transport.Manager.BatchDeleteOrders(empty ? Array.Empty<string>() : null, out var error));
+                Assert.False(error.Status);
+                Assert.Contains("order ID", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void BatchDeletionPreservesEmptyAndNullResponses(string payload)
+        {
+            using (var transport = new OrdersTransport(payload))
+            {
+                Assert.Null(transport.Manager.BatchDeleteOrders(new[] { FixtureOrderId }, out var error));
+                Assert.Null(error);
+                AssertBatchDeletePost(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData("validation", 406, "{\"status\":false,\"code\":406,\"messages\":{\"order_ids\":[\"Invalid order selection\"]}}")]
+        [InlineData("raw", 403, "{\"error\":\"Order deletion not permitted\"}")]
+        [InlineData("invalid-json", 200, "{")]
+        [InlineData("array", 200, "[]")]
+        [InlineData("transport", 200, "{}")]
+        [InlineData("canceled", 200, "{}")]
+        public void BatchDeletionReportsFailuresThroughTheSdkErrorChannel(string failure, int status, string payload)
+        {
+            using (var transport = new OrdersTransport(payload, status, streamContent: failure != "raw",
+                failure: failure))
+            {
+                Assert.Null(transport.Manager.BatchDeleteOrders(new[] { FixtureOrderId }, out var error));
+                Assert.False(error.Status);
+                if (failure == "validation")
+                {
+                    Assert.Equal(406, error.Code);
+                    Assert.Equal("Invalid order selection", Assert.Single(error.Messages["order_ids"]));
+                }
+                else if (failure == "raw")
+                    Assert.Equal(payload, Assert.Single(error.Messages["ErrorMessageContent"]));
+                else
+                    Assert.NotEmpty(Assert.Single(error.Messages["Error"]));
+                AssertBatchDeletePost(transport);
+            }
+        }
+
         private static JObject Request() => Parse(
             "{'data':{'address_alias':'Fixture'},'filters':{'order_ids':['fixture-order']}}");
 
@@ -284,6 +410,16 @@ namespace Route4MeSdkV5UnitTest
             AssertCommon(transport);
             Assert.Equal(HttpMethod.Put, transport.Method);
             Assert.Equal(UpdatePath, transport.Uri.AbsolutePath);
+            Assert.Equal("application/json", transport.MediaType);
+            Assert.Equal("utf-8", transport.Charset);
+            Assert.False(transport.RequestStream.CanRead);
+        }
+
+        private static void AssertBatchDeletePost(OrdersTransport transport)
+        {
+            AssertCommon(transport);
+            Assert.Equal(HttpMethod.Post, transport.Method);
+            Assert.Equal(DeletePath, transport.Uri.AbsolutePath);
             Assert.Equal("application/json", transport.MediaType);
             Assert.Equal("utf-8", transport.Charset);
             Assert.False(transport.RequestStream.CanRead);

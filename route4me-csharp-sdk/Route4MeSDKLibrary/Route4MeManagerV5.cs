@@ -1701,6 +1701,49 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Orders Batch Deletion
+
+        /// <summary>Deletes the selected orders in one V5 request.</summary>
+        /// <param name="orderIds">The IDs of the orders to delete, in the order to send them.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete response object, or null on failure or an empty or JSON-null response.</returns>
+        /// <example><code>var result = manager.BatchDeleteOrders(selectedOrderIds, out var error);</code></example>
+        public JObject BatchDeleteOrders(string[] orderIds, out ResultResponse resultResponse)
+        {
+            if (orderIds == null || orderIds.Length == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "At least one order ID is required.", nameof(orderIds)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+            var body = new JObject { ["order_ids"] = new JArray(orderIds) };
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.OrdersBatchDelete,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Order Custom User Fields
 
         /// <summary>Returns the order custom user fields defined for the account.</summary>

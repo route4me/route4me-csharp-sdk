@@ -278,6 +278,7 @@
         #endregion
 
         public const string AddressBarcodes = MainHost + "/address-barcodes";
+        public const string OrdersBatchDelete = MainHost + "/orders-platform/batch-delete";
         public const string OrderCustomUserFields = MainHost + "/order-custom-user-fields";
         public const string OrderCustomFields = MainHost + "/orders/custom-fields";
         public const string OrdersHistory = MainHost + "/orders/history";
