@@ -6278,7 +6278,7 @@ namespace Route4MeSDK
         }
 
         private JObject ReadOaJsonResponse(Func<string> path, LegacyEncodedQueryParameters query, string operation,
-            out string errorString)
+            out string errorString, HttpMethod method = null, JObject body = null)
         {
             if (string.IsNullOrEmpty(_mApiKey))
             {
@@ -6286,18 +6286,23 @@ namespace Route4MeSDK
                 return null;
             }
 
-            return CompleteAsyncRequest(() => ReadOaJsonResponseAsync(path, query, operation), out errorString);
+            return CompleteAsyncRequest(() => ReadOaJsonResponseAsync(path, query, operation, method, body), out errorString);
         }
 
         private async Task<Tuple<JObject, string>> ReadOaJsonResponseAsync(Func<string> path,
-            LegacyEncodedQueryParameters query, string operation)
+            LegacyEncodedQueryParameters query, string operation, HttpMethod method, JObject body)
         {
             try
             {
                 var client = _oaClientOverride ?? OaJsonReadClient.Value;
-                using (var request = new HttpRequestMessage(HttpMethod.Get, OaHost + path() + query.Serialize()))
+                using (var request = new HttpRequestMessage(method ?? HttpMethod.Get, OaHost + path() + query.Serialize()))
                 {
                     request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    if (body != null)
+                    {
+                        request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8);
+                        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                    }
                     using (var response = await client.SendAsync(request).ConfigureAwait(false))
                     {
                         if (!response.IsSuccessStatusCode)
