@@ -1697,6 +1697,35 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Gets users for the account through the legacy member endpoint with server defaults.</summary>
+        /// <param name="errorString">An empty string on success, otherwise a description of the failure.</param>
+        /// <returns>The complete JSON object containing the results, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetMemberUsers(out string errorString)
+        {
+            var parameters = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            var json = GetStringResponseFromAPI(parameters, R4MEInfrastructureSettings.ViewMemberUsers,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Legacy member users request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Legacy member users response was not a JSON object.";
+                return null;
+            }
+        }
+
         /// <summary>Lists one page of users for the account through the legacy member endpoint.</summary>
         /// <param name="limit">The maximum number of users requested in the page.</param>
         /// <param name="offset">The offset sent to the server.</param>

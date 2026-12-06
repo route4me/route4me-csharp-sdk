@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Specialized;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -17,6 +18,88 @@ namespace Route4MeSdkV5UnitTest
 {
     public class MemberUsersListTests
     {
+        [Theory]
+        [InlineData("fixture-key")]
+        [InlineData("fixture&key+literal%20#")]
+        public void GetsCompleteResultsObjectWithoutPageOptions(string apiKey)
+        {
+            const string payload = "{\"results\":[{\"member_id\":\"00042\",\"OWNER_MEMBER_ID\":\"7\"," +
+                "\"member_first_name\":\"Café\",\"member_picture\":null,\"READONLY_USER\":\"TRUE\"," +
+                "\"date_of_birth\":\"2000-01-02T00:00:00+02:00\"},{\"member_id\":9007199254740993}]," +
+                "\"metadata\":{\"enabled\":false,\"amount\":0.1234567890123456789012345678,\"tags\":[\"first\",null]}}";
+            using (var transport = new MemberUsersTransport(payload, apiKey: apiKey))
+            {
+                var response = transport.Manager.GetMemberUsers(out var error);
+
+                Assert.Equal(string.Empty, error);
+                var rows = (JArray)response["results"];
+                Assert.Equal(2, rows.Count);
+                Assert.Equal("00042", (string)rows[0]["member_id"]);
+                Assert.Equal("7", (string)rows[0]["OWNER_MEMBER_ID"]);
+                Assert.Equal("Café", (string)rows[0]["member_first_name"]);
+                Assert.Equal(JTokenType.Null, rows[0]["member_picture"].Type);
+                Assert.Equal("TRUE", (string)rows[0]["READONLY_USER"]);
+                Assert.Equal(JTokenType.String, rows[0]["date_of_birth"].Type);
+                Assert.Equal("2000-01-02T00:00:00+02:00", (string)rows[0]["date_of_birth"]);
+                Assert.Equal(9007199254740993L, (long)rows[1]["member_id"]);
+                Assert.False((bool)response["metadata"]["enabled"]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)response["metadata"]["amount"]);
+                Assert.Equal(JTokenType.Null, response["metadata"]["tags"][1].Type);
+                AssertUnpaginatedRequest(transport, apiKey);
+                Assert.True(transport.Stream.WasDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("{\"results\":[]}")]
+        [InlineData("{\"results\":null}")]
+        [InlineData("{}")]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void GetsEmptyAndNullResultsWithTheirOriginalMeaning(string payload)
+        {
+            using (var transport = new MemberUsersTransport(payload))
+            {
+                var response = transport.Manager.GetMemberUsers(out var error);
+
+                Assert.Equal(string.Empty, error);
+                if (payload == "null" || string.IsNullOrWhiteSpace(payload)) Assert.Null(response);
+                else Assert.True(JToken.DeepEquals(JObject.Parse(payload), response));
+                AssertUnpaginatedRequest(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData("{\"results\":[\"fixture-private\", ]")]
+        [InlineData("[\"fixture-private\"]")]
+        [InlineData("\"fixture-private\"")]
+        [InlineData("false")]
+        public void GetMemberUsersUsesAFixedParsingError(string payload)
+        {
+            using (var transport = new MemberUsersTransport(payload))
+            {
+                Assert.Null(transport.Manager.GetMemberUsers(out var error));
+                Assert.Equal("Legacy member users response was not a JSON object.", error);
+                AssertUnpaginatedRequest(transport);
+                Assert.True(transport.Stream.WasDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("forbidden")]
+        [InlineData("network")]
+        [InlineData("canceled")]
+        public void GetMemberUsersUsesAFixedRequestError(string failure)
+        {
+            using (var transport = new MemberUsersTransport("{\"message\":\"fixture-private\"}", failure))
+            {
+                Assert.Null(transport.Manager.GetMemberUsers(out var error));
+                Assert.Equal("Legacy member users request failed.", error);
+                AssertUnpaginatedRequest(transport);
+            }
+        }
+
         [Fact]
         public void ReturnsCompleteRowsFromTheBareArray()
         {
@@ -135,18 +218,31 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        private static void AssertUnpaginatedRequest(MemberUsersTransport transport, string apiKey = "fixture-key")
+        {
+            var query = ReadMemberUsersQuery(transport);
+            Assert.Equal(1, query.Count);
+            Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
+        }
+
         private static void AssertPageRequest(MemberUsersTransport transport, string limit, string offset)
+        {
+            var query = ReadMemberUsersQuery(transport);
+            Assert.Equal(3, query.Count);
+            Assert.Equal("fixture-key", query["api_key"]);
+            Assert.Equal(limit, query["limit"]);
+            Assert.Equal(offset, query["offset"]);
+        }
+
+        private static NameValueCollection ReadMemberUsersQuery(MemberUsersTransport transport)
         {
             Assert.Equal(1, transport.RequestCount);
             Assert.Equal("https://api.route4me.com", transport.Authority);
             Assert.Equal(HttpMethod.Get, transport.Method);
             Assert.Equal("/api/member/view_users.php", transport.RequestUri.AbsolutePath);
             Assert.False(transport.HasBody);
-            var query = HttpUtility.ParseQueryString(transport.RequestUri.Query);
-            Assert.Equal(3, query.Count);
-            Assert.Equal("fixture-key", query["api_key"]);
-            Assert.Equal(limit, query["limit"]);
-            Assert.Equal(offset, query["offset"]);
+            Assert.Equal(string.Empty, transport.RequestUri.Fragment);
+            return HttpUtility.ParseQueryString(transport.RequestUri.Query);
         }
 
         private sealed class MemberUsersTransport : HttpMessageHandler
@@ -164,11 +260,11 @@ namespace Route4MeSdkV5UnitTest
             internal bool HasBody { get; private set; }
             internal TrackingStream Stream { get; private set; }
 
-            internal MemberUsersTransport(string payload, string failure = null)
+            internal MemberUsersTransport(string payload, string failure = null, string apiKey = "fixture-key")
             {
                 this.payload = payload;
                 this.failure = failure;
-                Manager = new Route4MeManager("fixture-key", Acquire);
+                Manager = new Route4MeManager(apiKey, Acquire);
             }
 
             private HttpClientHolder Acquire(string authority)
