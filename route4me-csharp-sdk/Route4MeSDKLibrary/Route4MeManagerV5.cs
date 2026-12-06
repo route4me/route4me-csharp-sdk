@@ -49,12 +49,14 @@ namespace Route4MeSDK
         }
 
         internal Route4MeManagerV5(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
-            HttpClient addressBookJobStatusClient, HttpClient routeExportClient = null)
+            HttpClient addressBookJobStatusClient, HttpClient routeExportClient = null,
+            HttpClient automaticTerritoriesCreateClient = null)
         {
             _mApiKey = apiKey;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
             _jobTrackerReadClient = addressBookJobStatusClient;
             _routeExportClient = routeExportClient;
+            _automaticTerritoriesCreateClient = automaticTerritoriesCreateClient;
         }
 
         #endregion
@@ -65,6 +67,7 @@ namespace Route4MeSDK
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
         private readonly HttpClient _jobTrackerReadClient;
         private readonly HttpClient _routeExportClient;
+        private readonly HttpClient _automaticTerritoriesCreateClient;
 
         private static readonly Lazy<HttpClient> JobTrackerReadClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(
@@ -72,6 +75,11 @@ namespace Route4MeSDK
                 allowAutoRedirect: false));
 
         private static readonly Lazy<HttpClient> RouteExportClient = new Lazy<HttpClient>(() =>
+            HttpClientHolderManager.CreateHttpClient(
+                new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
+                allowAutoRedirect: false, useCookies: false));
+
+        private static readonly Lazy<HttpClient> AutomaticTerritoriesCreateClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(
                 new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
                 allowAutoRedirect: false, useCookies: false));
@@ -5961,6 +5969,135 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Automatic Territories Job Creation
+
+        /// <summary>Submits address points for automatic territory generation.</summary>
+        /// <param name="addresses">Points supplied as id, lat and lng fields.</param>
+        /// <param name="resultResponse">The error response when validation or submission fails.</param>
+        /// <param name="mode">The clustering mode. The default is zero.</param>
+        /// <param name="parameters">Parameters for the selected mode. Null sends an empty array.</param>
+        /// <returns>The first acknowledgment, including the job ID when supplied by the API.</returns>
+        public AutomaticTerritoriesJobResponse CreateAutomaticTerritoriesJob(JArray addresses,
+            out ResultResponse resultResponse, int mode = 0, JArray parameters = null)
+        {
+            if (addresses == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(addresses)));
+                return null;
+            }
+
+            var points = new JArray();
+            foreach (var value in addresses)
+            {
+                if (!(value is JObject point) ||
+                    (point["id"]?.Type != JTokenType.String && !IsAutomaticTerritoriesNumber(point["id"])) ||
+                    !IsAutomaticTerritoriesNumber(point["lat"]) || !IsAutomaticTerritoriesNumber(point["lng"]))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Each address must contain a string or numeric id and finite numeric lat and lng.",
+                        nameof(addresses)));
+                    return null;
+                }
+
+                points.Add(new JObject { ["id"] = point["id"], ["lat"] = point["lat"], ["lng"] = point["lng"] });
+            }
+
+            var body = new JObject
+            {
+                ["addresses"] = points,
+                ["mode"] = mode,
+                ["params"] = parameters?.DeepClone() ?? new JArray()
+            };
+            var reply = Task.Run(() => CreateAutomaticTerritoriesJobAsync(body)).GetAwaiter().GetResult();
+            resultResponse = reply.Item2;
+            return reply.Item1;
+        }
+
+        private static bool IsAutomaticTerritoriesNumber(JToken token)
+        {
+            if (token?.Type == JTokenType.Integer) return true;
+            if (token?.Type != JTokenType.Float) return false;
+
+            var number = token.Value<double>();
+            return !double.IsNaN(number) && !double.IsInfinity(number);
+        }
+
+        private async Task<Tuple<AutomaticTerritoriesJobResponse, ResultResponse>> CreateAutomaticTerritoriesJobAsync(
+            JObject body)
+        {
+            const string requestName = "Automatic territories job creation request";
+            try
+            {
+                var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
+                var client = _automaticTerritoriesCreateClient ?? AutomaticTerritoriesCreateClient.Value;
+                var path = new Uri(R4MEInfrastructureSettingsV5.AutomaticTerritories + query).PathAndQuery;
+
+                using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var response = await client.PostWithTimeoutAsync(path, content).ConfigureAwait(false))
+                {
+                    var status = response.StatusCode;
+                    if (status != HttpStatusCode.Accepted && status != HttpStatusCode.OK)
+                    {
+                        var code = ((int)status).ToString(CultureInfo.InvariantCulture);
+                        return Tuple.Create<AutomaticTerritoriesJobResponse, ResultResponse>(null,
+                            BuildErrorResponse(new HttpRequestException(requestName + " failed (HTTP " + code + ").")));
+                    }
+
+                    var rawBody = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    string jobId = null;
+                    if (response.Headers.TryGetValues("X-job-id", out var ids))
+                        foreach (var id in ids)
+                        {
+                            jobId = id;
+                            break;
+                        }
+                    if (string.IsNullOrEmpty(jobId))
+                        jobId = ReadAutomaticTerritoriesJobId(rawBody, status == HttpStatusCode.OK);
+
+                    return Tuple.Create<AutomaticTerritoriesJobResponse, ResultResponse>(
+                        new AutomaticTerritoriesJobResponse(status, jobId, response.Headers.Location?.OriginalString,
+                            rawBody), null);
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<AutomaticTerritoriesJobResponse, ResultResponse>(null,
+                    BuildErrorResponse(new JsonSerializationException(
+                        "Automatic territories job creation returned an invalid acknowledgment.")));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<AutomaticTerritoriesJobResponse, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(requestName + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<AutomaticTerritoriesJobResponse, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(requestName + " failed.")));
+            }
+        }
+
+        private static string ReadAutomaticTerritoriesJobId(string rawBody, bool requiresJson)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(rawBody)) throw new JsonSerializationException("Missing acknowledgment.");
+                var response = JsonConvert.DeserializeObject<JObject>(rawBody,
+                    new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+                var jobId = response?["job_id"];
+                if (jobId == null || jobId.Type == JTokenType.Null) return null;
+                if (jobId.Type != JTokenType.String) throw new JsonSerializationException("Expected a job ID string.");
+                return jobId.Value<string>();
+            }
+            catch (JsonException) when (!requiresJson)
+            {
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Vehicle Capacity Profiles
 
         /// <summary>Creates a V5 vehicle capacity profile from the supplied JSON object.</summary>
@@ -7214,6 +7351,73 @@ namespace Route4MeSDK
                 resultResponse = BuildErrorResponse(exception);
                 return null;
             }
+        }
+
+        #endregion
+
+        #region Territories
+
+        /// <summary>Lists V5 territories and any requested address and order details.</summary>
+        /// <param name="parameters">Optional filters. Null uses the server defaults.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete territory response as a JSON object or array, or null on failure or an absent response.</returns>
+        public JToken ListTerritories(TerritoryListParameters parameters, out ResultResponse resultResponse)
+        {
+            var request = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) request.ParametersCollection.Add("api_key", _mApiKey);
+            if (parameters != null)
+            {
+                if (parameters.Latitude.HasValue)
+                    request.ParametersCollection.Add("lat", parameters.Latitude.Value.ToString("R", CultureInfo.InvariantCulture));
+                if (parameters.Longitude.HasValue)
+                    request.ParametersCollection.Add("lng", parameters.Longitude.Value.ToString("R", CultureInfo.InvariantCulture));
+                if (parameters.Date != null) request.ParametersCollection.Add("date", parameters.Date);
+                if (parameters.ScheduledStart != null)
+                    request.ParametersCollection.Add("scheduled_start", parameters.ScheduledStart);
+                if (parameters.ScheduledEnd != null)
+                    request.ParametersCollection.Add("scheduled_end", parameters.ScheduledEnd);
+                if (parameters.IncludeAddresses.HasValue)
+                    request.ParametersCollection.Add("addresses", parameters.IncludeAddresses.Value ? "1" : "0");
+                if (parameters.IncludeOrders.HasValue)
+                    request.ParametersCollection.Add("orders", parameters.IncludeOrders.Value ? "1" : "0");
+                if (parameters.IncludeAddressCount.HasValue)
+                    request.ParametersCollection.Add("addresses_count", parameters.IncludeAddressCount.Value ? "1" : "0");
+                if (parameters.IncludeOrderCount.HasValue)
+                    request.ParametersCollection.Add("orders_count", parameters.IncludeOrderCount.Value ? "1" : "0");
+            }
+
+            try
+            {
+                var json = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.Territories,
+                    HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
+                if (resultResponse != null)
+                {
+                    resultResponse = BuildErrorResponse(new HttpRequestException("V5 territory list request failed."));
+                    return null;
+                }
+                if (string.IsNullOrWhiteSpace(json)) return null;
+
+                var response = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+                if (response == null || response.Type == JTokenType.Null) return null;
+                if (response is JObject || response is JArray) return response;
+            }
+            catch (UriFormatException)
+            {
+                resultResponse = BuildErrorResponse(new HttpRequestException("V5 territory list request failed."));
+                return null;
+            }
+            catch (JsonException)
+            {
+                // Use the same error for malformed JSON and an unexpected root type.
+            }
+
+            resultResponse = BuildErrorResponse(new JsonSerializationException(
+                "V5 territory list response was not a JSON object or array."));
+            return null;
         }
 
         #endregion
