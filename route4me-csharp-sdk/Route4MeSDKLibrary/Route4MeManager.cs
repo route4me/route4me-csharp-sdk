@@ -1626,6 +1626,36 @@ namespace Route4MeSDK
                 HttpMethodType.Get, false, out errorString);
         }
 
+        /// <summary>Looks up a route by an asset query.</summary>
+        /// <param name="query">The asset query to look up.</param>
+        /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
+        /// <returns>The response text, including an empty response, or null on failure.</returns>
+        public string FindAssetRoute(string query, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                errorString = "An asset query is required.";
+                return null;
+            }
+
+            var request = new LegacyEncodedQueryParameters { ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey };
+            request.ParametersCollection.Add("query", query);
+
+            const string requestFailed = "Asset route lookup request failed.";
+            try
+            {
+                var response = GetStringResponseFromAPI(request, R4MEInfrastructureSettings.AssetRouteLookup,
+                    HttpMethodType.Get, out var transportError);
+                errorString = string.IsNullOrEmpty(transportError) ? string.Empty : requestFailed;
+                return errorString.Length == 0 ? response : null;
+            }
+            catch (UriFormatException)
+            {
+                errorString = requestFailed;
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Get user locations
         /// </summary>
