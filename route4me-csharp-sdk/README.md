@@ -990,6 +990,15 @@ if (error == null && accepted?.Code == 202)
     Console.WriteLine("Vehicle activation request accepted.");
 ```
 
+### Read a V5 vehicle job
+
+Use the job ID supplied by the API to read its status or result. Both calls return the complete JSON response and expose the actual HTTP status, including Accepted (202). [Status request](https://github.com/route4me/route4me-curl/blob/master/API_5/Linux/Vehicles/get_vehicle_job_status.sh) · [Result request](https://github.com/route4me/route4me-curl/blob/master/API_5/Linux/Vehicles/get_vehicle_job_result.sh)
+
+```csharp
+var status = route4MeV5.GetVehicleJobStatus(jobId, out var httpStatus, out var statusError);
+var result = route4MeV5.GetVehicleJobResult(jobId, out var resultHttpStatus, out var resultError);
+```
+
 ### Temporarily assign a vehicle to a member
 
 `Route4MeManagerV5.AssignVehicleToMember` sends the [current assignment request](https://integrate.route4me.com/reference/create-temporary-vehicle.md) to `POST /modules/api/v5.0/vehicles/assign`. This changes the vehicle's member assignment. Use a test account with an existing test vehicle and member, and choose the intended expiration time in Unix seconds:

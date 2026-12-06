@@ -2352,8 +2352,15 @@ namespace Route4MeSDK
             return response.Item1;
         }
 
-        private async Task<Tuple<JObject, ResultResponse>> DeleteV5ResourceWithoutBodyAsync(string endpoint)
+        private Task<Tuple<JObject, ResultResponse, HttpStatusCode?>> DeleteV5ResourceWithoutBodyAsync(string endpoint)
         {
+            return SendV5ResourceWithoutBodyAsync(HttpMethod.Delete, endpoint);
+        }
+
+        private async Task<Tuple<JObject, ResultResponse, HttpStatusCode?>> SendV5ResourceWithoutBodyAsync(
+            HttpMethod method, string endpoint)
+        {
+            HttpStatusCode? statusCode = null;
             try
             {
                 var parameters = new GenericParameters();
@@ -2361,9 +2368,10 @@ namespace Route4MeSDK
                     parameters.ParametersCollection.Add("api_key", _mApiKey);
                 var uri = new Uri(endpoint + parameters.Serialize());
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(HttpMethod.Delete, uri.PathAndQuery))
+                using (var request = new HttpRequestMessage(method, uri.PathAndQuery))
                 using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
                 {
+                    statusCode = response.StatusCode;
                     var body = response.Content == null ? string.Empty :
                         await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (response.IsSuccessStatusCode)
@@ -2373,19 +2381,19 @@ namespace Route4MeSDK
                             DateParseHandling = DateParseHandling.None,
                             FloatParseHandling = FloatParseHandling.Decimal
                         });
-                        return Tuple.Create(resource, (ResultResponse)null);
+                        return Tuple.Create(resource, (ResultResponse)null, statusCode);
                     }
 
-                    return Tuple.Create((JObject)null, ReadV5WriteError(body, response.StatusCode));
+                    return Tuple.Create((JObject)null, ReadV5ResourceError(body, response.StatusCode), statusCode);
                 }
             }
             catch (Exception exception)
             {
-                return Tuple.Create((JObject)null, BuildErrorResponse(exception));
+                return Tuple.Create((JObject)null, BuildErrorResponse(exception), statusCode);
             }
         }
 
-        private static ResultResponse ReadV5WriteError(string body, HttpStatusCode statusCode)
+        private static ResultResponse ReadV5ResourceError(string body, HttpStatusCode statusCode)
         {
             ResultResponse error;
             try
@@ -5842,13 +5850,64 @@ namespace Route4MeSDK
 
                     var bodyText = response.Content == null ? string.Empty :
                         await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    return Tuple.Create((ResultResponse)null, ReadV5WriteError(bodyText, response.StatusCode));
+                    return Tuple.Create((ResultResponse)null, ReadV5ResourceError(bodyText, response.StatusCode));
                 }
             }
             catch (Exception exception)
             {
                 return Tuple.Create((ResultResponse)null, BuildErrorResponse(exception));
             }
+        }
+
+        /// <summary>Reads the status of a V5 vehicle job.</summary>
+        /// <param name="jobId">The vehicle job ID.</param>
+        /// <param name="statusCode">The HTTP status, or null if no response arrived.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON parsing fails.</param>
+        /// <returns>The complete status JSON, or null on failure or an empty response.</returns>
+        public JObject GetVehicleJobStatus(string jobId, out HttpStatusCode? statusCode,
+            out ResultResponse resultResponse)
+        {
+            return GetVehicleJob(jobId, "status", out statusCode, out resultResponse);
+        }
+
+        /// <summary>Reads the result of a V5 vehicle job.</summary>
+        /// <param name="jobId">The vehicle job ID.</param>
+        /// <param name="statusCode">The HTTP status, or null if no response arrived.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON parsing fails.</param>
+        /// <returns>The complete result JSON, or null on failure or an empty response.</returns>
+        public JObject GetVehicleJobResult(string jobId, out HttpStatusCode? statusCode,
+            out ResultResponse resultResponse)
+        {
+            return GetVehicleJob(jobId, "result", out statusCode, out resultResponse);
+        }
+
+        private JObject GetVehicleJob(string jobId, string operation, out HttpStatusCode? statusCode,
+            out ResultResponse resultResponse)
+        {
+            statusCode = null;
+            if (string.IsNullOrWhiteSpace(jobId) || jobId == "." || jobId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A vehicle job ID is required.", nameof(jobId)));
+                return null;
+            }
+
+            string encodedId;
+            try
+            {
+                encodedId = Uri.EscapeDataString(jobId);
+            }
+            catch (UriFormatException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Vehicles + "/job-tracker/" + operation + "/" + encodedId;
+            var response = Task.Run(() => SendV5ResourceWithoutBodyAsync(HttpMethod.Get, endpoint))
+                .GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            statusCode = response.Item3;
+            return response.Item1;
         }
 
         /// <summary>Temporarily assigns a vehicle using a numeric member ID and Unix expiration seconds.</summary>
