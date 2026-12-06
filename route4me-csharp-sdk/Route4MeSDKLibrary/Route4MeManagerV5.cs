@@ -5098,7 +5098,7 @@ namespace Route4MeSDK
         /// <summary>Deletes the schedule assignment for the specified route.</summary>
         /// <param name="routeId">A nonempty route ID, encoded as one path segment.</param>
         /// <param name="resultResponse">The error response when the ID, request or JSON is invalid.</param>
-        /// <returns>The complete returned status object and metadata, without inferring success from an empty response.</returns>
+        /// <returns>The complete status object, a returned Boolean under status, or null for an empty response.</returns>
         public JObject DeleteRouteSchedule(string routeId, out ResultResponse resultResponse)
         {
             if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
@@ -5117,6 +5117,10 @@ namespace Route4MeSDK
                     content, true, out resultResponse);
             }
             if (json == null) return null;
+
+            var status = json.Trim();
+            if (status == "true" || status == "false")
+                return new JObject { ["status"] = status == "true" };
 
             try
             {
