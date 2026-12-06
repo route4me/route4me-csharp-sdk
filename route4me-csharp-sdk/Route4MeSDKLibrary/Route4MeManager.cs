@@ -1680,6 +1680,111 @@ namespace Route4MeSDK
                 false), out errorString);
         }
 
+        /// <summary>Gets account user locations and selects positions that belong to the specified route.</summary>
+        /// <param name="routeId">The route ID to match exactly against the returned positions.</param>
+        /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
+        /// <returns>The matching member records with their matching positions, an empty array if none match, or null on failure.</returns>
+        /// <remarks>The SDK filters one account response. It keeps all fields on the returned members and positions.</remarks>
+        public JObject[] GetUserLocationsForRoute(string routeId, out string errorString)
+        {
+            if (string.IsNullOrEmpty(routeId))
+            {
+                errorString = "A route ID is required.";
+                return null;
+            }
+
+            var request = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            const string requestFailed = "User location request failed.";
+            try
+            {
+                var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettings.UserLocation,
+                    HttpMethodType.Get, out var transportError);
+                if (!string.IsNullOrEmpty(transportError))
+                {
+                    errorString = requestFailed;
+                    return null;
+                }
+
+                errorString = string.Empty;
+                if (string.IsNullOrWhiteSpace(json)) return Array.Empty<JObject>();
+
+                var response = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+                return SelectUserLocationsForRoute(response, routeId);
+            }
+            catch (JsonException)
+            {
+                errorString = "User location response has an invalid JSON structure.";
+                return null;
+            }
+            catch (UriFormatException)
+            {
+                errorString = requestFailed;
+                return null;
+            }
+        }
+
+        private static JObject[] SelectUserLocationsForRoute(JToken response, string routeId)
+        {
+            if (response == null || response.Type == JTokenType.Null) return Array.Empty<JObject>();
+
+            IEnumerable<JToken> records;
+            if (response is JArray array) records = array;
+            else if (response is JObject keyedMembers)
+                records = keyedMembers.Properties().OrderBy(member => member.Name, StringComparer.Ordinal)
+                    .Select(member => member.Value);
+            else throw new JsonSerializationException("Expected an array or object of user locations.");
+
+            var matches = new List<JObject>();
+            foreach (var record in records)
+            {
+                if (record.Type == JTokenType.Null) continue;
+                if (!(record is JObject member))
+                    throw new JsonSerializationException("Expected a user location object.");
+
+                var tracking = member["tracking"];
+                if (tracking is JArray positions)
+                {
+                    var selected = positions.Where(position => IsUserLocationOnRoute(position, routeId)).ToArray();
+                    if (selected.Length == 0) continue;
+                    if (selected.Length != positions.Count) positions.ReplaceAll(selected);
+                }
+                else if (!IsUserLocationOnRoute(tracking, routeId)) continue;
+
+                matches.Add(member);
+            }
+
+            if (matches.Count == 0) return Array.Empty<JObject>();
+
+            // Detach the selected records so their Parent links do not retain excluded account data.
+            if (response is JArray memberArray) memberArray.RemoveAll();
+            else
+                foreach (var member in matches)
+                    ((JProperty)member.Parent).Value = JValue.CreateNull();
+
+            return matches.ToArray();
+        }
+
+        private static bool IsUserLocationOnRoute(JToken position, string routeId)
+        {
+            if (position == null || position.Type == JTokenType.Null) return false;
+            if (!(position is JObject fields))
+                throw new JsonSerializationException("Expected a user location position object.");
+
+            var positionRouteId = fields["route_id"];
+            if (positionRouteId == null || positionRouteId.Type == JTokenType.Null) return false;
+            if (positionRouteId.Type != JTokenType.String)
+                throw new JsonSerializationException("Expected the user location route ID to be a string.");
+
+            return string.Equals(positionRouteId.Value<string>(), routeId, StringComparison.Ordinal);
+        }
+
         #endregion
 
         #region Drivers
