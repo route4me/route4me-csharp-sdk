@@ -854,6 +854,24 @@ if (history?.Data != null)
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
 
+### Move addresses through the legacy route endpoint
+
+`Route4MeManager.MoveAddressesFromRoute` sends the caller-supplied JSON object to `PUT https://api.route4me.com/api.v4/route.php` with the manager's API key and the explicit route ID in the query. The service validates the supplied address changes. [Published Python example](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/examples/addresses/move_destination_to_route.py) and [Go request contract](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/routing/move_route_addresses_json.go)
+
+```csharp
+using Newtonsoft.Json.Linq;
+
+var changes = new JObject
+{
+    ["addresses"] = new JArray(
+        new JObject { ["route_destination_id"] = testDepotId, ["is_depot"] = true },
+        new JObject { ["route_destination_id"] = testDestinationId, ["sequence_no"] = 1, ["is_depot"] = false })
+};
+var route = route4Me.MoveAddressesFromRoute(testRouteId, changes, out var moveError);
+```
+
+The full route object preserves returned fields and explicit Boolean values. Empty or JSON-null successful bodies return null. Input, HTTP, transport and parsing failures set a fixed error description.
+
 ### Remove one destination through the legacy route endpoint
 
 `Route4MeManager.RemoveRouteDestinationViaRoute` follows the published [Linux](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/remove_route_destination_by_id.sh) and [Windows](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Route/remove_route_destination_by_id.bat) requests: bodyless `DELETE https://api.route4me.com/api.v4/route.php`, with `api_key`, `route_id`, `route_destination_id` and `format=json` in the query. Supply an explicit route ID and a positive `long` destination ID from a test account that you intend to remove:
