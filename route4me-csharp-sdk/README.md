@@ -2220,6 +2220,16 @@ if (error == null && history?["data"] is Newtonsoft.Json.Linq.JArray rows)
 
 The complete `JObject` preserves the published `data` array, string coordinates, 64-bit IDs and timestamps, and additional fields. Date-like strings remain strings. The member ID is formatted independently of culture and left to the service to validate. Optional export filters remain at service defaults. Empty or JSON-null responses return null without an error; request and parsing failures return null and set `error`. The example prints only the row count.
 
+### Read V5 device tracking history for a vehicle
+
+`Route4MeManagerV5.GetDeviceTrackingHistory` sends a bodyless GET to `/modules/api/v5.0/gps` with the manager's API key, `format=json` and the exact vehicle ID. It returns the response bytes without assuming a history schema. An HTTP error also sets a fixed status error. [Published request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/TrackingHistory/get_device_tracking_history.bat) and [Go SDK contract](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/tracking/history_export.go)
+
+```csharp
+var historyBytes = route4MeV5.GetDeviceTrackingHistory(testVehicleId, out var historyError);
+if (historyError == null && historyBytes != null)
+    Console.WriteLine($"Device history bytes returned: {historyBytes.Length}");
+```
+
 ### Run the V5 vehicle order example
 
 `ExecuteVehicleOrder` starts the associated route. Run this example with a test account, a test vehicle and the location to send for that vehicle.
