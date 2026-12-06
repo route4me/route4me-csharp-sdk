@@ -15,8 +15,8 @@ namespace Route4MeSDK
         private readonly HttpClient _telematicsGatewayReadClient;
 
         internal Route4MeManager(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
-            HttpClient oaClientOverride, HttpClient telematicsGatewayReadClient)
-            : this(apiKey, acquireHttpClientHolder, oaClientOverride)
+            HttpClient oaClientOverride, HttpClient depotJobClientOverride, HttpClient telematicsGatewayReadClient)
+            : this(apiKey, acquireHttpClientHolder, oaClientOverride, depotJobClientOverride)
         {
             _telematicsGatewayReadClient = telematicsGatewayReadClient ??
                 throw new ArgumentNullException(nameof(telematicsGatewayReadClient));
