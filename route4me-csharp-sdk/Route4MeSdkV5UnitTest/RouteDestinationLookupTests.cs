@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Route4MeSDK;
 using Route4MeSDK.QueryTypes;
@@ -17,6 +18,9 @@ namespace Route4MeSdkV5UnitTest
 {
     public class RouteDestinationLookupTests
     {
+        private const string SequencePath = "/modules/api/v5.0/route-destinations/sequence";
+        private const string FixtureApiKey = "fixture-key";
+
         [Theory]
         [InlineData("en-US")]
         [InlineData("fr-FR")]
@@ -196,6 +200,153 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("'items':[{'lat':37.7,'lng':-122.4},{'lat':0,'lng':-73.9}]", "en-US")]
+        [InlineData("'optimized_sequence':[1,0,2]", "fr-FR")]
+        public void SequencesCoordinatesAndPreservesBothReportedResponseShapes(string sequence, string culture)
+        {
+            var coordinates = CreateCoordinates();
+            var owner = new JObject { ["points"] = coordinates };
+            var original = coordinates.ToString(Formatting.None);
+            var payload = "{" + sequence + ",'future':{'updated':'2030-04-05T06:07:08+02:00'," +
+                "'distance':0.1234567890123456789012345678,'optional':null}}";
+            var previousCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+                using (var transport = new DestinationTransport(payload))
+                {
+                    var manager = new Route4MeManagerV5(FixtureApiKey, transport.Acquire);
+                    var result = manager.GetDestinationSequence(coordinates, out var error);
+
+                    Assert.Null(error);
+                    using (var text = new StringReader(payload))
+                    using (var reader = new JsonTextReader(text)
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    })
+                        Assert.True(JToken.DeepEquals(JObject.Load(reader), result));
+                    Assert.Equal(original, coordinates.ToString(Formatting.None));
+                    Assert.Same(coordinates, owner["points"]);
+                    Assert.Equal("{\"coordinates\":" + original + "}", transport.Body);
+                    AssertSequenceRequest(transport, FixtureApiKey);
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+            }
+        }
+
+        [Theory]
+        [InlineData("fixture /?&=+# café 日本語 %26")]
+        [InlineData(null)]
+        [InlineData("")]
+        public void SequenceEncodesTheKeyOnceAndLeavesAbsentKeysOut(string apiKey)
+        {
+            using (var transport = new DestinationTransport("{\"optimized_sequence\":[]}"))
+            {
+                var manager = new Route4MeManagerV5(apiKey, transport.Acquire);
+                var coordinates = CreateCoordinates();
+                var result = manager.GetDestinationSequence(coordinates, out var error);
+
+                Assert.Null(error);
+                Assert.Empty(Assert.IsType<JArray>(result["optimized_sequence"]));
+                Assert.Equal("{\"coordinates\":" + coordinates.ToString(Formatting.None) + "}", transport.Body);
+                AssertSequenceRequest(transport, apiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void MissingCoordinatesNeverReachTheTransport(bool empty)
+        {
+            using (var transport = new DestinationTransport("{}"))
+            {
+                var manager = new Route4MeManagerV5(FixtureApiKey, transport.Acquire);
+                Assert.Null(manager.GetDestinationSequence(empty ? new JArray() : null, out var error));
+                Assert.False(error.Status);
+                Assert.Contains("coordinates", Assert.Single(error.Messages["Error"]));
+                Assert.Null(transport.Authority);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("{}")]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void SequencingPreservesEmptyAndNullResponses(string payload)
+        {
+            using (var transport = new DestinationTransport(payload))
+            {
+                var manager = new Route4MeManagerV5(FixtureApiKey, transport.Acquire);
+                var result = manager.GetDestinationSequence(CreateCoordinates(), out var error);
+                Assert.Null(error);
+                if (payload == "{}") Assert.Empty(result);
+                else Assert.Null(result);
+                AssertSequenceRequest(transport, FixtureApiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData("validation", "{\"status\":false,\"code\":406,\"messages\":{\"coordinates\":[\"Invalid coordinate\"]}}")]
+        [InlineData("raw-validation", "{\"error\":\"Sequence unavailable\"}")]
+        [InlineData("invalid-json", "{")]
+        [InlineData("array", "[]")]
+        [InlineData("transport", "{}")]
+        [InlineData("canceled", "{}")]
+        public void SequenceFailuresUseTheSdkErrorChannel(string failure, string payload)
+        {
+            using (var transport = new DestinationTransport(payload, failure))
+            {
+                var manager = new Route4MeManagerV5(FixtureApiKey, transport.Acquire);
+                Assert.Null(manager.GetDestinationSequence(CreateCoordinates(), out var error));
+                Assert.NotNull(error);
+                Assert.False(error.Status);
+                if (failure == "validation")
+                {
+                    Assert.Equal(406, error.Code);
+                    Assert.Equal("Invalid coordinate", Assert.Single(error.Messages["coordinates"]));
+                }
+                else if (failure == "raw-validation")
+                    Assert.Equal(payload, Assert.Single(error.Messages["ErrorMessageContent"]));
+                else
+                    Assert.NotEmpty(Assert.Single(error.Messages["Error"]));
+                AssertSequenceRequest(transport, FixtureApiKey);
+            }
+        }
+
+        private static JArray CreateCoordinates()
+        {
+            return new JArray(
+                new JObject { ["lat"] = 0, ["lng"] = -73.9m },
+                new JObject { ["lat"] = 37.7m, ["lng"] = -122.4m },
+                new JObject { ["lat"] = 0, ["lng"] = -73.9m });
+        }
+
+        private static void AssertSequenceRequest(DestinationTransport transport, string apiKey)
+        {
+            Assert.Equal(1, transport.RequestCount);
+            Assert.Equal("https://wh.route4me.com", transport.Authority);
+            Assert.Equal(HttpMethod.Post, transport.Method);
+            Assert.Equal(SequencePath, transport.Uri.AbsolutePath);
+            Assert.Empty(transport.Uri.Fragment);
+            Assert.Equal("application/json", transport.ContentType);
+            Assert.Equal("utf-8", transport.Charset);
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            if (string.IsNullOrEmpty(apiKey))
+                Assert.Empty(query.AllKeys);
+            else
+            {
+                Assert.Single(query.AllKeys);
+                Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
+            }
+        }
+
         private static void AssertRequest(DestinationTransport transport, string id)
         {
             Assert.Equal(1, transport.RequestCount);
@@ -219,6 +370,9 @@ namespace Route4MeSdkV5UnitTest
             public HttpMethod Method { get; private set; }
             public Uri Uri { get; private set; }
             public bool HasBody { get; private set; }
+            public string Body { get; private set; }
+            public string ContentType { get; private set; }
+            public string Charset { get; private set; }
 
             public DestinationTransport(string payload, string failure = null)
             {
@@ -233,23 +387,32 @@ namespace Route4MeSdkV5UnitTest
                 return new HttpClientHolder(client, "offline.invalid");
             }
 
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 RequestCount++;
                 Method = request.Method;
                 Uri = request.RequestUri;
                 HasBody = request.Content != null;
+                if (HasBody)
+                {
+                    var contentType = request.Content.Headers.ContentType;
+                    ContentType = contentType?.MediaType;
+                    Charset = contentType?.CharSet;
+                    Body = await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
                 if (failure == "transport")
-                    return Task.FromException<HttpResponseMessage>(new HttpRequestException("Fixture transport failed"));
+                    throw new HttpRequestException("Fixture transport failed");
                 if (failure == "canceled")
-                    return Task.FromCanceled<HttpResponseMessage>(new CancellationToken(true));
+                    return await Task.FromCanceled<HttpResponseMessage>(new CancellationToken(true)).ConfigureAwait(false);
                 var status = failure == "not-found" ? HttpStatusCode.NotFound :
-                    failure == "validation" ? HttpStatusCode.NotAcceptable : HttpStatusCode.OK;
+                    failure == "validation" || failure == "raw-validation" ? HttpStatusCode.NotAcceptable : HttpStatusCode.OK;
                 response = new HttpResponseMessage(status)
                 {
-                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(payload)))
+                    Content = failure == "raw-validation"
+                        ? (HttpContent)new StringContent(payload)
+                        : new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(payload)))
                 };
-                return Task.FromResult(response);
+                return response;
             }
 
             protected override void Dispose(bool disposing)

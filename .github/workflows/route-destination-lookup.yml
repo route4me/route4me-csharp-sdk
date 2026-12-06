@@ -1,4 +1,4 @@
-name: Offline V5 route destination lookup tests
+name: Offline V5 route destination lookup and sequence tests
 
 on:
   pull_request:
@@ -6,6 +6,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteDestinationLookupTests.cs
       - .github/workflows/route-destination-lookup.yml
   push:
@@ -14,6 +15,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteDestinationLookupTests.cs
       - .github/workflows/route-destination-lookup.yml
 
@@ -53,6 +55,11 @@ jobs:
             PreservesEmptyAndNullResponses = 2
             FailuresReturnTheExistingErrorShape = 7
             LegacyAddressLookupKeepsItsEndpointAndTypedResponse = 1
+            SequencesCoordinatesAndPreservesBothReportedResponseShapes = 2
+            SequenceEncodesTheKeyOnceAndLeavesAbsentKeysOut = 3
+            MissingCoordinatesNeverReachTheTransport = 2
+            SequencingPreservesEmptyAndNullResponses = 4
+            SequenceFailuresUseTheSdkErrorChannel = 6
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
