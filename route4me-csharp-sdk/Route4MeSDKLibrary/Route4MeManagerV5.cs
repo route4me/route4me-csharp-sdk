@@ -1908,6 +1908,27 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Deletes a V5 orders-platform custom user field by its UUID.</summary>
+        /// <param name="orderCustomFieldUuid">The UUID of the field to delete.</param>
+        /// <param name="resultResponse">The input, request or JSON parsing error, if any.</param>
+        /// <returns>The complete response containing the deleted field, or null on failure or an empty reply.</returns>
+        public JObject DeleteOrdersPlatformCustomUserField(string orderCustomFieldUuid, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(orderCustomFieldUuid) ||
+                orderCustomFieldUuid == "." || orderCustomFieldUuid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("An order custom field UUID is required.",
+                    nameof(orderCustomFieldUuid)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.MainHost + "/orders-platform/order-custom-user-fields/" +
+                Uri.EscapeDataString(orderCustomFieldUuid);
+            var response = Task.Run(() => DeleteV5ResourceWithoutBodyAsync(endpoint)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
         #endregion
 
         #region Team Management
