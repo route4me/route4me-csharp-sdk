@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -148,34 +149,215 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Fact]
+        public void ViewsAllJobDetailsWithoutSendingTheConfiguredKey()
+        {
+            const string body = "[{\"id\":9007199254740993,\"locations\":[{\"lat\":0," +
+                "\"lng\":0.1234567890123456789012345678}],\"depots\":[{\"name\":\"Fixture depot\"}]," +
+                "\"creation_date\":\"2030-01-02T03:04:05Z\",\"future\":[false,null]},null]";
+            using (var transport = new JobTransport(body))
+            {
+                var result = transport.Manager.ViewDepotJob(JobId, out var error);
+
+                Assert.Empty(error);
+                Assert.Equal(2, result.Count);
+                Assert.Equal(9007199254740993L, (long)result[0]["id"]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)result[0]["locations"][0]["lng"]);
+                Assert.Equal("Fixture depot", (string)result[0]["depots"][0]["name"]);
+                Assert.Equal(JTokenType.String, result[0]["creation_date"].Type);
+                Assert.True(JToken.DeepEquals(JArray.Parse("[false,null]"), result[0]["future"]));
+                Assert.Equal(JTokenType.Null, result[1].Type);
+                AssertOutputRequest(transport, false, JobId);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Fact]
+        public void DownloadsUnchangedBytesAndAllHeadersWithoutSendingTheConfiguredKey()
+        {
+            var bytes = new byte[] { 80, 75, 3, 4, 0, 255, 128 };
+            const string contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            var disposition = new ContentDispositionHeaderValue("attachment") { FileName = "fixture.xlsx" };
+            using (var transport = new JobTransport(null, status: 206, binaryBody: bytes, configure: response =>
+            {
+                response.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+                response.Content.Headers.ContentDisposition = disposition;
+                response.Content.Headers.TryAddWithoutValidation("X-Content-Metadata", "future");
+                response.Headers.TryAddWithoutValidation("X-Response-Metadata", new[] { "first", "second" });
+                response.Headers.Location = new Uri("https://example.invalid/unused");
+            }))
+            {
+                var result = transport.Manager.DownloadDepotJob(JobId, out var error);
+
+                Assert.Empty(error);
+                Assert.Equal(HttpStatusCode.PartialContent, result.StatusCode);
+                Assert.Equal(bytes, result.RawBody);
+                Assert.Equal(contentType, Assert.Single(result.Headers["content-type"]));
+                Assert.Equal(disposition.ToString(), Assert.Single(result.Headers["CONTENT-DISPOSITION"]));
+                Assert.Equal("future", Assert.Single(result.Headers["x-content-metadata"]));
+                Assert.Equal(new[] { "first", "second" }, result.Headers["X-Response-Metadata"]);
+                Assert.Equal("https://example.invalid/unused", Assert.Single(result.Headers["Location"]));
+                AssertOutputRequest(transport, true, JobId);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EncodesTheOutputIdAndAllowsAnUnconfiguredKey(bool download)
+        {
+            const string id = "0007 /?#%雪";
+            using (var transport = new JobTransport("[]", key: null))
+            {
+                Assert.NotNull(ReadOutput(transport, download, id, out var error));
+                Assert.Empty(error);
+                AssertOutputRequest(transport, download, "0007%20%2F%3F%23%25%E9%9B%AA");
+            }
+        }
+
+        [Theory]
+        [InlineData("[]", true)]
+        [InlineData("null", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void DistinguishesEmptyViewArrayAndAbsentBody(string body, bool expectArray)
+        {
+            using (var transport = new JobTransport(body, status: body == null ? 204 : 200))
+            {
+                var result = transport.Manager.ViewDepotJob(JobId, out var error);
+
+                Assert.Empty(error);
+                if (expectArray) Assert.Empty(result);
+                else Assert.Null(result);
+                AssertOutputRequest(transport, false, JobId);
+            }
+        }
+
+        [Fact]
+        public void ReturnsEmptyBytesForDownloadWithoutContent()
+        {
+            using (var transport = new JobTransport(null, 204))
+            {
+                var result = transport.Manager.DownloadDepotJob(JobId, out var error);
+
+                Assert.Empty(error);
+                Assert.Equal(HttpStatusCode.NoContent, result.StatusCode);
+                Assert.Empty(result.RawBody);
+                AssertOutputRequest(transport, true, JobId);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        [InlineData(".")]
+        [InlineData("..")]
+        public void RejectsInvalidIdsForBothOutputReads(string id)
+        {
+            using (var transport = new JobTransport(null))
+            {
+                Assert.Null(transport.Manager.ViewDepotJob(id, out var viewError));
+                Assert.Null(transport.Manager.DownloadDepotJob(id, out var downloadError));
+                Assert.Equal("A depot job ID other than a dot segment is required.", viewError);
+                Assert.Equal(viewError, downloadError);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, 302, "Depot job view request failed (HTTP 302).")]
+        [InlineData(true, 302, "Depot job download request failed (HTTP 302).")]
+        [InlineData(false, 404, "Depot job view request failed (HTTP 404).")]
+        [InlineData(true, 404, "Depot job download request failed (HTTP 404).")]
+        public void ReportsHttpErrorsWithoutEchoingOutputOrFollowingRedirect(bool download, int status, string expected)
+        {
+            using (var transport = new JobTransport("fixture-private", status))
+            {
+                Assert.Null(ReadOutput(transport, download, JobId, out var error));
+                Assert.Equal(expected, error);
+                AssertOutputRequest(transport, download, JobId);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("{\"fixture-private\":true}")]
+        [InlineData("[{\"fixture-private\":]}")]
+        public void ReportsMalformedOrNonArrayViewResponses(string body)
+        {
+            using (var transport = new JobTransport(body))
+            {
+                Assert.Null(transport.Manager.ViewDepotJob(JobId, out var error));
+                Assert.Equal("Depot job view response was not a JSON array.", error);
+                AssertOutputRequest(transport, false, JobId);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, "network", "Depot job view request failed.")]
+        [InlineData(true, "canceled", "Depot job download request was canceled or timed out.")]
+        public void ReturnsFixedOutputTransportErrors(bool download, string failure, string expected)
+        {
+            using (var transport = new JobTransport(null, failure: failure))
+            {
+                Assert.Null(ReadOutput(transport, download, JobId, out var error));
+                Assert.Equal(expected, error);
+                AssertOutputRequest(transport, download, JobId);
+            }
+        }
+
+        private static object ReadOutput(JobTransport transport, bool download, string id, out string error)
+        {
+            if (download) return transport.Manager.DownloadDepotJob(id, out error);
+            return transport.Manager.ViewDepotJob(id, out error);
+        }
+
+        private static void AssertOutputRequest(JobTransport transport, bool download, string escapedId)
+        {
+            var operation = download ? "download" : "view";
+            AssertBodylessRequest(transport, "/depots/api/v0.1/job/" + operation + "/" + escapedId);
+            Assert.Empty(transport.Uri.Query);
+        }
+
         private static void AssertRequest(JobTransport transport, string escapedId)
         {
-            Assert.Equal(1, transport.Calls);
-            Assert.Equal(HttpMethod.Get, transport.Method);
-            Assert.Equal("https://apps.route4me.com", transport.Uri.GetLeftPart(UriPartial.Authority));
-            Assert.Equal("/depots/api/v0.1/jobs/" + escapedId, transport.Uri.AbsolutePath);
-            Assert.Empty(transport.Uri.Fragment);
-            Assert.False(transport.HasContent);
-            Assert.False(transport.HasAuthorization);
-            Assert.False(transport.HasCookie);
-            Assert.False(transport.HasAccept);
+            AssertBodylessRequest(transport, "/depots/api/v0.1/jobs/" + escapedId);
             var query = HttpUtility.ParseQueryString(transport.Uri.Query, Encoding.UTF8);
             Assert.Single(query.AllKeys);
             Assert.Equal(Key, Assert.Single(query.GetValues("api_key")));
         }
 
+        private static void AssertBodylessRequest(JobTransport transport, string expectedPath)
+        {
+            Assert.Equal(1, transport.Calls);
+            Assert.Equal(HttpMethod.Get, transport.Method);
+            Assert.Equal("https://apps.route4me.com", transport.Uri.GetLeftPart(UriPartial.Authority));
+            Assert.Equal(expectedPath, transport.Uri.AbsolutePath);
+            Assert.Empty(transport.Uri.Fragment);
+            Assert.False(transport.HasContent);
+            Assert.False(transport.HasAuthorization);
+            Assert.False(transport.HasCookie);
+            Assert.False(transport.HasAccept);
+        }
+
         private sealed class JobTransport : HttpMessageHandler
         {
             private readonly HttpClient client;
-            private readonly string body;
+            private readonly byte[] body;
             private readonly int status;
             private readonly string failure;
+            private readonly Action<HttpResponseMessage> configure;
 
-            internal JobTransport(string body, int status = 200, string key = Key, string failure = null)
+            internal JobTransport(string body, int status = 200, string key = Key, string failure = null,
+                byte[] binaryBody = null, Action<HttpResponseMessage> configure = null)
             {
-                this.body = body;
+                this.body = binaryBody ?? (body == null ? null : Encoding.UTF8.GetBytes(body));
                 this.status = status;
                 this.failure = failure;
+                this.configure = configure;
                 client = new HttpClient(this, disposeHandler: false);
                 Manager = new Route4MeManager(key, _ => throw new InvalidOperationException("Unexpected transport."),
                     oaClientOverride: null, depotJobClientOverride: client);
@@ -209,10 +391,11 @@ namespace Route4MeSdkV5UnitTest
                 var response = new HttpResponseMessage((HttpStatusCode)status);
                 if (body != null)
                 {
-                    ResponseStream = new MemoryStream(Encoding.UTF8.GetBytes(body));
+                    ResponseStream = new MemoryStream(body);
                     response.Content = new StreamContent(ResponseStream);
                 }
                 if (status == 302) response.Headers.Location = new Uri("https://example.invalid/not-followed");
+                configure?.Invoke(response);
                 return Task.FromResult(response);
             }
 

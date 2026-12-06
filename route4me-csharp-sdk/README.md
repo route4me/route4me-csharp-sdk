@@ -2519,6 +2519,19 @@ if (string.IsNullOrEmpty(jobError) && jobs != null)
 
 The returned array preserves every record and field. An empty array stays empty, and JSON null or an empty response body returns null. Input, request and parsing failures set `jobError`.
 
+### View or download depot job output
+
+`ViewDepotJob` returns the complete JSON array from `GET /depots/api/v0.1/job/view/{jobId}`, including locations and depots. `DownloadDepotJob` returns the HTTP status, headers and raw bytes from `GET /depots/api/v0.1/job/download/{jobId}`. Both calls use the apps host, take an unescaped job ID, and send no query parameters. [Published view request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Depot%20API/get_optimization_simulation.bat), [published download request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Depot%20API/job_download.bat)
+
+```csharp
+var details = route4Me.ViewDepotJob(testDepotJobId, out var viewError);
+var download = route4Me.DownloadDepotJob(testDepotJobId, out var downloadError);
+if (string.IsNullOrEmpty(downloadError) && download != null)
+    Console.WriteLine($"Depot job bytes received: {download.RawBody.Length}");
+```
+
+The download returns the data in memory. A response without content has an empty byte array. The view returns null for JSON null or an empty body. An error string is empty on success.
+
 ### Run the route datatable configuration examples
 
 The console runner includes two parameterless configuration reads. Set the existing `actualApiKey` setting in `Route4MeSDKTest/appsettings.json`, then select one method in `Route4MeSDKTest/Program.cs`:
