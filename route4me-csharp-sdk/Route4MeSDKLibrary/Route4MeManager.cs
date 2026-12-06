@@ -4919,6 +4919,43 @@ namespace Route4MeSDK
             ;
         }
 
+        /// <summary>Gets a single Rapid Street record by its positive numeric ID.</summary>
+        /// <param name="streetId">The ID of the street record.</param>
+        /// <param name="errorString">An empty string on success, or a fixed request or parsing error.</param>
+        /// <returns>The complete street record, or null on failure, JSON null or an empty response.</returns>
+        public JObject GetRapidStreetAddress(long streetId, out string errorString)
+        {
+            if (streetId <= 0)
+            {
+                errorString = "A positive Rapid Street record ID is required.";
+                return null;
+            }
+
+            var parameters = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            var endpoint = R4MEInfrastructureSettings.RapidStreetData + "/" +
+                streetId.ToString(CultureInfo.InvariantCulture) + "/";
+            var json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Rapid Street record request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Rapid Street record response was not a JSON object.";
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Returns rapid street data
         /// </summary>
