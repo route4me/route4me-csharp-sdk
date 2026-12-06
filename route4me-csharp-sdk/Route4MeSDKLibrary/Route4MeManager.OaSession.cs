@@ -53,7 +53,7 @@ namespace Route4MeSDK
         public JObject GetOaApiKeys(string authToken, out string errorString, BigInteger? offset = null,
             BigInteger? limit = null)
         {
-            if (string.IsNullOrWhiteSpace(authToken) || authToken.IndexOf('\r') >= 0 || authToken.IndexOf('\n') >= 0)
+            if (!IsValidOaSessionToken(authToken))
             {
                 errorString = "A nonempty, single-line OA authentication token is required.";
                 return null;
@@ -61,6 +61,35 @@ namespace Route4MeSDK
 
             return CompleteOaSessionRequest(() => SendOaSessionJsonAsync(HttpMethod.Get, OaSessionApiKeysPath,
                 null, authToken, offset, limit, "OA API key list"), "OA API key list", out errorString);
+        }
+
+        /// <summary>Requests an Operational Assessment API key for one explicitly selected user.</summary>
+        /// <param name="authToken">The administrator's OA authentication token, sent in the x-auth-token header.</param>
+        /// <param name="userId">The ID of the user who will own the key. The string is sent unchanged.</param>
+        /// <param name="errorString">An empty string on success, or a fixed description without credential details.</param>
+        /// <returns>The complete response object, including confidential key data, or null when unavailable.</returns>
+        public JObject CreateOaApiKey(string authToken, string userId, out string errorString)
+        {
+            if (!IsValidOaSessionToken(authToken))
+            {
+                errorString = "A nonempty, single-line OA authentication token is required.";
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                errorString = "An explicit OA user ID is required.";
+                return null;
+            }
+
+            return CompleteOaSessionRequest(() => SendOaSessionJsonAsync(HttpMethod.Post, OaSessionApiKeysPath,
+                new JObject { ["user_id"] = userId }, authToken, null, null, "OA API key creation"),
+                "OA API key creation", out errorString);
+        }
+
+        private static bool IsValidOaSessionToken(string authToken)
+        {
+            return !string.IsNullOrWhiteSpace(authToken) && authToken.IndexOf('\r') < 0 && authToken.IndexOf('\n') < 0;
         }
 
         private static JObject CompleteOaSessionRequest(Func<Task<Tuple<JObject, string>>> send, string operation,

@@ -75,6 +75,77 @@ namespace Route4MeSdkV5UnitTest
         }
 
         [Theory]
+        [InlineData(null)]
+        [InlineData(ManagerKey)]
+        public void KeyCreationSendsOneAuthorizedPostAndPreservesTheReceipt(string managerKey)
+        {
+            const string userId = " 00042/雪 ";
+            const string receipt = "{\"data\":{\"owner_id\":\"00042\",\"public\":\"fixture-public-value\"," +
+                "\"private\":\"fixture-private-value\",\"ttl\":9007199254740993,\"is_active\":false," +
+                "\"extra\":{\"when\":\"2030-01-02T03:04:05Z\",\"value\":null}}}";
+            using (var transport = new SessionTransport(receipt, status: 201, managerKey: managerKey))
+            {
+                var result = transport.Manager.CreateOaApiKey(FixtureToken, userId, out var error);
+                Assert.Empty(error);
+                var data = result["data"];
+                Assert.Equal("00042", data["owner_id"].Value<string>());
+                Assert.Equal("fixture-public-value", data["public"].Value<string>());
+                Assert.Equal("fixture-private-value", data["private"].Value<string>());
+                Assert.Equal(9007199254740993L, data["ttl"].Value<long>());
+                Assert.False(data["is_active"].Value<bool>());
+                Assert.Equal(JTokenType.String, data["extra"]["when"].Type);
+                Assert.Equal(JTokenType.Null, data["extra"]["value"].Type);
+                var request = Assert.Single(transport.Requests);
+                AssertRequest(request, HttpMethod.Post, "/api/v1/api_keys");
+                Assert.Empty(request.Uri.Query);
+                Assert.Equal(FixtureToken, request.AuthToken);
+                Assert.Equal(1, request.AuthTokenValueCount);
+                Assert.Equal("application/json", request.ContentType);
+                var body = JObject.Parse(request.Body);
+                Assert.Single(body.Properties());
+                Assert.Equal(userId, body["user_id"].Value<string>());
+                Assert.True(transport.ResponseContent.Disposed);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        public void KeyCreationRequiresAnExplicitOwner(string userId)
+        {
+            using (var transport = new SessionTransport("{}"))
+            {
+                Assert.Null(transport.Manager.CreateOaApiKey(FixtureToken, userId, out var error));
+                Assert.Equal("An explicit OA user ID is required.", error);
+                Assert.Empty(transport.Requests);
+            }
+        }
+
+        [Theory]
+        [InlineData(204, null, null, "")]
+        [InlineData(200, "null", null, "")]
+        [InlineData(302, "fixture-private-response", null, "request failed (HTTP 302).")]
+        [InlineData(403, "fixture-private-response", null, "request failed (HTTP 403).")]
+        [InlineData(500, "fixture-private-response", null, "request failed (HTTP 500).")]
+        [InlineData(200, "[\"fixture-private-response\"]", null, "response was not a JSON object.")]
+        [InlineData(200, null, "network", "request failed.")]
+        [InlineData(200, null, "timeout", "request was canceled or timed out.")]
+        public void KeyCreationDoesNotRetryOrExposeResponseDetails(int status, string response, string failure,
+            string expectedError)
+        {
+            using (var transport = new SessionTransport(response, status, failure: failure))
+            {
+                Assert.Null(transport.Manager.CreateOaApiKey(FixtureToken, "fixture-user", out var error));
+                Assert.Equal(expectedError.Length == 0 ? "" : "OA API key creation " + expectedError, error);
+                var request = Assert.Single(transport.Requests);
+                AssertRequest(request, HttpMethod.Post, "/api/v1/api_keys");
+                Assert.Empty(request.Uri.Query);
+                Assert.Equal(FixtureToken, request.AuthToken);
+            }
+        }
+
+        [Theory]
         [InlineData(null, null, "")]
         [InlineData("0", null, "?offset=0")]
         [InlineData(null, "0", "?limit=0")]
@@ -172,6 +243,8 @@ namespace Route4MeSdkV5UnitTest
             {
                 Assert.Null(transport.Manager.GetOaApiKeys(token, out var error));
                 Assert.Equal("A nonempty, single-line OA authentication token is required.", error);
+                Assert.Null(transport.Manager.CreateOaApiKey(token, "fixture-user", out var createError));
+                Assert.Equal(error, createError);
                 Assert.Empty(transport.Requests);
             }
         }
@@ -394,9 +467,15 @@ namespace Route4MeSdkV5UnitTest
 
         private static void AssertRequest(CapturedRequest request, bool login)
         {
-            Assert.Equal(login ? HttpMethod.Post : HttpMethod.Get, request.Method);
+            AssertRequest(request, login ? HttpMethod.Post : HttpMethod.Get,
+                login ? "/api/v1/user/login" : "/api/v1/api_keys");
+        }
+
+        private static void AssertRequest(CapturedRequest request, HttpMethod method, string path)
+        {
+            Assert.Equal(method, request.Method);
             Assert.Equal("https://oa.route4me.com", request.Uri.GetLeftPart(UriPartial.Authority));
-            Assert.Equal(login ? "/api/v1/user/login" : "/api/v1/api_keys", request.Uri.AbsolutePath);
+            Assert.Equal(path, request.Uri.AbsolutePath);
             Assert.Empty(request.Uri.Fragment);
             Assert.Equal("application/json", request.Accept);
             Assert.False(request.HasCookie);
