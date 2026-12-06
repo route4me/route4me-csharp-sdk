@@ -3293,6 +3293,38 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Gets a page of routes that match the supplied filters.</summary>
+        /// <param name="request">Optional JSON filters, sorting, grouping and pagination. Null sends an empty object.</param>
+        /// <param name="resultResponse">The request or response parsing error, if any.</param>
+        /// <returns>The complete route list, including data, links and pagination metadata.</returns>
+        public JObject GetRoutesList(JObject request, out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            var body = request?.ToString(Formatting.None) ?? "{}";
+            string json;
+            using (var content = new StringContent(body, Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RoutesList,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         public DataObjectRoute[] GetAllRoutesWithPagination(RouteParametersQuery routeParameters,
             out ResultResponse resultResponse)
         {
