@@ -38,6 +38,29 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Fact]
+        public void ListsLegacyTelematicsConnectionsWithTheMemberTokenOnly()
+        {
+            const string token = "fixture-token +/?&= café 日本語";
+            using (var transport = new RecordingTransport("[{\"account_id\":\"account-one\"}]"))
+            {
+                var manager = new Route4MeManager(null, transport.Acquire);
+                var connections = manager.GetTelematicsConnections(
+                    new TelematicsVendorParameters { ApiToken = token }, out var error);
+
+                Assert.True(string.IsNullOrEmpty(error));
+                Assert.Equal("account-one", Assert.Single(connections).AccountId);
+                Assert.Equal("https://api.route4me.com", transport.Authority);
+                Assert.Equal("/api.v4/telematics/connections.php", transport.Uri.AbsolutePath);
+                Assert.Equal(HttpMethod.Get, transport.Method);
+                Assert.Null(transport.Body);
+                Assert.Empty(transport.Uri.Fragment);
+                var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+                Assert.Equal("api_token", Assert.Single(query.AllKeys));
+                Assert.Equal(token, Assert.Single(query.GetValues("api_token")));
+            }
+        }
+
         [Theory]
         [InlineData("update-destination")]
         [InlineData("add-destinations")]
