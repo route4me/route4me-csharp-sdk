@@ -1206,6 +1206,24 @@ if (string.IsNullOrEmpty(error) && users != null)
 
 An empty array is returned as an empty page. JSON null or an empty response body returns null. A failed request or malformed response returns null with an error.
 
+### Register a member for a webinar
+
+Use the member's contact details and the scheduled date supplied for a webinar you intend to register for. The request sends URL-encoded form fields, including `webinar_date`. It returns the original JSON or plain-text response, which the caller can check for the registration outcome. [Published SDK example](https://github.com/route4me/route4me-python-sdk/blob/200aa4a649907a4799d42239f7c25a1d2e0c784a/examples/members/webinar_registration.py)
+
+```csharp
+var registration = new Route4MeSDK.QueryTypes.WebinarRegistrationParameters
+{
+    EmailAddress = registrantEmail,
+    FirstName = registrantFirstName,
+    LastName = registrantLastName,
+    PhoneNumber = registrantPhone,
+    CompanyName = registrantCompany,
+    MemberId = memberId,
+    WebinarDate = scheduledWebinarDate
+};
+var responseText = route4Me.RegisterForWebinar(registration, out var error);
+```
+
 ### List a page of V5 team users
 
 Use [the paginated team user endpoint](https://integrate.route4me.com/reference/list-users-paginated) to request one page with optional search, driver and optimization problem filters. The response retains the member rows in `items`, the reported `total` and the server's `error` array.
