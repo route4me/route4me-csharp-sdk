@@ -22,6 +22,75 @@ namespace Route4MeSdkV5UnitTest
     {
         private const string Address = "Fixture address";
 
+        [Theory]
+        [InlineData(false, 0, 0, "/street_data/")]
+        [InlineData(true, 5, 10, "/street_data/5/10/")]
+        [InlineData(true, int.MaxValue, 20, "/street_data/2147483647/20/")]
+        public void RapidStreetListingRetainsFullOrderedRecords(bool paged, int offset, int limit, string path)
+        {
+            const string key = "fixture /?&=+# café";
+            const string payload = "[{\"zipcode\":\"00601\",\"street_name\":\"Fixture Street\"," +
+                "\"extra\":{\"timestamp\":\"2030-01-02T03:04:05Z\",\"id\":9007199254740993,\"flags\":[false,null]}}," +
+                "{\"zipcode\":\"00601\",\"street_name\":\"Fixture Street\"},null]";
+            using (var transport = new GeocodingTransport(payload, apiKey: key))
+            {
+                string error;
+                var result = paged
+                    ? transport.Manager.GetRapidStreets(offset, limit, out error)
+                    : transport.Manager.GetRapidStreets(out error);
+
+                Assert.Empty(error);
+                Assert.True(JToken.DeepEquals(Parse(payload), result));
+                Assert.Equal(JTokenType.String, result[0]["extra"]["timestamp"].Type);
+                Assert.Equal(9007199254740993L, (long) result[0]["extra"]["id"]);
+                Assert.Equal(JTokenType.Null, result[2].Type);
+                AssertRapidStreetGet(transport, path, key);
+                Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData(0, 5)]
+        [InlineData(-1, 5)]
+        [InlineData(1, 0)]
+        [InlineData(1, -1)]
+        public void RapidStreetListingRejectsNonpositiveBoundsBeforeTransport(int offset, int limit)
+        {
+            using (var transport = new GeocodingTransport("[]"))
+            {
+                Assert.Null(transport.Manager.GetRapidStreets(offset, limit, out var error));
+                Assert.Equal("A positive Rapid Street offset and limit are required.", error);
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, "[]", null, "")]
+        [InlineData(true, "[]", null, "")]
+        [InlineData(false, "null", null, "")]
+        [InlineData(true, "", null, "")]
+        [InlineData(false, "{\"private-response\":true}", null, "Rapid Street listing response was not a JSON array.")]
+        [InlineData(true, "[{\"private-response\":]}", null, "Rapid Street listing response was not a JSON array.")]
+        [InlineData(false, "private-response", "404", "Rapid Street listing request failed.")]
+        [InlineData(true, "", "transport", "Rapid Street listing request failed.")]
+        public void RapidStreetListingDistinguishesAbsenceAndFailures(bool paged, string payload, string failure,
+            string expectedError)
+        {
+            using (var transport = new GeocodingTransport(payload, failure, apiKey: null))
+            {
+                string error;
+                var result = paged
+                    ? transport.Manager.GetRapidStreets(5, 10, out error)
+                    : transport.Manager.GetRapidStreets(out error);
+
+                Assert.Equal(expectedError, error);
+                if (payload == "[]") Assert.Empty(result);
+                else Assert.Null(result);
+                AssertRapidStreetGet(transport, paged ? "/street_data/5/10/" : "/street_data/", null);
+            }
+        }
+
         [Fact]
         public void RapidStreetHouseLookupReturnsAllRowsAndFields()
         {
@@ -301,6 +370,7 @@ namespace Route4MeSdkV5UnitTest
         [Theory]
         [InlineData("single", "/street_data/5/")]
         [InlineData("all", "/street_data")]
+        [InlineData("page", "/street_data/5/10/")]
         [InlineData("zipcode", "/street_data/zipcode/00601/")]
         [InlineData("service", "/street_data/service/00601/17/")]
         public void ExistingRapidStreetOperationsKeepTheirArrayListContracts(string operation, string path)
@@ -312,6 +382,8 @@ namespace Route4MeSdkV5UnitTest
                 var parameters = new GeocodingParameters
                 {
                     Pk = operation == "single" ? 5 : 0,
+                    Offset = operation == "page" ? 5 : 0,
+                    Limit = operation == "page" ? 10 : 0,
                     Zipcode = "00601",
                     Housenumber = "17"
                 };
