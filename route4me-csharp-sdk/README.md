@@ -2656,6 +2656,37 @@ object[] executeParams = null;
 
 The preferred-unit example calls the SDK's `GetAccountPreferedUnit` method, which looks up the account profile and then reads the owner’s distance unit. The profile example prints the owner ID and keeps the returned API key out of the output.
 
+#### Update Operational Assessment accounts
+
+These methods use the configured OA API key and send one JSON `PUT` request to `https://oa.route4me.com`:
+
+| Method | Path |
+| --- | --- |
+| `UpdateOaAffiliate` | `/api/v1/user/affiliates/{affiliateId}` |
+| `UpdateOaParticipant` | `/api/v1/user/participants/{participantId}` |
+| `UpdateOaParticipantTelematicsConnectionName` | `/api/v1/user/participants/{participantId}/telematics-connection/{connectionId}` |
+| `UpdateOaVendor` | `/api/v1/user/vendors/{vendorUserId}` |
+
+The published [affiliate](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Affiliates/User_affiliate_update.sh), [participant](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Participants/User_participant_update.sh), [connection-name](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Participants/User_participant_tc_update_name.sh) and [vendor](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_update.sh) examples define these requests. Use a test OA account and account IDs whose settings you intend to change:
+
+```csharp
+using Newtonsoft.Json.Linq;
+
+var manager = new Route4MeManager(testOaApiKey);
+var affiliate = manager.UpdateOaAffiliate(testAffiliateId,
+    new JObject { ["company_name"] = "Test affiliate", ["is_active"] = false }, out var affiliateError);
+var participant = manager.UpdateOaParticipant(testParticipantId,
+    new JObject { ["company_name"] = "Test participant" }, out var participantError);
+var connection = manager.UpdateOaParticipantTelematicsConnectionName(testParticipantId,
+    testConnectionId, "Test connection", out var connectionError);
+var vendor = manager.UpdateOaVendor(testVendorUserId,
+    new JObject { ["company_name"] = "Test vendor" }, out var vendorError);
+```
+
+Pass unescaped string IDs; each is encoded as one path segment. The vendor account ID in the path is distinct from the numeric `vendor_id` that may appear in the JSON body. Affiliate, participant and vendor changes preserve exactly the fields you supply, including explicit false, zero, null and nested values, without modifying the caller's object. The connection method sends only `name`; a null name is rejected and an empty string is preserved for server validation. Null JSON payloads and empty or dot-segment IDs are rejected before sending. The API validates field values and account permissions.
+
+Each result retains the complete response object, including `data`, optional `metadata` and additional fields. Date strings remain strings. Empty or JSON-null successful responses return null with an empty error string. HTTP, transport and JSON parsing failures return null with a fixed error that does not include request or response contents. The methods do not print returned account data, follow redirects or retry the update.
+
 #### Manage Operational Assessment report settings
 
 The three report settings methods use the OA API key and `/api/v1/report/settings`. Use a test OA account and a user whose report settings are intended for modification when running the create or delete examples.
