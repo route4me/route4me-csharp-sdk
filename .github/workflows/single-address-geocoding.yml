@@ -57,8 +57,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 97) { throw 'Expected 97 passing geocoding and Rapid Street cases.' }
+          if ($passed.Count -ne 113) { throw 'Expected 113 passing geocoding and Rapid Street cases.' }
           $expected = @{
+            RapidStreetListingRetainsFullOrderedRecords = 3
+            RapidStreetListingRejectsNonpositiveBoundsBeforeTransport = 4
+            RapidStreetListingDistinguishesAbsenceAndFailures = 8
             RapidStreetHouseLookupReturnsAllRowsAndFields = 1
             RapidStreetHouseLookupEncodesEachSegmentAndOnlyTheKey = 4
             RapidStreetHouseLookupValidatesBothSegmentsBeforeTransport = 6
@@ -73,7 +76,7 @@ jobs:
             RapidStreetLookupRejectsNonpositiveIdsBeforeTransport = 3
             RapidStreetLookupHandlesEmptyOrNullObjects = 4
             RapidStreetLookupReportsErrorsWithoutQueryOrResponseValues = 7
-            ExistingRapidStreetOperationsKeepTheirArrayListContracts = 4
+            ExistingRapidStreetOperationsKeepTheirArrayListContracts = 5
             RetainsDetailedRowsCoordinatesAndAdditionalValues = 3
             EncodesAddressTextOnceWithoutTrimming = 3
             MissingAddressFailsBeforeTransport = 5
