@@ -23,6 +23,7 @@
         public const string UserAuthentication = MainHost + "/actions/authenticate.php";
         public const string ValidateSession = MainHost + "/datafeed/session/validate_session.php";
         public const string UserRegistration = MainHost + "/actions/register_action.php";
+        public const string WebinarRegistration = MainHost + "/actions/webinar_register.php";
         public const string UserConfiguration = MainHost + "/api.v4/configuration-settings.php";
         public const string AddRouteNotesHost = MainHost + "/actions/addRouteNotes.php";
 
