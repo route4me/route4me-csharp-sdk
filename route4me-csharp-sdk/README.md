@@ -1218,6 +1218,14 @@ The published shared output contains driver rows with `driver_id`, `driver_alias
 
 ### List users through the legacy member endpoint
 
+`Route4MeManager.GetMemberUsers` requests `GET /api/member/view_users.php` with the manager's API key and the server's default listing options. It returns the full JSON object, including the `results` array. [Published member user listing](https://route4me.github.io/route4me-api-docs/#members-sub-users)
+
+```csharp
+var response = route4Me.GetMemberUsers(out var memberUsersError);
+if (string.IsNullOrEmpty(memberUsersError) && response?["results"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Member users returned: {rows.Count}");
+```
+
 `Route4MeManager.ListMemberUsers` requests a single page from `GET /api/member/view_users.php` using the manager's API key and the supplied `limit` and `offset`. It returns the complete user rows. [Legacy member list reference](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/users/UsersManager.java#L45).
 
 ```csharp
@@ -1226,7 +1234,7 @@ if (string.IsNullOrEmpty(error) && users != null)
     Console.WriteLine($"Users in this page: {users.Length}");
 ```
 
-An empty array is returned as an empty page. JSON null or an empty response body returns null. A failed request or malformed response returns null with an error.
+An empty array is returned as an empty page. Both methods return null for JSON null or an empty body. A failed request or malformed response returns null with an error.
 
 ### Register a member for a webinar
 
