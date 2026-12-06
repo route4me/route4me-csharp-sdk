@@ -5318,6 +5318,39 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region OA System Algorithms
+
+        /// <summary>Lists the system algorithms available in Route4Me Operational Assessment.</summary>
+        /// <param name="errorString">An empty string on success or an error description on failure.</param>
+        /// <returns>The complete JSON response containing the algorithm list, or null when unavailable.</returns>
+        public JObject GetOaSystemAlgorithms(out string errorString)
+        {
+            var request = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            var json = GetStringResponseFromAPI(request, "https://oa.route4me.com/api/v1/algos/",
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "OA system algorithms request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "OA system algorithms response was not a JSON object.";
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Grouped Statistics
 
         /// <summary>Gets grouped event counts from the Route4Me OA statistics API.</summary>
