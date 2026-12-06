@@ -3054,6 +3054,53 @@ namespace Route4MeSDK
                     false, out resultResponse, parseWithNewtonJson: true);
         }
 
+        /// <summary>Sets the status of the supplied route destinations.</summary>
+        /// <param name="destinationIds">Destination IDs, retained in the supplied order without modification.</param>
+        /// <param name="status">One of Skipped, Completed, Failed or Empty, with the published capitalization.</param>
+        /// <param name="resultResponse">Input, request or JSON parsing error, if any.</param>
+        /// <returns>The complete response object, or null for an empty, JSON-null or failed response.</returns>
+        public JObject SetRouteStopStatus(long[] destinationIds, string status, out ResultResponse resultResponse)
+        {
+            if (destinationIds == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(destinationIds)));
+                return null;
+            }
+            if (status != "Skipped" && status != "Completed" && status != "Failed" && status != "Empty")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Status must be Skipped, Completed, Failed or Empty.", nameof(status)));
+                return null;
+            }
+
+            var ids = new JArray();
+            foreach (var destinationId in destinationIds) ids.Add(destinationId);
+            var body = new JObject { ["destination_ids"] = ids, ["status"] = status };
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+            string json;
+            using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RouteStopStatus,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Gets the current status of a route.</summary>
         /// <param name="routeId">The unescaped route ID; it is encoded as a single path segment.</param>
         /// <param name="resultResponse">The error response when the request fails.</param>
