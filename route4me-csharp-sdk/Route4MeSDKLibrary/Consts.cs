@@ -157,6 +157,7 @@
         public const string AccountProfile = MainHost + "/profile-api";
         public const string AuthHistoryApiConfiguration = MainHost + "/auth-history/apiconf";
         public const string MemberConfigurationSettings = MainHost + "/member-configuration-settings";
+        public const string AutomaticTerritories = MainHost + "/automatic-territories";
         public const string Facilities = MainHost + "/facilities";
         public const string FacilityTypes = MainHost + "/types";
         internal const string LegacyFacilityTypes = Facilities + "/types";
