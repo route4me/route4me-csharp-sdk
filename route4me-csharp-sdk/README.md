@@ -1039,6 +1039,25 @@ if (error == null && accepted?.Code == 202)
     Console.WriteLine("Vehicle activation request accepted.");
 ```
 
+### Submit a V5 bulk vehicle update
+
+`Route4MeManagerV5.BulkUpdateVehicles` submits one `POST /modules/api/v5.0/vehicles/bulk/update` request containing a `vehicles` array. Each update requires a 32-character hexadecimal `vehicle_id`. Supply the fields you intend to update on those test vehicles. [Published bulk update request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/bulk_update_vehicles.sh)
+
+```csharp
+using Newtonsoft.Json.Linq;
+
+var changes = new JArray(new JObject
+{
+    ["vehicle_id"] = testVehicleId,
+    ["vehicle_alias"] = "Test vehicle"
+});
+var acknowledgment = route4MeV5.BulkUpdateVehicles(changes, out var updateError);
+if (updateError == null && acknowledgment != null)
+    Console.WriteLine("Vehicle update request accepted.");
+```
+
+HTTP 202 acknowledges submission. The SDK returns the response headers and complete raw text, preserving any job identifier supplied by the server. Call the vehicle job status or result method separately when you need progress.
+
 ### Read a V5 vehicle job
 
 Use the job ID supplied by the API to read its status or result. Both calls return the complete JSON response and expose the actual HTTP status, including Accepted (202). [Status request](https://github.com/route4me/route4me-curl/blob/master/API_5/Linux/Vehicles/get_vehicle_job_status.sh) · [Result request](https://github.com/route4me/route4me-curl/blob/master/API_5/Linux/Vehicles/get_vehicle_job_result.sh)
