@@ -135,6 +135,28 @@ else if (receipt != null)
 
 The complete `JObject` retains the [published](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/Member_validation_session_response.json) `authenticated` Boolean, textual `session_id` and additional fields. Inspect `authenticated` in the application: receiving HTTP 200 does not establish authentication, and false remains false. Empty or JSON-null HTTP 200 bodies return null without an error. Other statuses, invalid object responses and transport failures return null with fixed errors. Requests use normal TLS, the existing 30-minute timeout, and no cookies, redirects or retries. Inputs, request URLs and receipts can contain confidential information; do not log or print them. The existing typed `ValidateSession` API remains unchanged.
 
+### Register a legacy member with URL-encoded fields
+
+`Route4MeManager.RegisterLegacyMemberForm` sends `POST https://api.route4me.com/actions/register_action.php` with the supplied plan in both the query and the URL-encoded form. A configured API key is included in the query. Supply the form fields you intend to send, including your own terms decision and password confirmation. Pass `format=json` to request a JSON response. [Published Java request](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/users/UsersManager.java#L53) and [form fields](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/users/UserRegistration.java)
+
+```csharp
+var fields = new System.Collections.Generic.Dictionary<string, string>
+{
+    ["format"] = "json",
+    ["strEmail"] = email,
+    ["strFirstName"] = firstName,
+    ["strLastName"] = lastName,
+    ["industry"] = industry,
+    ["strPhone"] = phone,
+    ["strPassword_1"] = password,
+    ["strPassword_2"] = passwordConfirmation,
+    ["chkTerms"] = termsDecision
+};
+var registration = route4Me.RegisterLegacyMemberForm(plan, fields, out var error);
+```
+
+Null form values are omitted and empty strings are sent as supplied. Check the returned `status` to determine whether signup succeeded. Keep the input and response out of logs.
+
 ### Read V5 API configuration
 
 `Route4MeManagerV5.GetAuthHistoryApiConfiguration` follows the [official configuration request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberAuthentications/member_get_capabilities.bat): bodyless `GET https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf`, authenticated with the manager's API key in the query.
