@@ -2931,6 +2931,50 @@ namespace Route4MeSDK
 
         #region Routes
 
+        /// <summary>Finds candidate insertion positions without changing routes.</summary>
+        /// <param name="request">The JSON request, including numeric lat and lng and any optional lookup controls.</param>
+        /// <param name="resultResponse">The error response when required coordinates, the request or JSON are invalid.</param>
+        /// <returns>The complete insertion-option array, or null on failure or an empty/null response.</returns>
+        public JArray FindRouteInsertionPositions(JObject request, out ResultResponse resultResponse)
+        {
+            foreach (var coordinate in new[] { "lat", "lng" })
+            {
+                var value = request?[coordinate] as JValue;
+                var number = value?.Value;
+                if (value == null || (value.Type != JTokenType.Integer && value.Type != JTokenType.Float) ||
+                    (number is double doubleValue && (double.IsNaN(doubleValue) || double.IsInfinity(doubleValue))) ||
+                    (number is float floatValue && (float.IsNaN(floatValue) || float.IsInfinity(floatValue))))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "The request must contain finite numeric lat and lng values.", nameof(request)));
+                    return null;
+                }
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+            string json;
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RouteInsertionLookup,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JArray>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Inserts breaks into existing routes using the supplied break types and thresholds.</summary>
         /// <param name="request">Required route IDs, break definitions and replacement choice.</param>
         /// <param name="resultResponse">The error response when required fields are missing or the request fails.</param>
@@ -3403,6 +3447,55 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Recurring Schedule Update
+
+        /// <summary>Updates an existing recurring schedule with the supplied JSON object.</summary>
+        /// <param name="scheduleUid">The schedule UID, sent as one escaped path segment.</param>
+        /// <param name="changes">The update body. Its schedule representation and optional values are preserved.</param>
+        /// <param name="resultResponse">Input, request or JSON parsing error, if any.</param>
+        /// <returns>The complete response object, or null for an empty, JSON-null or failed response.</returns>
+        public JObject UpdateSchedule(string scheduleUid, JObject changes, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(scheduleUid) || scheduleUid == "." || scheduleUid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A schedule UID other than a dot segment is required.", nameof(scheduleUid)));
+                return null;
+            }
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringSchedules + "/" + Uri.EscapeDataString(scheduleUid);
+            string json;
+            using (var content = new StringContent(changes.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Put,
+                    content, true, out resultResponse, useParameterApiKey: true);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Recurring Master Route Creation
 
         /// <summary>
@@ -3431,6 +3524,54 @@ namespace Route4MeSDK
                     R4MEInfrastructureSettingsV5.RecurringMasterRoutes, HttpMethodType.Post,
                     content, true, out resultResponse, useParameterApiKey: true);
             }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Route Schedule Creation
+
+        /// <summary>Creates a route schedule assignment from the supplied JSON object.</summary>
+        /// <param name="request">The route_id and schedule_uid strings, with any optional assignment fields.</param>
+        /// <param name="resultResponse">The error response when the request or JSON is invalid.</param>
+        /// <returns>The complete response object, including the data array and additional fields.</returns>
+        public JObject CreateRouteSchedule(JObject request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+            foreach (var field in new[] { "route_id", "schedule_uid" })
+            {
+                if (request[field]?.Type != JTokenType.String)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "The " + field + " string is required.", nameof(request)));
+                    return null;
+                }
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+            string json;
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RecurringRouteSchedules,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
             if (json == null) return null;
 
             try
