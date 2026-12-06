@@ -1462,18 +1462,25 @@ The SDK returns the complete response object when supplied, including any confid
 
 ### List production V5 telematics connections
 
-`Route4MeManagerV5.ListTelematicsConnections` uses the [documented production list endpoint](https://integrate.route4me.com/reference/list-telematics-connections), `GET /modules/api/v5.0/telematics/connections`, with optional pagination query values and no body.
+`Route4MeManagerV5.ListTelematicsConnections` uses the [documented production list endpoint](https://integrate.route4me.com/reference/list-telematics-connections), `GET /modules/api/v5.0/telematics/connections`, with optional `connection_token`, `page` and `per_page` query values and no body.
 
 ```csharp
 var connections = route4MeV5.ListTelematicsConnections(
     new Route4MeSDK.QueryTypes.V5.TelematicsConnectionListParameters { Page = 1, PerPage = 25 }, out var error);
 if (error == null && connections != null)
-    foreach (var connection in connections)
-        if (connection != null)
-            Console.WriteLine($"{connection["id"]}: {connection["name"]}");
+    Console.WriteLine($"Telematics connections returned: {connections.Length}.");
 ```
 
-Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. This method supports listing and page selection. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings; the example prints only IDs and names. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. The existing `GetTelematicsConnections` methods retain their historical gateway and V4 behavior.
+Pass `null` for the parameters, or leave individual settings null, to use service defaults. `Page` must be at least 1; `PerPage` must be from 1 through 100. `ConnectionToken` accepts the original, unescaped token; null omits the filter and an empty string remains explicit. The returned array retains complete `JObject` rows, including nullable values, nested metadata, synchronization details and date-like strings. Connection rows can contain confidential account and vendor fields; keep them out of console output and logs. Empty arrays remain empty, while JSON null or an empty response returns null without an error. Validation, request and parsing failures return null and set `error`. Token-filtered failures use fixed descriptions without request URLs, response bodies or credentials. The existing `GetTelematicsConnections` and `GetTelematicsConnectionByToken` methods retain their historical gateway and V4 behavior.
+
+To run the production token-filter example, configure `ROUTE4ME_API_KEY` and `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN` in the environment for your intended account. From the repository root:
+
+```powershell
+dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- v5-telematics-connection --help
+dotnet run --project route4me-csharp-sdk/Route4MeSDKTest -- v5-telematics-connection
+```
+
+Token-filtered SDK requests require a nonblank manager API key; an absent key fails before sending the connection token. The command accepts no credential arguments and prints only the returned row count or a fixed failure message. It reads the server-selected page and does not follow pagination automatically.
 
 ### Register a virtual telematics vendor account
 
