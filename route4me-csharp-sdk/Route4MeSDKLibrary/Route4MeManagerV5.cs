@@ -2046,6 +2046,70 @@ namespace Route4MeSDK
         }
 
 
+        /// <summary>Deletes a V5 team member by the documented path ID without a request body.</summary>
+        /// <param name="userId">The numeric user ID. The API validates its allowed range.</param>
+        /// <param name="resultResponse">The error response when the request or JSON response is invalid.</param>
+        /// <returns>The complete member JSON object, or null on failure or an empty or JSON-null response.</returns>
+        public JObject DeleteTeamMemberRaw(long userId, out ResultResponse resultResponse)
+        {
+            var response = Task.Run(() => DeleteTeamMemberRawCoreAsync(userId)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> DeleteTeamMemberRawCoreAsync(long userId)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                var endpoint = R4MEInfrastructureSettingsV5.TeamUsers + "/" + userId.ToString(CultureInfo.InvariantCulture);
+                var uri = new Uri(endpoint + parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var request = new HttpRequestMessage(HttpMethod.Delete, uri.PathAndQuery))
+                using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                {
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var member = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(member, (ResultResponse)null);
+                    }
+
+                    ResultResponse error;
+                    try
+                    {
+                        error = JsonConvert.DeserializeObject<ResultResponse>(body);
+                    }
+                    catch (JsonException)
+                    {
+                        error = null;
+                    }
+
+                    if (error?.Messages == null || error.Messages.Count == 0)
+                    {
+                        error = new ResultResponse
+                        {
+                            Messages = new Dictionary<string, string[]> { { "Response", new[] { body } } }
+                        };
+                    }
+                    if (error.Code == 0) error.Code = (int)response.StatusCode;
+                    error.Status = false;
+                    return Tuple.Create((JObject)null, error);
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((JObject)null, BuildErrorResponse(exception));
+            }
+        }
+
         /// <summary>
         ///     Update a team member
         /// </summary>
