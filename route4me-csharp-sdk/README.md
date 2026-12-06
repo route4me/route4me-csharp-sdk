@@ -507,6 +507,28 @@ if (error == null && result?.Data != null)
 
 The `string[]` input is left unchanged. The returned `PlannedRouteStatusResponse.Data` contains the existing `RouteStatusResponse` model, including nullable coordinates and 64-bit Unix timestamps. A null input array returns an error before sending a request; empty arrays and individual ID values are sent for API validation. HTTP, transport and parsing failures return `null` and set `error`. This example does not change the sample runner's defaults.
 
+### Find route insertion positions
+
+`Route4MeManagerV5.FindRouteInsertionPositions` sends the [documented synchronous lookup](https://integrate.route4me.com/reference/lookup-for-new-destination) to `POST /modules/api/v5.0/routes/lookup-for-new-destination`. It returns suggested insertion positions without changing routes. Use an API key and existing route from an account reserved for testing:
+
+```csharp
+var request = new Newtonsoft.Json.Linq.JObject
+{
+    ["lat"] = 0m,
+    ["lng"] = 0m, // Replace both coordinates with the test destination.
+    ["route_ids"] = new Newtonsoft.Json.Linq.JArray(testRouteId),
+    ["insert_mode"] = "optimal_after_last_visited",
+    ["recommend_by"] = "distance"
+};
+var options = route4MeV5.FindRouteInsertionPositions(request, out var error);
+if (error == null && options != null)
+    Console.WriteLine($"Insertion options returned: {options.Count}");
+```
+
+The request requires finite numeric `lat` and `lng`, including zero. Supply `scheduled_for` as `YYYY-MM-DD` when not supplying `route_ids`. Optional controls are `insert_mode` (`optimal_anywhere`, `optimal_after_last_visited`, `end_of_route`, `beginning_of_route`), `recommend_by` (`distance`, `duration`), integer `lookup_results_limit` and numeric `max_increase_percent_allowed`. Unset controls remain omitted so the service can apply its defaults; supplied nulls, zero values and additional fields are preserved, with detailed validation left to the API. The caller's JSON is not changed. This is the operation used by the [published sibling SDK](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs#L553).
+
+The complete `JArray` retains route identifiers, recommended stop numbers, old and new time/distance values, nullable increases and time violations, and additional fields. Date-like strings remain strings. Empty arrays stay empty; empty or JSON-null responses return null without an error. Invalid required coordinates, request failures and malformed JSON return null and set `error`. Avoid printing coordinates, route details or the response payload. The existing methods that add destinations remain separate.
+
 ### Read a page of V5 route directions
 
 `Route4MeManagerV5.GetRouteDirections` uses the [documented V5 directions endpoint](https://integrate.route4me.com/reference/list-route-directions), `GET /modules/api/v5.0/routes/{route_id}/directions`:
