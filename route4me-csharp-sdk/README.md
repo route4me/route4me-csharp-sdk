@@ -214,6 +214,25 @@ if (string.IsNullOrEmpty(error) && result?["results"] is Newtonsoft.Json.Linq.JA
 
 Supply a comma-separated list of fields. Null search text, offset and limit leave those options unset. The complete JSON object retains the selected-field rows, field names, total and additional values. An empty or JSON-null response returns null. If you want full contact records, use `GetAddressBookContacts` with the `Display` parameter.
 
+### Search legacy address-book groups by filter
+
+`Route4MeManager.SearchAddressBookGroups` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/AddressBookGroup/search_addressbook_group.sh) to `/api.v4/address_book.php`. The example uses search criteria from a test account.
+
+```csharp
+var options = new Newtonsoft.Json.Linq.JObject
+{
+    ["fields"] = new Newtonsoft.Json.Linq.JArray("address_id", "address_group"),
+    ["offset"] = 0,
+    ["limit"] = 10,
+    ["filter"] = new Newtonsoft.Json.Linq.JObject { ["query"] = "Example", ["display"] = "all" }
+};
+var page = route4Me.SearchAddressBookGroups(options, out var error);
+if (string.IsNullOrEmpty(error) && page?["results"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Search returned {rows.Count} rows.");
+```
+
+The optional `appVersion` argument sends the `app_version` query parameter used by the cURL example. Leave it null to omit the query value, as in the [PHP search method](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/AddressBookGroup.php#L73). The SDK sends the supplied fields, pagination and filter as written. The [complete response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/AddressBookGroup/search_addressbook_group_RESPONSE.json) retains result rows, total, field names and any extra values.
+
 ### Update one V5 address book contact
 
 `Route4MeManagerV5.UpdateAddressBookContactById` sends the [documented contact write payload](https://integrate.route4me.com/reference/update-address) to the contact's ID path. Include the required address and coordinates, even when changing another field.
