@@ -59,6 +59,20 @@ The [published request](https://github.com/route4me/route4me-net-core/blob/084c5
 
 These methods use the notes API's collection envelope. The existing `GetAllCustomNoteTypes` and `CreateCustomNoteType` methods continue to use `/modules/api/v5.0/custom-note-type` with their established contracts.
 
+### Request expiry of one explicit legacy member session
+
+`Route4MeManager.ExpireMemberSession` implements the variant published in the [Linux](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/member_session_expire.sh) and [Windows](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Members/member_session_expire.bat) examples and [Go SDK](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/session_expiration.go): bodyless `GET https://api.route4me.com/datafeed/session/expire_session.php` with the configured API key, explicit `session_guid`, positive `user_id` and `format=json` in the query. Despite the GET verb, this requests a session-ending action. Invoke it only for the intended session in a test account:
+
+```csharp
+var responseBytes = route4Me.ExpireMemberSession(testSessionGuid, testUserId, out var error);
+if (!string.IsNullOrEmpty(error))
+    Console.WriteLine("Session expiry request failed.");
+else if (responseBytes != null)
+    Console.WriteLine("An HTTP 200 response was received.");
+```
+
+The nonblank session text is sent unchanged, encoded as one query value, and `user_id` accepts a positive `long`. Only HTTP 200 returns bytes; an empty body produces an empty array. Bytes are not decoded or treated as confirmation that the session expired. Other statuses and transport failures return null with fixed errors. The request uses normal TLS, the existing 30-minute client timeout, and no cookies, redirects, retries or preliminary validation calls. Treat the session input and response bytes as confidential and do not log them or the request URL. The existing `ValidateSession` method continues to use its distinct `member_id` query and typed response.
+
 ### Read V5 API configuration
 
 `Route4MeManagerV5.GetAuthHistoryApiConfiguration` follows the [official configuration request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/MemberAuthentications/member_get_capabilities.bat): bodyless `GET https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf`, authenticated with the manager's API key in the query.
