@@ -1680,6 +1680,23 @@ namespace Route4MeSDK
                 false), out errorString);
         }
 
+        private const string InvalidUserLocationResponse = "User location response has an invalid JSON structure.";
+
+        /// <summary>Searches the account's user locations by member ID, name or email.</summary>
+        /// <param name="query">The search text.</param>
+        /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
+        /// <returns>The complete array or member-keyed object, or null on failure or an empty or JSON-null response.</returns>
+        public JToken SearchUserLocations(string query, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                errorString = "A user location search query is required.";
+                return null;
+            }
+
+            return ReadUserLocationResponse(query, out errorString);
+        }
+
         /// <summary>Gets account user locations and selects positions that belong to the specified route.</summary>
         /// <param name="routeId">The route ID to match exactly against the returned positions.</param>
         /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
@@ -1693,10 +1710,28 @@ namespace Route4MeSDK
                 return null;
             }
 
+            var response = ReadUserLocationResponse(null, out errorString);
+            if (!string.IsNullOrEmpty(errorString)) return null;
+
+            try
+            {
+                return SelectUserLocationsForRoute(response, routeId);
+            }
+            catch (JsonException)
+            {
+                errorString = InvalidUserLocationResponse;
+                return null;
+            }
+        }
+
+        private JToken ReadUserLocationResponse(string query, out string errorString)
+        {
             var request = new LegacyEncodedQueryParameters
             {
                 ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
             };
+            if (query != null) request.ParametersCollection.Add("query", query);
+
             const string requestFailed = "User location request failed.";
             try
             {
@@ -1709,18 +1744,21 @@ namespace Route4MeSDK
                 }
 
                 errorString = string.Empty;
-                if (string.IsNullOrWhiteSpace(json)) return Array.Empty<JObject>();
+                if (string.IsNullOrWhiteSpace(json)) return null;
 
                 var response = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
                 {
                     DateParseHandling = DateParseHandling.None,
                     FloatParseHandling = FloatParseHandling.Decimal
                 });
-                return SelectUserLocationsForRoute(response, routeId);
+                if (response == null || response.Type == JTokenType.Null) return null;
+                if (response is JObject || response is JArray) return response;
+                errorString = InvalidUserLocationResponse;
+                return null;
             }
             catch (JsonException)
             {
-                errorString = "User location response has an invalid JSON structure.";
+                errorString = InvalidUserLocationResponse;
                 return null;
             }
             catch (UriFormatException)
