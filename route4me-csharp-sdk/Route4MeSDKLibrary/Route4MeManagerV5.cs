@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -6385,6 +6387,106 @@ namespace Route4MeSDK
             {
                 resultResponse = BuildErrorResponse(exception);
                 return null;
+            }
+        }
+
+        #endregion
+
+        #region Vehicle Bulk Update
+
+        private static readonly Lazy<HttpClient> VehicleBulkUpdateClient = new Lazy<HttpClient>(() =>
+            HttpClientHolderManager.CreateHttpClient(
+                new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
+                allowAutoRedirect: false, useCookies: false));
+        private readonly HttpClient _vehicleBulkUpdateClient;
+
+        internal Route4MeManagerV5(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
+            HttpClient addressBookJobStatusClient, HttpClient routeExportClient,
+            HttpClient automaticTerritoriesCreateClient, HttpClient vehicleBulkUpdateClient)
+            : this(apiKey, acquireHttpClientHolder, addressBookJobStatusClient, routeExportClient,
+                automaticTerritoriesCreateClient)
+        {
+            _vehicleBulkUpdateClient = vehicleBulkUpdateClient;
+        }
+
+        /// <summary>Submits an asynchronous update for explicit V5 vehicles.</summary>
+        /// <param name="vehicles">Vehicle update objects with a 32-character hexadecimal vehicle_id on each object.</param>
+        /// <param name="resultResponse">The error response when validation or the submission fails.</param>
+        /// <returns>The HTTP 202 acknowledgment, including the response body and headers, or null on failure.</returns>
+        public VehicleBulkUpdateResponse BulkUpdateVehicles(JArray vehicles, out ResultResponse resultResponse)
+        {
+            if (vehicles == null || vehicles.Count == 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Supply at least one vehicle update.", nameof(vehicles)));
+                return null;
+            }
+
+            var updates = (JArray)vehicles.DeepClone();
+            foreach (var update in updates)
+            {
+                var id = (update as JObject)?["vehicle_id"];
+                var vehicleId = id?.Type == JTokenType.String ? (string)id : null;
+                if (vehicleId?.Length != 32 || !Guid.TryParseExact(vehicleId, "N", out _))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Each vehicle update must contain a 32-character hexadecimal vehicle_id.", nameof(vehicles)));
+                    return null;
+                }
+            }
+
+            var body = new JObject { ["vehicles"] = updates };
+            var result = Task.Run(() => SubmitVehicleBulkUpdateAsync(body)).GetAwaiter().GetResult();
+            resultResponse = result.Item2;
+            return result.Item1;
+        }
+
+        private async Task<Tuple<VehicleBulkUpdateResponse, ResultResponse>> SubmitVehicleBulkUpdateAsync(JObject body)
+        {
+            const string operation = "Vehicle bulk update request";
+            try
+            {
+                var query = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey)) query.ParametersCollection.Add("api_key", _mApiKey);
+                var endpoint = new Uri(R4MEInfrastructureSettingsV5.Vehicles + "/bulk/update" + query.Serialize());
+                var client = _vehicleBulkUpdateClient ?? VehicleBulkUpdateClient.Value;
+                using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8))
+                {
+                    content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                    using (var response = await client.PostWithTimeoutAsync(endpoint.PathAndQuery, content).ConfigureAwait(false))
+                    {
+                        if (response.StatusCode != HttpStatusCode.Accepted)
+                        {
+                            var code = (int)response.StatusCode;
+                            var error = BuildErrorResponse(new HttpRequestException(operation + " failed (HTTP " +
+                                code.ToString(CultureInfo.InvariantCulture) + ")."));
+                            error.Code = code;
+                            return Tuple.Create<VehicleBulkUpdateResponse, ResultResponse>(null, error);
+                        }
+
+                        var rawBody = response.Content == null ? string.Empty :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var headers = response.Headers.AsEnumerable();
+                        if (response.Content != null) headers = headers.Concat(response.Content.Headers);
+                        var snapshot = headers.GroupBy(header => header.Key, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(group => group.Key,
+                                group => (IReadOnlyList<string>)Array.AsReadOnly(group.SelectMany(header => header.Value).ToArray()),
+                                StringComparer.OrdinalIgnoreCase);
+                        var acknowledgment = new VehicleBulkUpdateResponse(response.StatusCode,
+                            new ReadOnlyDictionary<string, IReadOnlyList<string>>(snapshot), rawBody);
+                        return Tuple.Create(acknowledgment, (ResultResponse)null);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<VehicleBulkUpdateResponse, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(operation + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<VehicleBulkUpdateResponse, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(operation + " failed.")));
             }
         }
 
