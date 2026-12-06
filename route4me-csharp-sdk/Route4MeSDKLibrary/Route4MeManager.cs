@@ -5878,27 +5878,30 @@ namespace Route4MeSDK
         }
 
         private T GetTelematicsTokenJson<T>(Func<Uri> createUri, string errorContext, string acceptMediaType,
-            HttpStatusCode? expectedStatusCode, string invalidJsonError, out string errorString)
-            where T : class
+            HttpStatusCode? expectedStatusCode, string invalidJsonError, out string errorString,
+            Func<HttpClient> getClient = null) where T : class
         {
             var response = Task.Run(() => GetTelematicsTokenJsonCore<T>(createUri, errorContext, acceptMediaType,
-                expectedStatusCode, invalidJsonError)).GetAwaiter().GetResult();
+                expectedStatusCode, invalidJsonError, getClient)).GetAwaiter().GetResult();
             errorString = response.Item2;
             return response.Item1;
         }
 
         private async Task<Tuple<T, string>> GetTelematicsTokenJsonCore<T>(Func<Uri> createUri, string errorContext,
-            string acceptMediaType, HttpStatusCode? expectedStatusCode, string invalidJsonError) where T : class
+            string acceptMediaType, HttpStatusCode? expectedStatusCode, string invalidJsonError,
+            Func<HttpClient> getClient) where T : class
         {
             try
             {
                 // These endpoints use the token supplied by their callers.
                 var uri = createUri();
-                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(HttpMethod.Get, uri.PathAndQuery))
+                var requestUri = getClient == null ? new Uri(uri.PathAndQuery, UriKind.Relative) : uri;
+                using (var holder = getClient == null ? _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)) : null)
+                using (var request = new HttpRequestMessage(HttpMethod.Get, requestUri))
                 {
                     request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(acceptMediaType));
-                    using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
+                    var client = getClient == null ? holder.HttpClient : getClient();
+                    using (var response = await client.SendAsync(request).ConfigureAwait(false))
                     {
                         var isSuccess = expectedStatusCode.HasValue
                             ? response.StatusCode == expectedStatusCode.Value
@@ -6414,6 +6417,50 @@ namespace Route4MeSDK
             {
                 return Tuple.Create<OaReportSettingsResponse, string>(null, "OA report settings request failed.");
             }
+        }
+
+        #endregion
+
+        #region OA Route Data Proxy
+
+        /// <summary>Gets a route through the Operational Assessment route data proxy.</summary>
+        /// <param name="routeId">The route ID, encoded as one path segment.</param>
+        /// <param name="errorString">An empty string on success, or a credential-free error description.</param>
+        /// <returns>The complete route JSON object, or null when unavailable.</returns>
+        public JObject GetOaRouteData(string routeId, out string errorString)
+        {
+            return ReadOaRouteData(string.Empty, routeId, out errorString);
+        }
+
+        /// <summary>Gets baseline telemetry and route information for an analyzed route.</summary>
+        /// <param name="analyzedRouteId">The analyzed route ID, encoded as one path segment.</param>
+        /// <param name="errorString">An empty string on success, or a credential-free error description.</param>
+        /// <returns>The complete actual-route object, including raw track and vehicle fields, or null when unavailable.</returns>
+        public JObject GetOaActualRouteData(string analyzedRouteId, out string errorString)
+        {
+            return ReadOaRouteData("actual/", analyzedRouteId, out errorString);
+        }
+
+        /// <summary>Gets combined route analysis information for an analyzed route.</summary>
+        /// <param name="analyzedRouteId">The analyzed route ID, encoded as one path segment.</param>
+        /// <param name="errorString">An empty string on success, or a credential-free error description.</param>
+        /// <returns>The complete combined-route object, including data and metadata, or null when unavailable.</returns>
+        public JObject GetOaCombinedRouteData(string analyzedRouteId, out string errorString)
+        {
+            return ReadOaRouteData("combined/", analyzedRouteId, out errorString);
+        }
+
+        private JObject ReadOaRouteData(string resource, string id, out string errorString)
+        {
+            if (string.IsNullOrEmpty(id) || id == "." || id == "..")
+            {
+                errorString = "An OA route-data ID other than a dot segment is required.";
+                return null;
+            }
+
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            return ReadOaJsonResponse(() => "/api/v1/route-data-proxy/" + resource + Uri.EscapeDataString(id),
+                query, "OA route data proxy", out errorString);
         }
 
         #endregion
