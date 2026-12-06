@@ -65,7 +65,7 @@
         public const string RapidStreetZipcode = "https://rapid.route4me.com/street_data/zipcode";
         public const string RapidStreetService = "https://rapid.route4me.com/street_data/service";
 
-        //public const string AssetTracking = MainHost + "/api/asset/find_route.php";
+        public const string AssetRouteLookup = MainHost + "/api/asset/find_route.php";
         public const string AssetTracking = MainHost + "/api.v4/status.php";
         public const string DeviceLocation = MainHost + "/api/track/get_device_location.php";
         public const string UserLocation = MainHost + "/api/track/view_user_locations.php";
