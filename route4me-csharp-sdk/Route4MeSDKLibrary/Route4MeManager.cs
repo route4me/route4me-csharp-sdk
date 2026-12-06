@@ -47,12 +47,15 @@ namespace Route4MeSDK
 
         private const string OaHost = "https://oa.route4me.com";
         private const string OaActivityFeedPath = "/api/v1/feed";
+        private const string OaDepotPath = "/api/v1/depot/";
         private static readonly Lazy<HttpClient> OaActivityVisibilityClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(OaHost, allowAutoRedirect: false));
+        private static readonly Lazy<HttpClient> OaJsonReadClient = new Lazy<HttpClient>(() =>
+            HttpClientHolderManager.CreateHttpClient(OaHost, allowAutoRedirect: false, useCookies: false));
 
         private readonly string _mApiKey;
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
-        private readonly HttpClient _oaActivityVisibilityClient;
+        private readonly HttpClient _oaClientOverride;
         private bool _parseWithNewtonJson;
 
         #endregion
@@ -72,11 +75,11 @@ namespace Route4MeSDK
         }
 
         internal Route4MeManager(string apiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
-            HttpClient oaActivityVisibilityClient)
+            HttpClient oaClientOverride)
         {
             _mApiKey = apiKey;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
-            _oaActivityVisibilityClient = oaActivityVisibilityClient;
+            _oaClientOverride = oaClientOverride;
             _parseWithNewtonJson = false;
         }
 
@@ -2686,7 +2689,7 @@ namespace Route4MeSDK
             {
                 var endpoint = OaHost + OaActivityFeedPath + "/event/" + Uri.EscapeDataString(eventId) +
                     request.Serialize();
-                var client = _oaActivityVisibilityClient ?? OaActivityVisibilityClient.Value;
+                var client = _oaClientOverride ?? OaActivityVisibilityClient.Value;
 
                 // OA applies the visibility change on GET. Use a client with redirects disabled.
                 using (var response = await client.GetAsync(endpoint).ConfigureAwait(false))
@@ -5015,6 +5018,51 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Lists Rapid Street records for a ZIP code.</summary>
+        /// <param name="zipCode">The ZIP code as text, including any leading zeros.</param>
+        /// <param name="errorString">An empty string on success, or a fixed input, request or parsing error.</param>
+        /// <returns>The complete JSON array, or null on failure, JSON null or an empty response.</returns>
+        public JArray GetRapidStreetsByZipcode(string zipCode, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(zipCode) || zipCode == "." || zipCode == "..")
+            {
+                errorString = "A Rapid Street ZIP code other than a dot segment is required.";
+                return null;
+            }
+
+            var parameters = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            string json;
+            try
+            {
+                var endpoint = R4MEInfrastructureSettings.RapidStreetZipcode + "/" + Uri.EscapeDataString(zipCode) + "/";
+                json = GetStringResponseFromAPI(parameters, endpoint, HttpMethodType.Get, out var transportError);
+                errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Rapid Street ZIP request failed.";
+                if (json == null || errorString.Length != 0) return null;
+            }
+            catch (UriFormatException)
+            {
+                errorString = "Rapid Street ZIP request failed.";
+                return null;
+            }
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JArray>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Rapid Street ZIP response was not a JSON array.";
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Return the rapid street zip codes
         /// </summary>
@@ -5924,14 +5972,14 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region OA System Algorithms, Vendors and Detected Routes
+        #region OA System Algorithms, Vendors, Depots and Detected Routes
 
         /// <summary>Lists the system algorithms available in Route4Me Operational Assessment.</summary>
         /// <param name="errorString">An empty string on success or an error description on failure.</param>
         /// <returns>The complete JSON response containing the algorithm list, or null when unavailable.</returns>
         public JObject GetOaSystemAlgorithms(out string errorString)
         {
-            return GetOaJsonObject(OaHost + "/api/v1/algos/", "OA system algorithms", out errorString);
+            return GetOaDirectoryResponse("https://oa.route4me.com/api/v1/algos/", "OA system algorithms", out errorString);
         }
 
         /// <summary>Lists vendors in Route4Me Operational Assessment using the manager's API key.</summary>
@@ -5939,7 +5987,44 @@ namespace Route4MeSDK
         /// <returns>The complete JSON object containing the vendor array in data, or null when unavailable.</returns>
         public JObject GetOaVendors(out string errorString)
         {
-            return GetOaJsonObject(OaHost + "/api/v1/vendors", "OA vendors", out errorString);
+            return GetOaDirectoryResponse("https://oa.route4me.com/api/v1/vendors", "OA vendors", out errorString);
+        }
+
+        /// <summary>Reads one depot from Route4Me Operational Assessment.</summary>
+        /// <param name="depotId">The depot ID, encoded as a single path segment.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The complete JSON response, including its data and metadata, or null when unavailable.</returns>
+        public JObject GetOaDepot(string depotId, out string errorString)
+        {
+            if (string.IsNullOrEmpty(depotId) || depotId == "." || depotId == "..")
+            {
+                errorString = "An OA depot ID other than a dot segment is required.";
+                return null;
+            }
+
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            return ReadOaJsonResponse(() => OaDepotPath + Uri.EscapeDataString(depotId), query,
+                "OA depot", out errorString);
+        }
+
+        /// <summary>Lists depots for a member in Route4Me Operational Assessment.</summary>
+        /// <param name="memberId">The member ID, including any leading zeros.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <param name="algorithmId">The optional algorithm ID. Null omits the filter.</param>
+        /// <returns>The complete JSON response containing the depots, or null when unavailable.</returns>
+        public JObject GetOaDepots(string memberId, out string errorString, string algorithmId = null)
+        {
+            if (string.IsNullOrEmpty(memberId))
+            {
+                errorString = "An OA depot member ID is required.";
+                return null;
+            }
+
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            query.ParametersCollection.Add("member_id", memberId);
+            if (algorithmId != null) query.ParametersCollection.Add("algo_id", algorithmId);
+
+            return ReadOaJsonResponse(() => OaDepotPath, query, "OA depot", out errorString);
         }
 
         /// <summary>Lists detected routes for an Operational Assessment member within the supplied bounds.</summary>
@@ -5982,24 +6067,76 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var endpoint = OaHost + "/api/v1/audit/members/" + memberId.ToString(CultureInfo.InvariantCulture) +
-                "/detected-routes";
-            if (internalRouteId != null) endpoint += "/" + Uri.EscapeDataString(internalRouteId);
-
-            var request = new LegacyEncodedQueryParameters();
+            var path = "/api/v1/audit/members/" + memberId.ToString(CultureInfo.InvariantCulture) + "/detected-routes";
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
             if (timestampFrom.HasValue)
-                request.ParametersCollection.Add("timestamp_from", timestampFrom.Value.ToString(CultureInfo.InvariantCulture));
+                query.ParametersCollection.Add("timestamp_from", timestampFrom.Value.ToString(CultureInfo.InvariantCulture));
             if (timestampTo.HasValue)
-                request.ParametersCollection.Add("timestamp_to", timestampTo.Value.ToString(CultureInfo.InvariantCulture));
+                query.ParametersCollection.Add("timestamp_to", timestampTo.Value.ToString(CultureInfo.InvariantCulture));
 
-            return GetOaJsonObject(endpoint, "OA detected routes", out errorString, request);
+            return ReadOaJsonResponse(
+                () => internalRouteId == null ? path : path + "/" + Uri.EscapeDataString(internalRouteId),
+                query, "OA detected routes", out errorString);
         }
 
-        private JObject GetOaJsonObject(string endpoint, string operation, out string errorString,
-            LegacyEncodedQueryParameters request = null)
+        private JObject ReadOaJsonResponse(Func<string> path, LegacyEncodedQueryParameters query, string operation,
+            out string errorString)
         {
-            request = request ?? new LegacyEncodedQueryParameters();
-            request.ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey;
+            if (string.IsNullOrEmpty(_mApiKey))
+            {
+                errorString = "A Route4Me API key is required.";
+                return null;
+            }
+
+            return CompleteAsyncRequest(() => ReadOaJsonResponseAsync(path, query, operation), out errorString);
+        }
+
+        private async Task<Tuple<JObject, string>> ReadOaJsonResponseAsync(Func<string> path,
+            LegacyEncodedQueryParameters query, string operation)
+        {
+            try
+            {
+                var client = _oaClientOverride ?? OaJsonReadClient.Value;
+                using (var request = new HttpRequestMessage(HttpMethod.Get, OaHost + path() + query.Serialize()))
+                {
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    using (var response = await client.SendAsync(request).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return Tuple.Create<JObject, string>(null, operation + " request failed (HTTP " +
+                                ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                        var body = response.Content == null ? string.Empty :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var result = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        });
+                        return Tuple.Create(result, string.Empty);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JObject, string>(null, operation + " response was not a JSON object.");
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JObject, string>(null, operation + " request was canceled or timed out.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JObject, string>(null, operation + " request failed.");
+            }
+        }
+
+        private JObject GetOaDirectoryResponse(string endpoint, string operation, out string errorString)
+        {
+            var request = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
             var json = GetStringResponseFromAPI(request, endpoint, HttpMethodType.Get, out var transportError);
             errorString = string.IsNullOrEmpty(transportError) ? string.Empty : operation + " request failed.";
             if (json == null || errorString.Length != 0) return null;
