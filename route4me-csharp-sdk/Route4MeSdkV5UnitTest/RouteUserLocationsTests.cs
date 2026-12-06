@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Route4MeSDK;
 using Route4MeSDK.QueryTypes;
@@ -19,6 +20,7 @@ namespace Route4MeSdkV5UnitTest
     {
         private const string RouteId = "route/? +&雪";
         private const string ExampleKey = "synthetic +&?=/ key 日本語";
+        private const string SearchQuery = " North & West /+?= #雪 ";
 
         [Fact]
         public void FiltersOnlyMatchingPositionsAndRetainsMembersAndTheirFields()
@@ -169,6 +171,111 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal("fixture-key", Assert.Single(query.GetValues("api_key")));
                 Assert.Equal("North & West", Assert.Single(query.GetValues("query")));
             }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RawSearchPreservesTheRootShapeAndCompleteMemberFields(bool keyed)
+        {
+            const string first = "{\"member_data\":{\"member_id\":9007199254740993,\"extra\":\"Café\"}," +
+                "\"tracking\":{\"route_id\":\"route-a\",\"other\":{\"date\":\"2030-01-01T00:00:00Z\"}},\"from_cache\":false}";
+            const string second = "{\"member_data\":{\"member_id\":\"9007199254740997\"},\"tracking\":[" +
+                "{\"route_id\":\"route-b\",\"precision\":0.1234567890123456789012345678},null]," +
+                "\"other\":[null,false,{},[]]}";
+            var json = keyed ? "{\"02\":" + first + ",\"10\":" + second + "}" : "[" + first + "," + second + "]";
+            using (var transport = new LocationTransport(json))
+            {
+                var response = transport.Manager.SearchUserLocations(SearchQuery, out var error);
+
+                Assert.Equal(string.Empty, error);
+                Assert.Equal(keyed ? JTokenType.Object : JTokenType.Array, response.Type);
+                Assert.True(JToken.DeepEquals(JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                }), response));
+                var firstMember = keyed ? response["02"] : response[0];
+                var secondMember = keyed ? response["10"] : response[1];
+                Assert.Equal(JTokenType.String, firstMember["tracking"]["other"]["date"].Type);
+                Assert.Equal(9007199254740993L, (long)firstMember["member_data"]["member_id"]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)secondMember["tracking"][0]["precision"]);
+                AssertSearchRequest(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData("[]", JTokenType.Array)]
+        [InlineData("{}", JTokenType.Object)]
+        [InlineData("null", JTokenType.Null)]
+        [InlineData("", JTokenType.Null)]
+        [InlineData(" \t\r\n", JTokenType.Null)]
+        public void RawSearchDistinguishesEmptyContainersFromAbsentResponses(string json, JTokenType expectedType)
+        {
+            using (var transport = new LocationTransport(json))
+            {
+                var response = transport.Manager.SearchUserLocations(SearchQuery, out var error);
+
+                Assert.Equal(string.Empty, error);
+                if (expectedType == JTokenType.Null) Assert.Null(response);
+                else
+                {
+                    Assert.Equal(expectedType, response.Type);
+                    Assert.False(response.HasValues);
+                }
+                AssertSearchRequest(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void MissingSearchQueryFailsBeforeTransport(string query)
+        {
+            using (var transport = new LocationTransport("[]"))
+            {
+                Assert.Null(transport.Manager.SearchUserLocations(query, out var error));
+                Assert.Equal("A user location search query is required.", error);
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("{malformed")]
+        [InlineData("true")]
+        public void InvalidRawSearchResponsesUseTheFixedStructureError(string json)
+        {
+            using (var transport = new LocationTransport(json))
+            {
+                Assert.Null(transport.Manager.SearchUserLocations(SearchQuery, out var error));
+                Assert.Equal("User location response has an invalid JSON structure.", error);
+                AssertSearchRequest(transport);
+            }
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.BadRequest, false)]
+        [InlineData(HttpStatusCode.ServiceUnavailable, false)]
+        [InlineData(HttpStatusCode.OK, true)]
+        public void RawSearchErrorsDoNotExposeSearchTextOrCredentials(HttpStatusCode status, bool transportFails)
+        {
+            using (var transport = new LocationTransport(ExampleKey + SearchQuery, status, transportFails))
+            {
+                Assert.Null(transport.Manager.SearchUserLocations(SearchQuery, out var error));
+                Assert.Equal("User location request failed.", error);
+                AssertSearchRequest(transport);
+            }
+        }
+
+        private static void AssertSearchRequest(LocationTransport transport)
+        {
+            AssertRequest(transport);
+            var query = HttpUtility.ParseQueryString(transport.RequestUri.Query);
+            Assert.Equal(2, query.Count);
+            Assert.Equal(ExampleKey, Assert.Single(query.GetValues("api_key")));
+            Assert.Equal(SearchQuery, Assert.Single(query.GetValues("query")));
         }
 
         private static void AssertRouteLookup(LocationTransport transport)
