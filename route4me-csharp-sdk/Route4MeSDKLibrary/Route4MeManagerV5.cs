@@ -6075,8 +6075,9 @@ namespace Route4MeSDK
             }
 
             var request = (JObject)vehicle.DeepClone();
-            if (request.Properties().Any(field => !IsPendingVehicleSyncField(field)))
+            foreach (var field in request.Properties())
             {
+                if (IsPendingVehicleSyncField(field)) continue;
                 resultResponse = BuildErrorResponse(new ArgumentException(
                     "The request must contain only supported vehicle sync fields with their documented value types.",
                     nameof(vehicle)));
