@@ -6062,6 +6062,91 @@ namespace Route4MeSDK
                 out resultResponse);
         }
 
+        /// <summary>Synchronizes a pending vehicle from its existing telematics gateway connection.</summary>
+        /// <param name="vehicle">The vehicle alias, gateway connection ID, gateway vehicle ID and optional vehicle details.</param>
+        /// <param name="resultResponse">The input, request or JSON parsing error, if any.</param>
+        /// <returns>The complete vehicle response, or null on failure, JSON null or an empty response.</returns>
+        public JObject SyncPendingTelematicsData(JObject vehicle, out ResultResponse resultResponse)
+        {
+            if (vehicle == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(vehicle)));
+                return null;
+            }
+
+            var request = (JObject)vehicle.DeepClone();
+            if (request.Properties().Any(field => !IsPendingVehicleSyncField(field)))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "The request must contain only supported vehicle sync fields with their documented value types.",
+                    nameof(vehicle)));
+                return null;
+            }
+
+            var response = Task.Run(() => SyncPendingTelematicsDataCoreAsync(request)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private static bool IsPendingVehicleSyncField(JProperty field)
+        {
+            switch (field.Name)
+            {
+                case "vehicle_alias":
+                case "vehicle_vin":
+                case "vehicle_license_plate":
+                case "vehicle_type_id":
+                case "vehicle_make":
+                case "vehicle_model":
+                case "fuel_type":
+                    return field.Value.Type == JTokenType.String || field.Value.Type == JTokenType.Null;
+                case "vehicle_reg_state_id":
+                case "vehicle_reg_country_id":
+                case "vehicle_model_year":
+                case "vehicle_year_acquired":
+                case "r4m_telematics_gateway_connection_id":
+                case "r4m_telematics_gateway_vehicle_id":
+                case "external_telematics_vehicle_id":
+                case "external_telematics_vehicle_ids":
+                    return field.Value.Type == JTokenType.Integer || field.Value.Type == JTokenType.Null;
+                default:
+                    return false;
+            }
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> SyncPendingTelematicsDataCoreAsync(JObject vehicle)
+        {
+            try
+            {
+                var parameters = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey))
+                    parameters.ParametersCollection.Add("api_key", _mApiKey);
+                var uri = new Uri(R4MEInfrastructureSettingsV5.Vehicles + "/sync/pending" + parameters.Serialize());
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var content = new StringContent(vehicle.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
+                    .ConfigureAwait(false))
+                using (response.RequestMessage)
+                {
+                    var json = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                        return Tuple.Create((JObject)null, ReadV5ResourceError(json, response.StatusCode));
+
+                    var syncedVehicle = JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                    return Tuple.Create(syncedVehicle, (ResultResponse)null);
+                }
+            }
+            catch (Exception exception)
+            {
+                return Tuple.Create((JObject)null, BuildErrorResponse(exception));
+            }
+        }
+
         /// <summary>
         ///     Returns the VehiclesPaginated type object containing an array of the vehicles
         /// </summary>
