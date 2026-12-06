@@ -12,6 +12,11 @@ namespace Route4MeSDKTest
                 Environment.ExitCode = LegacyTelematicsRegistrationExample.Run(args);
                 return;
             }
+            if (args.Length > 0 && args[0] == LegacyTelematicsConnectionMutationExample.Command)
+            {
+                Environment.ExitCode = LegacyTelematicsConnectionMutationExample.Run(args);
+                return;
+            }
             if (args.Length > 0 && args[0] == "v5-route-reads")
             {
                 Environment.ExitCode = RouteReadExample.Run(args);

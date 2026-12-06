@@ -1,0 +1,102 @@
+name: Offline legacy telematics connection mutations
+
+on:
+  pull_request:
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyTelematicsConnectionMutations.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/LegacyTelematicsConnectionJsonOptions.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/TelematicsConnectionParameters.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      - route4me-csharp-sdk/Route4MeSDKTest/Program.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/TelematicsGateWayAPI/LegacyTelematicsConnectionMutationExample.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/LegacyTelematicsConnectionMutationTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+      - .github/workflows/legacy-telematics-connection-mutations.yml
+  push:
+    branches: [master]
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyTelematicsConnectionMutations.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/LegacyTelematicsConnectionJsonOptions.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/TelematicsConnectionParameters.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      - route4me-csharp-sdk/Route4MeSDKTest/Program.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/TelematicsGateWayAPI/LegacyTelematicsConnectionMutationExample.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/LegacyTelematicsConnectionMutationTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+      - .github/workflows/legacy-telematics-connection-mutations.yml
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-telematics-connection-mutations:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      LIBRARY_PROJECT: route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+      EXAMPLE_PROJECT: route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      TEST_PROJECT: route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 3.1.426
+      - name: Build the .NET Standard SDK
+        run: dotnet build $env:LIBRARY_PROJECT --configuration Release --framework netstandard2.0
+      - name: Build the example runner
+        run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
+      - name: Exercise eleven offline CLI guards
+        shell: pwsh
+        env:
+          ROUTE4ME_TELEMATICS_API_TOKEN: ''
+          ROUTE4ME_TELEMATICS_CONNECTION_TOKEN: ''
+          ROUTE4ME_TELEMATICS_CONNECTION_NAME: ''
+          ROUTE4ME_TELEMATICS_VENDOR_USERNAME: ''
+          ROUTE4ME_TELEMATICS_VENDOR_PASSWORD: ''
+          HTTP_PROXY: 'http://127.0.0.1:9'
+          HTTPS_PROXY: 'http://127.0.0.1:9'
+          ALL_PROXY: 'http://127.0.0.1:9'
+          NO_PROXY: ''
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          function Invoke-Guard {
+            param([string[]]$CliArguments, [int]$ExpectedExit, [string]$ExpectedMessage)
+            $output = & dotnet run --project $env:EXAMPLE_PROJECT --configuration Release --no-build -- legacy-telematics-connection-mutation @CliArguments 2>&1 | Out-String
+            if ($LASTEXITCODE -ne $ExpectedExit) { throw 'The connection CLI returned an unexpected guard exit code.' }
+            if (-not $output.Contains($ExpectedMessage)) { throw 'The connection CLI did not return the expected fixed guard message.' }
+          }
+          $usage = 'Usage: legacy-telematics-connection-mutation'
+          Invoke-Guard -CliArguments @('--help') -ExpectedExit 0 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @() -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('list') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('delete') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('delete', 'unexpected') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('create', '0', 'true') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('update', '1', 'unexpected') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('create', '1', 'true') -ExpectedExit 2 -ExpectedMessage 'Set ROUTE4ME_TELEMATICS_API_TOKEN'
+          $env:ROUTE4ME_TELEMATICS_API_TOKEN = 'synthetic-offline-guard'
+          Invoke-Guard -CliArguments @('update', '1', 'true') -ExpectedExit 2 -ExpectedMessage 'Set ROUTE4ME_TELEMATICS_CONNECTION_TOKEN'
+          Invoke-Guard -CliArguments @('delete', '--confirm') -ExpectedExit 2 -ExpectedMessage 'Set ROUTE4ME_TELEMATICS_CONNECTION_TOKEN'
+          Invoke-Guard -CliArguments @('create', '1', 'false') -ExpectedExit 2 -ExpectedMessage 'Set the connection name and vendor credentials'
+          exit 0
+      - name: Verify the SDK request and legacy compatibility using offline transport
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.LegacyTelematicsConnectionMutationTests'
+          $results = Join-Path $env:RUNNER_TEMP 'legacy-telematics-connection-mutations'
+          dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
+          if ($passed.Count -ne 31) { throw 'Expected 31 passing legacy telematics connection cases.' }
