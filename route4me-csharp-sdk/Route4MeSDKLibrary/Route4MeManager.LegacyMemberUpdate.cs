@@ -48,7 +48,8 @@ namespace Route4MeSDK
             try
             {
                 var body = fields.ToString(Formatting.None);
-                var reply = Task.Run(() => SubmitLegacyMemberUpdateAsync(body, getClient)).GetAwaiter().GetResult();
+                var reply = Task.Run(() => SubmitLegacyMemberMutationAsync(HttpMethod.Put, body, getClient,
+                    "Legacy member update", HttpStatusCode.OK)).GetAwaiter().GetResult();
                 errorString = reply.Item2;
                 return reply.Item1;
             }
@@ -77,21 +78,25 @@ namespace Route4MeSDK
                 Convert.ToDecimal(value, CultureInfo.InvariantCulture) > 0;
         }
 
-        private async Task<Tuple<byte[], string>> SubmitLegacyMemberUpdateAsync(string body, Func<HttpClient> getClient)
+        private async Task<Tuple<byte[], string>> SubmitLegacyMemberMutationAsync(HttpMethod method, string body,
+            Func<HttpClient> getClient, string operation, HttpStatusCode? expectedStatusCode)
         {
             var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
             var endpoint = LegacyMemberUpdateHost + LegacyMemberUpdatePath + query.Serialize();
-            using (var request = new HttpRequestMessage(HttpMethod.Put, endpoint))
+            using (var request = new HttpRequestMessage(method, endpoint))
             {
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 request.Content = new StringContent(body, Encoding.UTF8);
                 request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                 using (var response = await getClient().SendAsync(request).ConfigureAwait(false))
                 {
-                    if (response.StatusCode != HttpStatusCode.OK)
+                    var isSuccess = expectedStatusCode.HasValue
+                        ? response.StatusCode == expectedStatusCode.Value
+                        : response.IsSuccessStatusCode;
+                    if (!isSuccess)
                     {
                         var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
-                        return Tuple.Create<byte[], string>(null, "Legacy member update request failed (HTTP " + status + ").");
+                        return Tuple.Create<byte[], string>(null, operation + " request failed (HTTP " + status + ").");
                     }
 
                     var bytes = response.Content == null ? Array.Empty<byte>() :

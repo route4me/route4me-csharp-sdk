@@ -1486,6 +1486,16 @@ var receipt = route4Me.EditLegacyMember(changes, out var error);
 
 An HTTP 200 response returns the original body bytes, including an empty array for an empty body. Check the receipt according to your application's contract and handle it as confidential. Other statuses and request errors return null and set a fixed error description. [Published Go receipt handling](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/users/legacy_member.go)
 
+### Request deletion of one legacy member
+
+`Route4MeManager.DeleteLegacyMember` sends a JSON `DELETE https://www.route4me.com/api/member/view_users.php`. It uses the manager's API key in the query and the specified positive `member_id` as the only body field. Supply the test member you intend to remove. [Published cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Members/delete_legacy_member.sh) and [C++ input example](https://github.com/route4me/route4me-cpp-sdk/blob/42c64e70860e7f5795752f9b84015372e6a0f219/test/member_delete_data.json)
+
+```csharp
+var receipt = route4Me.DeleteLegacyMember(testMemberId, out var error);
+```
+
+An HTTP 2xx reply returns the original response bytes, including an empty array when no body arrives. Interpret the receipt before treating the member as deleted. Other statuses and request errors return null with a fixed error description.
+
 ### List users through the legacy member endpoint
 
 `Route4MeManager.GetMemberUsers` requests `GET /api/member/view_users.php` with the manager's API key and the server's default listing options. It returns the full JSON object, including the `results` array. [Published member user listing](https://route4me.github.io/route4me-api-docs/#members-sub-users)
