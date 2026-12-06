@@ -11,6 +11,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Routes/ListRoutesByScheduleDate.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Routes/ListRoutesByDateAndTimeZone.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RoutesListTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
       - .github/workflows/routes-filtered-list.yml
@@ -25,6 +26,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Routes/ListRoutesByScheduleDate.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Routes/ListRoutesByDateAndTimeZone.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RoutesListTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
       - .github/workflows/routes-filtered-list.yml
@@ -58,14 +60,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 35) { throw 'Expected 35 passing route list cases.' }
-          $expectedLegacyCases = @{
+          if ($passed.Count -ne 52) { throw 'Expected 52 passing route list cases.' }
+          $expectedAdditionalCases = @{
             LegacyWebApiListPreservesTheCompleteEnvelope = 2
             LegacyWebApiListSendsOnlySuppliedQueryValues = 4
             LegacyWebApiListPreservesEmptyAndNullResponses = 4
             LegacyWebApiListReportsExistingGetErrors = 6
+            DatedRoutesPreserveDateFiltersAndTheCompleteEnvelope = 2
+            DatedRoutesSendDefaultAndExplicitOptionsWithoutRewriting = 3
+            DatedRoutesEncodeTheApiKeyOnceAndOmitAbsentKeys = 3
+            DatedRoutesKeepEmptyAndNullSuccess = 3
+            DatedRoutesReportInvalidJsonUsingTheSdkErrorShape = 3
+            DatedRoutesReportRequestErrorsThroughTheSdkChannel = 3
           }
-          foreach ($method in $expectedLegacyCases.Keys) {
+          foreach ($method in $expectedAdditionalCases.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
-            if ($cases.Count -ne $expectedLegacyCases[$method]) { throw "Missing passing cases for $suite.$method" }
+            if ($cases.Count -ne $expectedAdditionalCases[$method]) { throw "Missing passing cases for $suite.$method" }
           }
