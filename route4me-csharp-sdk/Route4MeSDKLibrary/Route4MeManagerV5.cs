@@ -5284,7 +5284,7 @@ namespace Route4MeSDK
         /// <returns>An HTTP 202 acceptance acknowledgment, or null on failure. Acceptance does not mean activation is complete.</returns>
         public ResultResponse ActivateVehicles(string[] vehicleIds, out ResultResponse resultResponse)
         {
-            if (vehicleIds == null || vehicleIds.Length == 0 || vehicleIds.Any(id =>
+            if (vehicleIds == null || vehicleIds.Length == 0 || Array.Exists(vehicleIds, id =>
                 id == null || id.Length != 32 || !Guid.TryParseExact(id, "N", out _)))
             {
                 resultResponse = BuildErrorResponse(new ArgumentException(
