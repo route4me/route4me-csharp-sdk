@@ -61,5 +61,17 @@ namespace Route4MeSDK.DataTypes
         /// </summary>
         [DataMember(Name = "size", EmitDefaultValue = false)]
         public string Size { get; set; }
+
+        /// <summary>
+        ///     Features returned when the response includes vendor comparison details.
+        /// </summary>
+        [DataMember(Name = "features", EmitDefaultValue = false)]
+        public TelematicsVendorFeature[] Features { get; set; }
+
+        /// <summary>
+        ///     Countries where the vendor operates, when included in the response.
+        /// </summary>
+        [DataMember(Name = "countries", EmitDefaultValue = false)]
+        public Country[] Countries { get; set; }
     }
 }

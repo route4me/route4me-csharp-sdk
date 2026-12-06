@@ -1,11 +1,12 @@
-﻿using Route4MeSDK.QueryTypes;
+﻿using System;
+using Route4MeSDK.QueryTypes;
 
 namespace Route4MeSDK.Examples
 {
     public sealed partial class Route4MeExamples
     {
         /// <summary>
-        /// The example refers to the process of comparing selected vendors. 
+        /// Compares the features and countries of selected telematics vendors.
         /// </summary>
         public void VendorsComparison()
         {
@@ -18,10 +19,26 @@ namespace Route4MeSDK.Examples
             };
 
             // Run the query
-            var vendors = route4Me.SearchTelematicsVendors(vendorParameters,
-                                                           out string errorString);
+            var comparison = route4Me.SearchTelematicsVendors(vendorParameters, out string errorString);
+            if (comparison?.Vendors == null)
+            {
+                PrintExampleTelematicsVendor(null, errorString);
+                return;
+            }
 
-            PrintExampleTelematicsVendor(vendors, errorString);
+            foreach (var vendor in comparison.Vendors)
+            {
+                if (vendor == null) continue;
+                Console.WriteLine(vendor.Name);
+
+                if (vendor.Features != null)
+                    foreach (var feature in vendor.Features)
+                        if (feature != null) Console.WriteLine($"  {feature.Name} ({feature.FeatureGroup})");
+
+                if (vendor.Countries != null)
+                    foreach (var country in vendor.Countries)
+                        if (country != null) Console.WriteLine($"  {country.CountryName} ({country.CountryCode})");
+            }
         }
     }
 }
