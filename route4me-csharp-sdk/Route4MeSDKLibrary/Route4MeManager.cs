@@ -1791,6 +1791,62 @@ namespace Route4MeSDK
             ;
         }
 
+        /// <summary>Submits a member's webinar registration and returns the full response text.</summary>
+        /// <param name="parameters">The contact, member and webinar date fields to submit.</param>
+        /// <param name="errorString">An empty string on HTTP success, or an input or request error.</param>
+        /// <returns>The response text as sent by the API, or null on failure.</returns>
+        public string RegisterForWebinar(WebinarRegistrationParameters parameters, out string errorString)
+        {
+            if (parameters?.EmailAddress == null || parameters.FirstName == null ||
+                parameters.LastName == null || parameters.PhoneNumber == null ||
+                parameters.CompanyName == null || !parameters.MemberId.HasValue ||
+                parameters.WebinarDate == null)
+            {
+                errorString = "The webinar contact fields, member ID and webinar date are required.";
+                return null;
+            }
+
+            var fields = new[]
+            {
+                new KeyValuePair<string, string>("email_address", parameters.EmailAddress),
+                new KeyValuePair<string, string>("first_name", parameters.FirstName),
+                new KeyValuePair<string, string>("last_name", parameters.LastName),
+                new KeyValuePair<string, string>("phone_number", parameters.PhoneNumber),
+                new KeyValuePair<string, string>("company_name", parameters.CompanyName),
+                new KeyValuePair<string, string>("member_id", parameters.MemberId.Value.ToString(CultureInfo.InvariantCulture)),
+                new KeyValuePair<string, string>("webinar_date", parameters.WebinarDate)
+            };
+            return CompleteAsyncRequest(() => RegisterForWebinarCoreAsync(fields), out errorString);
+        }
+
+        private async Task<Tuple<string, string>> RegisterForWebinarCoreAsync(
+            IEnumerable<KeyValuePair<string, string>> fields)
+        {
+            try
+            {
+                var query = new GenericParameters();
+                if (!string.IsNullOrEmpty(_mApiKey)) query.ParametersCollection.Add("api_key", _mApiKey);
+                var endpoint = new Uri(R4MEInfrastructureSettings.WebinarRegistration + query.Serialize());
+                using (var holder = _acquireHttpClientHolder(endpoint.GetLeftPart(UriPartial.Authority)))
+                using (var body = new FormUrlEncodedContent(fields))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(endpoint.PathAndQuery, body)
+                    .ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode)
+                        return Tuple.Create((string)null, "Webinar registration failed (HTTP " +
+                            ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                    var answer = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    return Tuple.Create(answer, string.Empty);
+                }
+            }
+            catch (Exception)
+            {
+                return Tuple.Create((string)null, "Webinar registration request failed.");
+            }
+        }
+
         /// <summary>
         ///     The request parameters for the session validation process.
         /// </summary>
