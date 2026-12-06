@@ -1,4 +1,4 @@
-name: Offline route destination visited checks
+name: Offline route destination mutation checks
 
 on:
   pull_request:
@@ -6,6 +6,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteDestinationVisitedTests.cs
@@ -17,6 +18,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/RouteDestinationVisitedTests.cs
@@ -44,7 +46,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline visited destination cases
+      - name: Run offline destination mutation and compatibility cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.RouteDestinationVisitedTests'
@@ -53,7 +55,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 33) { throw 'Expected 33 passing route destination visited cases.' }
+          if ($passed.Count -ne 54) { throw 'Expected 54 passing route destination mutation cases.' }
           $expected = @{
             PreservesThePublishedRequestAndCompleteDestination = 3
             SendsIntegerDestinationIdsForServerValidation = 3
@@ -66,6 +68,13 @@ jobs:
             TransportFailuresKeepTheExistingErrorShape = 2
             ExistingLegacyVisitedMethodKeepsItsGetAndCount = 1
             ExistingDestinationLookupKeepsItsGetAndFullResponse = 1
+            DeleteReturnsThePublishedDestinationAndUsesNoBody = 2
+            DeleteFormatsThePathIdAndQueryKeyExactly = 3
+            DeletePreservesEmptyAndNullSuccessfulResponses = 5
+            DeleteMapsMalformedAndNonObjectResponses = 3
+            DeletePreservesHttpErrorCodeAndValidationDetails = 5
+            DeleteRetainsTransportErrorReporting = 2
+            ExistingLegacyDestinationRemovalKeepsItsEndpointAndQuery = 1
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
