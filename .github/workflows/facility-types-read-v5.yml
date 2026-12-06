@@ -53,7 +53,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 19) { throw "Expected 19 passing facility type read cases." }
+          if ($passed.Count -ne 30) { throw "Expected 30 passing facility type read cases." }
           $expected = @{
             ListsTheCompleteBareArrayWithOnlyTheOptionalApiKey = 2
             ReadsTheCompleteBareObjectWithAnInvariantId = 3
@@ -62,6 +62,11 @@ jobs:
             ByIdPreservesAbsentResponsesAndAnEmptyObject = 3
             ListFailuresUseTheExistingErrorResponse = 4
             ByIdFailuresUseTheExistingErrorResponse = 4
+            ListsTheLegacyDataEnvelopeWithoutDroppingOtherFields = 2
+            ReadsTheCompleteLegacyTypeObjectAtItsAliasPath = 2
+            RejectsANegativeLegacyTypeIdBeforeTransport = 1
+            LegacyFailuresReturnACredentialFreeError = 3
+            LegacyAliasesPreserveAbsentAndEmptyObjects = 3
           }
           foreach ($test in $expected.GetEnumerator()) {
             $name = "$suite.$($test.Key)"

@@ -19,6 +19,7 @@ namespace Route4MeSdkV5UnitTest
     public class FacilityTypesReadTests
     {
         private const string TypesPath = "/modules/api/v5.0/types";
+        private const string LegacyTypesPath = "/modules/api/v5.0/facilities/types";
         private const string FixtureKey = "fake key&=%+#日本語";
         private const string TypeJson = "{\"facility_type_id\":9007199254740993,\"facility_type_alias\":\"Café 日本語\"," +
             "\"extra\":{\"decimal\":0.1234567890123456789012345678,\"date\":\"2026-12-05T10:15:30+02:00\"," +
@@ -144,6 +145,112 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Null(manager.GetFacilityType(17, out var error));
                 AssertFailed(error);
                 AssertRequest(transport, TypesPath + "/17");
+            }
+        }
+
+        [Theory]
+        [InlineData(FixtureKey)]
+        [InlineData(null)]
+        public void ListsTheLegacyDataEnvelopeWithoutDroppingOtherFields(string key)
+        {
+            var payload = "{\"data\":[" + TypeJson + "],\"meta\":{\"total\":1,\"cursor\":null},\"future\":false}";
+            using (var transport = new FacilityTypesTransport(payload))
+            {
+                var manager = new Route4MeManagerV5(key, transport.Acquire);
+                var types = manager.GetLegacyFacilityTypes(out var error);
+
+                Assert.Null(error);
+                AssertCompleteType((JObject)Assert.Single(Assert.IsType<JArray>(types["data"])));
+                Assert.Equal(1, types["meta"].Value<int>("total"));
+                Assert.Equal(JTokenType.Null, types["meta"]["cursor"].Type);
+                Assert.False(types.Value<bool>("future"));
+                AssertRequest(transport, LegacyTypesPath, key);
+            }
+        }
+
+        [Theory]
+        [InlineData(9007199254740993L, "9007199254740993")]
+        [InlineData(0L, "0")]
+        public void ReadsTheCompleteLegacyTypeObjectAtItsAliasPath(long id, string pathId)
+        {
+            using (var transport = new FacilityTypesTransport(TypeJson))
+            {
+                var manager = new Route4MeManagerV5(FixtureKey, transport.Acquire);
+                var type = manager.GetLegacyFacilityType(id, out var error);
+
+                Assert.Null(error);
+                AssertCompleteType(type);
+                AssertRequest(transport, LegacyTypesPath + "/" + pathId);
+            }
+        }
+
+        [Fact]
+        public void RejectsANegativeLegacyTypeIdBeforeTransport()
+        {
+            using (var transport = new FacilityTypesTransport("{}"))
+            {
+                var manager = new Route4MeManagerV5(FixtureKey, transport.Acquire);
+
+                Assert.Null(manager.GetLegacyFacilityType(-1, out var error));
+                Assert.Contains("A non-negative facility type ID is required.", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("{\"credential-fixture\":]", HttpStatusCode.OK, false)]
+        [InlineData("{\"error\":\"credential-fixture\"}", HttpStatusCode.Unauthorized, false)]
+        [InlineData("{}", HttpStatusCode.OK, true)]
+        public void LegacyFailuresReturnACredentialFreeError(string payload, HttpStatusCode status, bool transportFailure)
+        {
+            using (var listTransport = new FacilityTypesTransport(payload, status, transportFailure))
+            using (var lookupTransport = new FacilityTypesTransport(payload, status, transportFailure))
+            {
+                var listManager = new Route4MeManagerV5(FixtureKey, listTransport.Acquire);
+                var lookupManager = new Route4MeManagerV5(FixtureKey, lookupTransport.Acquire);
+
+                Assert.Null(listManager.GetLegacyFacilityTypes(out var listError));
+                Assert.Null(lookupManager.GetLegacyFacilityType(17, out var lookupError));
+                foreach (var error in new[] { listError, lookupError })
+                {
+                    Assert.False(error.Status);
+                    Assert.Equal("Legacy facility type request failed.", Assert.Single(error.Messages["Error"]));
+                    Assert.Single(error.Messages);
+                }
+                AssertRequest(listTransport, LegacyTypesPath);
+                AssertRequest(lookupTransport, LegacyTypesPath + "/17");
+            }
+        }
+
+        [Theory]
+        [InlineData("", true)]
+        [InlineData("null", true)]
+        [InlineData("{}", false)]
+        public void LegacyAliasesPreserveAbsentAndEmptyObjects(string payload, bool isAbsent)
+        {
+            using (var listTransport = new FacilityTypesTransport(payload))
+            using (var lookupTransport = new FacilityTypesTransport(payload))
+            {
+                var listManager = new Route4MeManagerV5(FixtureKey, listTransport.Acquire);
+                var lookupManager = new Route4MeManagerV5(FixtureKey, lookupTransport.Acquire);
+                var list = listManager.GetLegacyFacilityTypes(out var listError);
+                var lookup = lookupManager.GetLegacyFacilityType(17, out var lookupError);
+
+                Assert.Null(listError);
+                Assert.Null(lookupError);
+                if (isAbsent)
+                {
+                    Assert.Null(list);
+                    Assert.Null(lookup);
+                }
+                else
+                {
+                    Assert.Empty(list);
+                    Assert.Empty(lookup);
+                }
+                AssertRequest(listTransport, LegacyTypesPath);
+                AssertRequest(lookupTransport, LegacyTypesPath + "/17");
             }
         }
 

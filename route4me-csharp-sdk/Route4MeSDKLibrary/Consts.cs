@@ -159,6 +159,7 @@
         public const string MemberConfigurationSettings = MainHost + "/member-configuration-settings";
         public const string Facilities = MainHost + "/facilities";
         public const string FacilityTypes = MainHost + "/types";
+        internal const string LegacyFacilityTypes = Facilities + "/types";
         public const string Customers = MainHost + "/customers";
 
         public const string RouteDestinations = MainHost + "/route-destinations";
