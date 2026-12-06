@@ -3641,6 +3641,50 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Route Schedule Items Deletion
+
+        /// <summary>Deletes the schedule items for the specified route.</summary>
+        /// <param name="routeId">The route ID, sent as one escaped path segment.</param>
+        /// <param name="resultResponse">Input, request or JSON parsing error, if any.</param>
+        /// <returns>The complete response object, or null for an empty, JSON-null or failed response.</returns>
+        public JObject DeleteRouteScheduleItems(string routeId, out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(routeId) || routeId == "." || routeId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A route ID other than a dot segment is required.", nameof(routeId)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+            var endpoint = R4MEInfrastructureSettingsV5.RecurringRouteSchedules + "/" +
+                Uri.EscapeDataString(routeId) + "/items";
+            string json;
+            using (var content = new ByteArrayContent(Array.Empty<byte>()))
+            {
+                json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Delete,
+                    content, true, out resultResponse, useParameterApiKey: true);
+            }
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Route Schedule Preview
 
         /// <summary>Gets a route schedule preview for the supplied date window.</summary>
