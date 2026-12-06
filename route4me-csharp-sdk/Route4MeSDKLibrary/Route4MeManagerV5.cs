@@ -2043,6 +2043,35 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Updates an orders-platform custom user field by its UUID.</summary>
+        /// <param name="orderCustomFieldUuid">The UUID of the field to update.</param>
+        /// <param name="changes">The JSON fields to update, such as the label, type or type metadata.</param>
+        /// <param name="resultResponse">The input, request or JSON parsing error, if any.</param>
+        /// <returns>The complete update response, or null on failure, JSON null or an empty response.</returns>
+        public JObject UpdateOrdersPlatformCustomUserField(string orderCustomFieldUuid, JObject changes,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(orderCustomFieldUuid) ||
+                orderCustomFieldUuid == "." || orderCustomFieldUuid == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("An order custom field UUID is required.",
+                    nameof(orderCustomFieldUuid)));
+                return null;
+            }
+
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.MainHost + "/orders-platform/order-custom-user-fields/" +
+                Uri.EscapeDataString(orderCustomFieldUuid);
+            var response = Task.Run(() => SendV5ResourceAsync(HttpMethod.Put, endpoint, changes)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
         /// <summary>Deletes a V5 orders-platform custom user field by its UUID.</summary>
         /// <param name="orderCustomFieldUuid">The UUID of the field to delete.</param>
         /// <param name="resultResponse">The input, request or JSON parsing error, if any.</param>
@@ -2481,11 +2510,11 @@ namespace Route4MeSDK
 
         private Task<Tuple<JObject, ResultResponse, HttpStatusCode?>> DeleteV5ResourceWithoutBodyAsync(string endpoint)
         {
-            return SendV5ResourceWithoutBodyAsync(HttpMethod.Delete, endpoint);
+            return SendV5ResourceAsync(HttpMethod.Delete, endpoint);
         }
 
-        private async Task<Tuple<JObject, ResultResponse, HttpStatusCode?>> SendV5ResourceWithoutBodyAsync(
-            HttpMethod method, string endpoint)
+        private async Task<Tuple<JObject, ResultResponse, HttpStatusCode?>> SendV5ResourceAsync(
+            HttpMethod method, string endpoint, JObject requestBody = null)
         {
             HttpStatusCode? statusCode = null;
             try
@@ -2495,7 +2524,11 @@ namespace Route4MeSDK
                     parameters.ParametersCollection.Add("api_key", _mApiKey);
                 var uri = new Uri(endpoint + parameters.Serialize());
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(method, uri.PathAndQuery))
+                using (var request = new HttpRequestMessage(method, uri.PathAndQuery)
+                {
+                    Content = requestBody == null ? null :
+                        new StringContent(requestBody.ToString(Formatting.None), Encoding.UTF8, "application/json")
+                })
                 using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
                 {
                     statusCode = response.StatusCode;
@@ -6065,7 +6098,7 @@ namespace Route4MeSDK
             }
 
             var endpoint = R4MEInfrastructureSettingsV5.Vehicles + "/job-tracker/" + operation + "/" + encodedId;
-            var response = Task.Run(() => SendV5ResourceWithoutBodyAsync(HttpMethod.Get, endpoint))
+            var response = Task.Run(() => SendV5ResourceAsync(HttpMethod.Get, endpoint))
                 .GetAwaiter().GetResult();
             resultResponse = response.Item2;
             statusCode = response.Item3;

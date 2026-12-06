@@ -1986,6 +1986,20 @@ if (fields?.Data != null)
         Console.WriteLine(field["order_custom_field_label"]);
 ```
 
+### Update an orders-platform custom user field
+
+`UpdateOrdersPlatformCustomUserField` sends a JSON object with `PUT /modules/api/v5.0/orders-platform/order-custom-user-fields/{uuid}`. The available changes include the label, type and type metadata. Use the UUID returned when listing or creating the orders-platform field. [Published SDK operation](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/orders/platform_custom_fields.go#L49-L78)
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject { ["order_custom_field_label"] = "Delivery choice" };
+var response = route4MeV5.UpdateOrdersPlatformCustomUserField(fieldUuid, changes, out var error);
+var field = response?["data"] ?? response?["Data"];
+if (error == null && field?["order_custom_field_label"] is Newtonsoft.Json.Linq.JValue label)
+    Console.WriteLine(label);
+```
+
+The SDK sends the supplied fields and returns the complete response object. JSON null or an empty response returns null. Request or parsing failures populate `error`.
+
 ### Retrieve the V5 activity feed
 
 `Route4MeManagerV5.GetActivityFeed` uses the [published V5 activity-feed contract](https://github.com/route4me/route4me-json-schemas/blob/e050bf4101aa27336a69f1fcf2c259b69ece9d36/API5/activity-feed.json) at `https://wh.route4me.com/modules/api/v5.0/activity/feed`.
