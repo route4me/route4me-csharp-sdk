@@ -20,6 +20,8 @@ namespace Route4MeSdkV5UnitTest
     {
         private const long UserId = 9007199254740993L;
         private const string UsersPath = "/modules/api/v5.0/team/users";
+        private const string BulkUsersPath = UsersPath + "/bulk-insert";
+        private const string LegacyBulkPath = "/modules/api/v5.0/team/bulk-insert";
         private const string MemberJson = "{\"member_id\":9007199254740993,\"member_first_name\":\"Fixture\"," +
             "\"member_last_name\":\"Member\",\"member_type\":\"SUB_ACCOUNT_DRIVER\",\"READONLY_USER\":false," +
             "\"OWNER_MEMBER_ID\":2147483648,\"DriverHourlyRate\":\"0.00\",\"driving_rate\":0," +
@@ -162,6 +164,125 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal(42, (int)body["OWNER_MEMBER_ID"]);
                 Assert.True((bool)body["SHOW_SUSR_ORDERS"]);
                 Assert.Null(body["READONLY_USER"]);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("fail")]
+        [InlineData("overwrite")]
+        [InlineData("skip")]
+        public void BulkCreateSendsUsersAndConflictStrategyAsSupplied(string strategy)
+        {
+            const string memberList = "[" + MemberJson + ",{\"member_id\":17,\"custom_data\":null}]";
+            var request = (JObject)Parse("{\"users\":[{\"member_first_name\":\"Café 日本語\"," +
+                "\"member_email\":\"first@example.invalid\",\"facility_ids\":[\"facility-1\"]," +
+                "\"READONLY_USER\":false},{\"member_first_name\":\"Second\",\"owner_email\":\"owner@example.invalid\"," +
+                "\"member_email\":\"second@example.invalid\",\"date_of_birth\":null,\"vehicle_ids\":[]}]}");
+            if (strategy != null) request["conflicts"] = strategy;
+            var owner = new JObject { ["request"] = request };
+            var users = request["users"];
+            var before = request.ToString(Formatting.None);
+
+            using (var transport = new PatchTransport(memberList, apiKey: "fixture /?&=+# café"))
+            {
+                var result = transport.Manager.BulkCreateTeamMembersRaw(request, out var error);
+
+                Assert.Null(error);
+                Assert.True(JToken.DeepEquals(Parse(memberList), result));
+                Assert.Equal(UserId, (long)result[0]["member_id"]);
+                Assert.Equal(JTokenType.String, result[0]["date_of_birth"].Type);
+                Assert.Equal(JTokenType.Null, result[1]["custom_data"].Type);
+                AssertCreateRequest(transport, BulkUsersPath);
+                Assert.Equal(before, transport.Handler.Body);
+                Assert.Equal(before, request.ToString(Formatting.None));
+                Assert.Same(owner.Property("request"), request.Parent);
+                Assert.Same(users, request["users"]);
+                var body = Parse(transport.Handler.Body);
+                Assert.Equal(strategy, (string)body["conflicts"]);
+                Assert.Null(body["users"][0]["new_password"]);
+                Assert.False(transport.Handler.RequestStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("{\"data\":[],\"metadata\":{\"skipped\":1}}")]
+        [InlineData("")]
+        public void BulkCreateRetainsResponseRootWithoutInventingAnEnvelope(string json)
+        {
+            using (var transport = new PatchTransport(json))
+            {
+                var result = transport.Manager.BulkCreateTeamMembersRaw(
+                    new JObject { ["users"] = new JArray(new JObject { ["member_email"] = "fixture@example.invalid" }) },
+                    out var error);
+
+                Assert.Null(error);
+                if (json.Length == 0) Assert.Null(result);
+                else Assert.True(JToken.DeepEquals(Parse(json), result));
+                AssertCreateRequest(transport, BulkUsersPath);
+            }
+        }
+
+        [Fact]
+        public void BulkCreateRejectsNullBeforeAcquiringTransport()
+        {
+            using (var transport = new PatchTransport("{}"))
+            {
+                Assert.Null(transport.Manager.BulkCreateTeamMembersRaw(null, out var error));
+                Assert.False(error.Status);
+                Assert.Contains("request", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.Handler.RequestCount);
+            }
+        }
+
+        [Fact]
+        public void BulkCreateKeepsStructuredServerErrorsAndDoesNotFallBack()
+        {
+            using (var transport = new PatchTransport(
+                "{\"status\":false,\"code\":406,\"messages\":{\"users\":[\"Fixture rejected\"]}}", 406))
+            {
+                Assert.Null(transport.Manager.BulkCreateTeamMembersRaw(
+                    new JObject { ["users"] = new JArray() }, out var error));
+                Assert.False(error.Status);
+                Assert.Equal(406, error.Code);
+                Assert.Equal("Fixture rejected", Assert.Single(error.Messages["users"]));
+                AssertCreateRequest(transport, BulkUsersPath);
+                Assert.False(transport.Handler.RequestStream.CanRead);
+            }
+        }
+
+        [Fact]
+        public void ExistingTypedBulkCreateKeepsValidationAndLegacyEndpoint()
+        {
+            using (var transport = new PatchTransport("{\"status\":true,\"code\":200}"))
+            {
+                var member = new TeamRequest
+                {
+                    MemberFirstName = "Legacy",
+                    MemberLastName = "Member",
+                    MemberEmail = "fixture@example.invalid",
+                    MemberType = "SUB_ACCOUNT_DRIVER",
+                    OwnerMemberId = 42
+                };
+
+                Assert.Null(transport.Manager.BulkCreateTeamMembers(new[] { member }, out var invalid));
+                Assert.Contains("Member password is empty", Assert.Single(invalid.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+
+                member.NewPassword = "fixture-only";
+                var result = transport.Manager.BulkCreateTeamMembers(new[] { member }, out var error);
+                Assert.Null(error);
+                Assert.True(result.Status);
+                Assert.Equal(200, result.Code);
+                AssertCreateRequest(transport, LegacyBulkPath);
+                var body = Parse(transport.Handler.Body);
+                Assert.Null(body["conflicts"]);
+                var user = Assert.Single(Assert.IsType<JArray>(body["users"]));
+                Assert.Equal("fixture-only", (string)user["new_password"]);
+                Assert.Equal(42, (int)user["OWNER_MEMBER_ID"]);
+                Assert.True((bool)user["SHOW_SUSR_ORDERS"]);
             }
         }
 
@@ -425,11 +546,11 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
-        private static void AssertCreateRequest(PatchTransport transport)
+        private static void AssertCreateRequest(PatchTransport transport, string path = UsersPath)
         {
             AssertCommonRequest(transport);
             Assert.Equal(HttpMethod.Post, transport.Handler.Method);
-            Assert.Equal(UsersPath, transport.Handler.RequestUri.AbsolutePath);
+            Assert.Equal(path, transport.Handler.RequestUri.AbsolutePath);
             Assert.Equal("application/json", transport.Handler.MediaType);
         }
 
