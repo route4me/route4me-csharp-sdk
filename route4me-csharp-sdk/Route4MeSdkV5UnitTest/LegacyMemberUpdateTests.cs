@@ -197,16 +197,150 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("en-US", 1L)]
+        [InlineData("fr-FR", 9007199254740993L)]
+        [InlineData("ar-SA", long.MaxValue)]
+        public async Task LegacyDeletionSendsOnlyAnExactIntegerMemberId(string culture, long memberId)
+        {
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+                var expected = new byte[] { 0x00, 0xFF, 0x01 };
+                using (var transport = new MemberUpdateTransport(expected))
+                {
+                    var receipt = transport.Delete(memberId, out var error);
+                    Assert.Equal(expected, receipt);
+                    Assert.True(string.IsNullOrEmpty(error), "Expected HTTP success.");
+                    AssertDeletionRequest(transport, memberId);
+                    Assert.False(transport.ResponseStream.CanRead);
+                    await Assert.ThrowsAsync<ObjectDisposedException>(() => transport.RequestContent.ReadAsByteArrayAsync());
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        public void LegacyDeletionRequiresAConfiguredKey(string key)
+        {
+            using (var transport = new MemberUpdateTransport(null, key: key))
+            {
+                Assert.Null(transport.Delete(7, out var error));
+                Assert.True(error == "A Route4Me API key is required.", "Expected a fixed key error.");
+                Assert.Equal(0, transport.Acquisitions);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(0L)]
+        [InlineData(-1L)]
+        [InlineData(long.MinValue)]
+        public void LegacyDeletionRequiresAPositiveMemberId(long memberId)
+        {
+            using (var transport = new MemberUpdateTransport(null))
+            {
+                Assert.Null(transport.Delete(memberId, out var error));
+                Assert.True(error == "A positive legacy member ID is required.", "Expected a fixed target error.");
+                Assert.Equal(0, transport.Acquisitions);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(201, " text\r\n ")]
+        [InlineData(202, "{\"status\":false}")]
+        [InlineData(204, null)]
+        [InlineData(226, "{unparsed")]
+        public void LegacyDeletionReturnsUnparsedSuccessfulHttpReceipts(int status, string raw)
+        {
+            var fixture = raw == null ? null : Encoding.UTF8.GetBytes(raw);
+            using (var transport = new MemberUpdateTransport(fixture, status))
+            {
+                var receipt = transport.Delete(7, out var error);
+                Assert.Equal(fixture ?? Array.Empty<byte>(), receipt);
+                Assert.True(string.IsNullOrEmpty(error), "Expected HTTP success.");
+                AssertDeletionRequest(transport, 7);
+                if (fixture != null) Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(301)]
+        [InlineData(307)]
+        [InlineData(308)]
+        [InlineData(400)]
+        [InlineData(403)]
+        [InlineData(500)]
+        public void LegacyDeletionReturnsFixedStatusErrorsWithoutReplaying(int status)
+        {
+            using (var transport = new MemberUpdateTransport(Encoding.UTF8.GetBytes("synthetic suppressed reply"), status))
+            {
+                var receipt = transport.Delete(7, out var error);
+                Assert.True(receipt == null, "Expected no receipt on a failed request.");
+                Assert.True(error == "Legacy member deletion request failed (HTTP " +
+                    status.ToString(CultureInfo.InvariantCulture) + ").", "Expected a fixed HTTP status error.");
+                AssertDeletionRequest(transport, 7);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("network", "failed.")]
+        [InlineData("timeout", "was canceled or timed out.")]
+        [InlineData("read", "failed.")]
+        public void LegacyDeletionReturnsFixedErrorsWhenNoCompleteResponseArrives(string failure, string suffix)
+        {
+            using (var transport = new MemberUpdateTransport(Array.Empty<byte>(), failure: failure))
+            {
+                Assert.Null(transport.Delete(7, out var error));
+                Assert.True(error == "Legacy member deletion request " + suffix, "Expected a fixed request error.");
+                AssertDeletionRequest(transport, 7);
+                if (failure == "read") Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void LegacyDeletionEncodesTheApiKeyAsOneOpaqueQueryValue(bool encoded)
+        {
+            var key = encoded ? "synthetic%26extra%3Dvalue" : "synthetic &extra=value+/?#雪";
+            using (var transport = new MemberUpdateTransport(Array.Empty<byte>(), key: key))
+            {
+                Assert.Empty(transport.Delete(7, out var error));
+                Assert.True(string.IsNullOrEmpty(error), "Expected HTTP success.");
+                AssertDeletionRequest(transport, 7, key);
+            }
+        }
+
+        private static void AssertDeletionRequest(MemberUpdateTransport transport, long memberId, string key = FixtureKey)
+        {
+            AssertRequest(transport, key, HttpMethod.Delete);
+            var body = JObject.Parse(transport.Body);
+            Assert.Single(body.Properties());
+            Assert.Equal(JTokenType.Integer, body["member_id"].Type);
+            Assert.Equal(memberId, (long)body["member_id"]);
+        }
+
         private static JObject ExampleFields()
         {
             return new JObject { ["member_id"] = 7 };
         }
 
-        private static void AssertRequest(MemberUpdateTransport transport, string expectedKey = FixtureKey)
+        private static void AssertRequest(MemberUpdateTransport transport, string expectedKey = FixtureKey,
+            HttpMethod expectedMethod = null)
         {
             Assert.Equal(1, transport.Acquisitions);
             Assert.Equal(1, transport.Calls);
-            Assert.Equal(HttpMethod.Put, transport.Method);
+            Assert.Equal(expectedMethod ?? HttpMethod.Put, transport.Method);
             Assert.Equal(Host, transport.RequestUri.GetLeftPart(UriPartial.Authority));
             Assert.Equal("/api/member/view_users.php", transport.RequestUri.AbsolutePath);
             Assert.True(string.IsNullOrEmpty(transport.RequestUri.Fragment), "Expected no URI fragment.");
@@ -264,11 +398,18 @@ namespace Route4MeSdkV5UnitTest
 
             internal byte[] Edit(JObject fields, out string error)
             {
-                return manager.EditLegacyMember(fields, () =>
-                {
-                    Acquisitions++;
-                    return client;
-                }, out error);
+                return manager.EditLegacyMember(fields, AcquireClient, out error);
+            }
+
+            internal byte[] Delete(long memberId, out string error)
+            {
+                return manager.DeleteLegacyMember(memberId, AcquireClient, out error);
+            }
+
+            private HttpClient AcquireClient()
+            {
+                Acquisitions++;
+                return client;
             }
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
