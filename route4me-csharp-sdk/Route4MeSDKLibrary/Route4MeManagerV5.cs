@@ -8436,9 +8436,12 @@ namespace Route4MeSDK
         #region Teleamtics Platform
 
         /// <summary>Lists a page of connections from the production V5 telematics API.</summary>
-        /// <param name="parameters">Optional page settings. Null leaves pagination defaults to the API.</param>
+        /// <param name="parameters">Optional token filter and page settings. Null leaves defaults to the API.</param>
         /// <param name="resultResponse">The error response when validation, the request or response parsing fails.</param>
         /// <returns>Complete connection JSON rows, or null on failure or an empty/null response.</returns>
+        /// <remarks>Connection rows can contain confidential account and vendor fields. Do not log the response.
+        /// A supplied connection token requires a nonblank manager API key and uses a bodyless request
+        /// without redirects or cookies and fixed diagnostics.</remarks>
         public JObject[] ListTelematicsConnections(TelematicsConnectionListParameters parameters, out ResultResponse resultResponse)
         {
             var request = new GenericParameters();
@@ -8458,6 +8461,22 @@ namespace Route4MeSDK
                     request.ParametersCollection.Add("page", parameters.Page.Value.ToString(CultureInfo.InvariantCulture));
                 if (parameters.PerPage.HasValue)
                     request.ParametersCollection.Add("per_page", parameters.PerPage.Value.ToString(CultureInfo.InvariantCulture));
+
+                if (parameters.ConnectionToken != null)
+                {
+                    if (string.IsNullOrWhiteSpace(_mApiKey))
+                    {
+                        resultResponse = BuildErrorResponse(new ArgumentException(
+                            "An API key is required for a token-filtered telematics connection lookup."));
+                        return null;
+                    }
+                    request.ParametersCollection.Add("connection_token", parameters.ConnectionToken);
+                    request.ParametersCollection.Add("api_key", _mApiKey);
+                    var response = Task.Run(() => ListTelematicsConnectionsByTokenAsync(request))
+                        .GetAwaiter().GetResult();
+                    resultResponse = response.Item2;
+                    return response.Item1;
+                }
             }
 
             var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettingsV5.TelematicsConnections,
@@ -8476,6 +8495,57 @@ namespace Route4MeSDK
             {
                 resultResponse = BuildErrorResponse(exception);
                 return null;
+            }
+        }
+
+        private async Task<Tuple<JObject[], ResultResponse>> ListTelematicsConnectionsByTokenAsync(
+            GenericParameters parameters)
+        {
+            try
+            {
+                var client = _routeExportClient ?? RouteExportClient.Value;
+                using (var request = new HttpRequestMessage(HttpMethod.Get,
+                    R4MEInfrastructureSettingsV5.TelematicsConnections + parameters.Serialize()))
+                {
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    using (var response = await client.SendAsync(request).ConfigureAwait(false))
+                    {
+                        if (response.StatusCode != HttpStatusCode.OK)
+                        {
+                            var status = (int)response.StatusCode;
+                            var error = BuildErrorResponse(new HttpRequestException(
+                                "Telematics connection lookup failed (HTTP " +
+                                status.ToString(CultureInfo.InvariantCulture) + ")."));
+                            error.Code = status;
+                            return Tuple.Create((JObject[])null, error);
+                        }
+
+                        var json = response.Content == null ? null :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        if (string.IsNullOrWhiteSpace(json))
+                            return Tuple.Create<JObject[], ResultResponse>(null, null);
+                        return Tuple.Create(JsonConvert.DeserializeObject<JObject[]>(json, new JsonSerializerSettings
+                        {
+                            DateParseHandling = DateParseHandling.None,
+                            FloatParseHandling = FloatParseHandling.Decimal
+                        }), (ResultResponse)null);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create((JObject[])null, BuildErrorResponse(new JsonException(
+                    "Telematics connection lookup response was not a JSON object array.")));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create((JObject[])null, BuildErrorResponse(new TimeoutException(
+                    "Telematics connection lookup was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create((JObject[])null, BuildErrorResponse(new HttpRequestException(
+                    "Telematics connection lookup failed.")));
             }
         }
 
