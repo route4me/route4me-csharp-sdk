@@ -1510,6 +1510,21 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Orders Platform Search
+
+        /// <summary>Searches V5 orders using the supplied orders-platform criteria.</summary>
+        /// <param name="request">Optional JSON criteria and pagination. Null sends an empty object.</param>
+        /// <param name="resultResponse">The request or JSON parsing error, if any.</param>
+        /// <returns>The complete search response, including results, total and any requested fields.</returns>
+        public JObject SearchOrders(JObject request, out ResultResponse resultResponse)
+        {
+            var endpoint = R4MEInfrastructureSettingsV5.MainHost + "/orders-platform";
+            var json = SendV5JsonBodyForText(request ?? new JObject(), endpoint, HttpMethodType.Post, out resultResponse);
+            return ReadV5JsonObject(json, ref resultResponse);
+        }
+
+        #endregion
+
         #region Orders Batch Creation
 
         /// <summary>Submits multiple orders in a single request.</summary>
@@ -1594,7 +1609,40 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Order Group Optimization Profile Assignment
+        #region Order Groups
+
+        /// <summary>Reads groups for orders scheduled in a date range.</summary>
+        /// <param name="request">A JSON object with scheduled_for_range and statuses arrays inside filters.</param>
+        /// <param name="resultResponse">The input, request or response parsing error, if any.</param>
+        /// <returns>The complete JSON response, including data.items and any pagination metadata.</returns>
+        public JObject GetOrderGroups(JObject request, out ResultResponse resultResponse)
+        {
+            if (!(request?["filters"] is JObject filters) ||
+                !(filters["scheduled_for_range"] is JArray) || !(filters["statuses"] is JArray))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Provide scheduled_for_range and statuses arrays inside filters.", nameof(request)));
+                return null;
+            }
+
+            var json = SendV5JsonBodyForText(request, R4MEInfrastructureSettingsV5.OrderGroupAggregation,
+                HttpMethodType.Post, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
 
         /// <summary>Assigns an optimization profile to a V5 order group.</summary>
         /// <param name="groupId">The order group ID.</param>
@@ -1890,6 +1938,59 @@ namespace Route4MeSDK
 
             var endpoint = R4MEInfrastructureSettingsV5.MainHost + "/orders-platform/order-custom-user-fields";
             return SendOrderCustomFieldCreation(field, endpoint, out resultResponse);
+        }
+
+        /// <summary>Updates an order custom field by its integer ID.</summary>
+        /// <param name="orderCustomFieldId">The nonnegative V5 order custom field ID.</param>
+        /// <param name="changes">The label, type or type metadata to update. Omitted fields stay omitted in the request.</param>
+        /// <param name="resultResponse">The error response when validation, transport or response parsing fails.</param>
+        /// <returns>The complete update response, or null on failure or an empty or JSON-null response.</returns>
+        public JObject UpdateOrderCustomField(long orderCustomFieldId, JObject changes, out ResultResponse resultResponse)
+        {
+            if (orderCustomFieldId < 0)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentOutOfRangeException(nameof(orderCustomFieldId),
+                    "The order custom field ID must be nonnegative."));
+                return null;
+            }
+
+            if (changes == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(changes)));
+                return null;
+            }
+
+            foreach (var change in changes.Properties())
+            {
+                JTokenType expectedType;
+                switch (change.Name)
+                {
+                    case "order_custom_field_label":
+                    case "order_custom_field_type":
+                        expectedType = JTokenType.String;
+                        break;
+                    case "order_custom_field_type_info":
+                        expectedType = JTokenType.Object;
+                        break;
+                    default:
+                        resultResponse = BuildErrorResponse(new ArgumentException(
+                            "Only the order custom field label, type and type metadata can be updated.", nameof(changes)));
+                        return null;
+                }
+
+                if (change.Value.Type != expectedType && change.Value.Type != JTokenType.Null)
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "The order custom field label and type must be strings or null, and type metadata must be an object or null.",
+                        nameof(changes)));
+                    return null;
+                }
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.OrderCustomFields + "/" +
+                orderCustomFieldId.ToString(CultureInfo.InvariantCulture);
+            var json = SendV5JsonBodyForText(changes, endpoint, HttpMethodType.Put, out resultResponse);
+            return ReadOrderCustomFieldResponse(json, ref resultResponse);
         }
 
         private JObject SendOrderCustomFieldCreation(JObject field, string endpoint, out ResultResponse resultResponse)
@@ -2337,8 +2438,15 @@ namespace Route4MeSDK
             return response.Item1;
         }
 
-        private async Task<Tuple<JObject, ResultResponse>> DeleteV5ResourceWithoutBodyAsync(string endpoint)
+        private Task<Tuple<JObject, ResultResponse, HttpStatusCode?>> DeleteV5ResourceWithoutBodyAsync(string endpoint)
         {
+            return SendV5ResourceWithoutBodyAsync(HttpMethod.Delete, endpoint);
+        }
+
+        private async Task<Tuple<JObject, ResultResponse, HttpStatusCode?>> SendV5ResourceWithoutBodyAsync(
+            HttpMethod method, string endpoint)
+        {
+            HttpStatusCode? statusCode = null;
             try
             {
                 var parameters = new GenericParameters();
@@ -2346,9 +2454,10 @@ namespace Route4MeSDK
                     parameters.ParametersCollection.Add("api_key", _mApiKey);
                 var uri = new Uri(endpoint + parameters.Serialize());
                 using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
-                using (var request = new HttpRequestMessage(HttpMethod.Delete, uri.PathAndQuery))
+                using (var request = new HttpRequestMessage(method, uri.PathAndQuery))
                 using (var response = await holder.HttpClient.SendAsync(request).ConfigureAwait(false))
                 {
+                    statusCode = response.StatusCode;
                     var body = response.Content == null ? string.Empty :
                         await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (response.IsSuccessStatusCode)
@@ -2358,19 +2467,19 @@ namespace Route4MeSDK
                             DateParseHandling = DateParseHandling.None,
                             FloatParseHandling = FloatParseHandling.Decimal
                         });
-                        return Tuple.Create(resource, (ResultResponse)null);
+                        return Tuple.Create(resource, (ResultResponse)null, statusCode);
                     }
 
-                    return Tuple.Create((JObject)null, ReadV5WriteError(body, response.StatusCode));
+                    return Tuple.Create((JObject)null, ReadV5ResourceError(body, response.StatusCode), statusCode);
                 }
             }
             catch (Exception exception)
             {
-                return Tuple.Create((JObject)null, BuildErrorResponse(exception));
+                return Tuple.Create((JObject)null, BuildErrorResponse(exception), statusCode);
             }
         }
 
-        private static ResultResponse ReadV5WriteError(string body, HttpStatusCode statusCode)
+        private static ResultResponse ReadV5ResourceError(string body, HttpStatusCode statusCode)
         {
             ResultResponse error;
             try
@@ -3769,7 +3878,7 @@ namespace Route4MeSDK
             using (var content = new StringContent(body, Encoding.UTF8, "application/json"))
                 json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RoutesList,
                     HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
-            return ReadRoutesListResponse(json, ref resultResponse);
+            return ReadV5JsonObject(json, ref resultResponse);
         }
 
         /// <summary>Gets routes from the legacy V5 Web API using limit and offset pagination.</summary>
@@ -3790,10 +3899,10 @@ namespace Route4MeSDK
 
             var json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.LegacyWebApiRoutes,
                 HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
-            return ReadRoutesListResponse(json, ref resultResponse);
+            return ReadV5JsonObject(json, ref resultResponse);
         }
 
-        private static JObject ReadRoutesListResponse(string json, ref ResultResponse resultResponse)
+        private static JObject ReadV5JsonObject(string json, ref ResultResponse resultResponse)
         {
             if (json == null) return null;
 
@@ -3820,7 +3929,7 @@ namespace Route4MeSDK
         {
             const string endpoint = "https://wh.route4me.com/modules/api/v5.1/routes";
             var json = SendV5JsonBodyForText(request ?? new JObject(), endpoint, HttpMethodType.Post, out resultResponse);
-            return ReadRoutesListResponse(json, ref resultResponse);
+            return ReadV5JsonObject(json, ref resultResponse);
         }
 
         public DataObjectRoute[] GetAllRoutesWithPagination(RouteParametersQuery routeParameters,
@@ -5875,13 +5984,64 @@ namespace Route4MeSDK
 
                     var bodyText = response.Content == null ? string.Empty :
                         await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    return Tuple.Create((ResultResponse)null, ReadV5WriteError(bodyText, response.StatusCode));
+                    return Tuple.Create((ResultResponse)null, ReadV5ResourceError(bodyText, response.StatusCode));
                 }
             }
             catch (Exception exception)
             {
                 return Tuple.Create((ResultResponse)null, BuildErrorResponse(exception));
             }
+        }
+
+        /// <summary>Reads the status of a V5 vehicle job.</summary>
+        /// <param name="jobId">The vehicle job ID.</param>
+        /// <param name="statusCode">The HTTP status, or null if no response arrived.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON parsing fails.</param>
+        /// <returns>The complete status JSON, or null on failure or an empty response.</returns>
+        public JObject GetVehicleJobStatus(string jobId, out HttpStatusCode? statusCode,
+            out ResultResponse resultResponse)
+        {
+            return GetVehicleJob(jobId, "status", out statusCode, out resultResponse);
+        }
+
+        /// <summary>Reads the result of a V5 vehicle job.</summary>
+        /// <param name="jobId">The vehicle job ID.</param>
+        /// <param name="statusCode">The HTTP status, or null if no response arrived.</param>
+        /// <param name="resultResponse">The error response when input, the request or JSON parsing fails.</param>
+        /// <returns>The complete result JSON, or null on failure or an empty response.</returns>
+        public JObject GetVehicleJobResult(string jobId, out HttpStatusCode? statusCode,
+            out ResultResponse resultResponse)
+        {
+            return GetVehicleJob(jobId, "result", out statusCode, out resultResponse);
+        }
+
+        private JObject GetVehicleJob(string jobId, string operation, out HttpStatusCode? statusCode,
+            out ResultResponse resultResponse)
+        {
+            statusCode = null;
+            if (string.IsNullOrWhiteSpace(jobId) || jobId == "." || jobId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException("A vehicle job ID is required.", nameof(jobId)));
+                return null;
+            }
+
+            string encodedId;
+            try
+            {
+                encodedId = Uri.EscapeDataString(jobId);
+            }
+            catch (UriFormatException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.Vehicles + "/job-tracker/" + operation + "/" + encodedId;
+            var response = Task.Run(() => SendV5ResourceWithoutBodyAsync(HttpMethod.Get, endpoint))
+                .GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            statusCode = response.Item3;
+            return response.Item1;
         }
 
         /// <summary>Temporarily assigns a vehicle using a numeric member ID and Unix expiration seconds.</summary>
