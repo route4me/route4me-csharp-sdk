@@ -400,6 +400,18 @@ if (string.IsNullOrEmpty(zipError) && streets != null)
 
 An empty array stays empty. JSON null and an empty response body return null. Input, request and parsing failures set `zipError`.
 
+### Look up Rapid Street records by ZIP code and house number
+
+`GetRapidStreetsByZipcodeAndHouseNumber` returns the complete JSON array from `GET https://rapid.route4me.com/street_data/service/{zipCode}/{houseNumber}/`. Pass both values as text to preserve leading zeros. The SDK encodes them as separate path segments and sends the manager's API key in the query. [Published Rapid Street house lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Geocoding/get_street_addresses_zip_house_all.sh)
+
+```csharp
+var matches = route4Me.GetRapidStreetsByZipcodeAndHouseNumber("00601", "17", out var houseError);
+if (string.IsNullOrEmpty(houseError) && matches != null)
+    Console.WriteLine($"Matching street records: {matches.Count}");
+```
+
+An empty array stays empty. JSON null and an empty response body return null. Input, request and parsing failures set `houseError`.
+
 ### Run the legacy save-geocoded address example
 
 `Route4MeExamples.SaveGeocodedAddressesToDatabase` calls the existing legacy SDK method with an already available temporary optimization ID containing geocoded addresses. The [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addressbook/save_geocoded_addresses.sh) sends `POST /api/address_book/save_geocoded.php` with the API key in the query and a JSON string `optimization_problem_id` in the body, matching this SDK method.
