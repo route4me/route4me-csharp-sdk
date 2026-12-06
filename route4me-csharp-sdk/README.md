@@ -826,6 +826,20 @@ if (history?.Data != null)
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
 
+### Remove one destination through the legacy route endpoint
+
+`Route4MeManager.RemoveRouteDestinationViaRoute` follows the published [Linux](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/remove_route_destination_by_id.sh) and [Windows](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Route/remove_route_destination_by_id.bat) requests: bodyless `DELETE https://api.route4me.com/api.v4/route.php`, with `api_key`, `route_id`, `route_destination_id` and `format=json` in the query. Supply an explicit route ID and a positive `long` destination ID from a test account that you intend to remove:
+
+```csharp
+var receipt = route4Me.RemoveRouteDestinationViaRoute(testRouteId, testDestinationId, out var error);
+if (!string.IsNullOrEmpty(error))
+    Console.WriteLine("Destination deletion request failed.");
+else if (receipt != null)
+    Console.WriteLine("Destination deletion receipt received.");
+```
+
+The full `JObject` retains the server's `deleted` Boolean and any additional fields, as established by the [published Go response](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/routing/routing.go). A false value remains false; HTTP success does not create or change a deletion result. Empty or JSON-null successful bodies return null. Invalid input, HTTP, transport and parsing failures return null with a fixed error description. The existing address-endpoint `RemoveRouteDestination`, bulk action and V5 deletion methods retain their separate contracts.
+
 ### Delete route destinations through the legacy bulk action
 
 This operation deletes destinations. Use only IDs from a test account that you intend to remove. `Route4MeManager.DeleteRouteDestinations` sends the [published POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/delete_route_destinations_action.sh) to `https://api.route4me.com/actions/route/delete_route_destination.php`:

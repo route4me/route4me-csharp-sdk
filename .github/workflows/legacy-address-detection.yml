@@ -5,6 +5,7 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyAddressDetection.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyRouteDirections.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyRouteDestinationDeletion.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
@@ -18,6 +19,7 @@ on:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyAddressDetection.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyRouteDirections.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyRouteDestinationDeletion.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
@@ -47,7 +49,7 @@ jobs:
           dotnet-version: 3.1.426
       - name: Build the .NET Standard SDK
         run: dotnet build $env:LIBRARY_PROJECT --configuration Release --framework netstandard2.0
-      - name: Run offline detected-address and route recomputation cases
+      - name: Run offline detected-address, recomputation and destination deletion cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.LegacyAddressDetectionTests'
@@ -56,4 +58,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 32) { throw 'Expected 32 passing detected-address and route recomputation cases.' }
+          if ($passed.Count -ne 60) { throw 'Expected 60 passing legacy route mutation cases.' }
+          $existing = @($passed | Where-Object { -not $_.testName.StartsWith("$suite.RouteDestinationDeletion") })
+          if ($existing.Count -ne 32) { throw 'Expected all 32 existing detected-address and recomputation cases.' }
+          $expected = @{
+            RouteDestinationDeletionPreservesTheCompleteReceipt = 2
+            RouteDestinationDeletionUsesInvariantFullWidthIds = 3
+            RouteDestinationDeletionRequiresBothExplicitTargets = 6
+            RouteDestinationDeletionRequiresAConfiguredApiKey = 3
+            RouteDestinationDeletionEncodesTheApiKeyOnce = 2
+            RouteDestinationDeletionReturnsFixedHttpErrorsWithoutRetry = 4
+            RouteDestinationDeletionDoesNotInventAnEmptySuccessReceipt = 3
+            RouteDestinationDeletionReturnsFixedParsingErrors = 2
+            RouteDestinationDeletionReturnsFixedTransportErrors = 2
+            RouteDestinationDeletionCompletesWithANonPumpingCallerContext = 1
+          }
+          foreach ($method in $expected.Keys) {
+            $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
+            if ($cases.Count -ne $expected[$method]) { throw "Missing passing cases for $suite.$method" }
+          }
