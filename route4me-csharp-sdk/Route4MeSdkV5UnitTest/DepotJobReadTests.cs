@@ -309,6 +309,98 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData(false, Key)]
+        [InlineData(false, null)]
+        [InlineData(true, Key)]
+        [InlineData(true, null)]
+        public void ReadsPublicDepotMetadataWithoutSendingCredentials(bool documentation, string key)
+        {
+            var body = documentation
+                ? "{\"swagger\":\"2.0\",\"info\":{\"title\":\"Depot API\"},\"paths\":{\"/job/\":{\"get\":{}}},\"x-date\":\"2030-01-02T03:04:05Z\"}"
+                : "{\"channel\":\"fixture-channel\",\"revision\":9007199254740993,\"x-date\":\"2030-01-02T03:04:05Z\"}";
+            using (var transport = new JobTransport(body, key: key))
+            {
+                var result = ReadDepotMetadata(transport, documentation, out var error);
+
+                Assert.Empty(error);
+                if (documentation)
+                {
+                    Assert.Equal("2.0", (string)result["swagger"]);
+                    Assert.Equal("Depot API", (string)result["info"]["title"]);
+                    Assert.NotNull(result["paths"]["/job/"]["get"]);
+                }
+                else
+                {
+                    Assert.Equal("fixture-channel", (string)result["channel"]);
+                    Assert.Equal(9007199254740993L, (long)result["revision"]);
+                }
+
+                Assert.Equal(JTokenType.String, result["x-date"].Type);
+                AssertDepotMetadataRequest(transport, documentation);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, "[]", "Depot channel")]
+        [InlineData(false, "{\"fixture-private\":]}", "Depot channel")]
+        [InlineData(true, "[]", "Depot documentation")]
+        [InlineData(true, "{\"fixture-private\":]}", "Depot documentation")]
+        public void ReportsMalformedPublicDepotMetadata(bool documentation, string body, string operation)
+        {
+            using (var transport = new JobTransport(body))
+            {
+                Assert.Null(ReadDepotMetadata(transport, documentation, out var error));
+                Assert.Equal(operation + " response was not a JSON object.", error);
+                AssertDepotMetadataRequest(transport, documentation);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, 302, "Depot channel")]
+        [InlineData(false, 404, "Depot channel")]
+        [InlineData(true, 302, "Depot documentation")]
+        [InlineData(true, 404, "Depot documentation")]
+        public void ReturnsFixedHttpFailuresWithoutFollowingDepotMetadataRedirects(
+            bool documentation, int status, string operation)
+        {
+            using (var transport = new JobTransport("fixture-private", status,
+                configure: response => response.Headers.Location = new Uri("https://example.invalid/unused")))
+            {
+                Assert.Null(ReadDepotMetadata(transport, documentation, out var error));
+                Assert.Equal(operation + " request failed (HTTP " + status + ").", error);
+                AssertDepotMetadataRequest(transport, documentation);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AllowsAbsentPublicDepotMetadata(bool documentation)
+        {
+            using (var transport = new JobTransport(null, status: 204))
+            {
+                Assert.Null(ReadDepotMetadata(transport, documentation, out var error));
+                Assert.Empty(error);
+                AssertDepotMetadataRequest(transport, documentation);
+            }
+        }
+
+        private static JObject ReadDepotMetadata(JobTransport transport, bool documentation, out string error)
+        {
+            if (documentation) return transport.Manager.GetDepotDocumentation(out error);
+            return transport.Manager.GetDepotChannel(out error);
+        }
+
+        private static void AssertDepotMetadataRequest(JobTransport transport, bool documentation)
+        {
+            AssertBodylessRequest(transport, documentation ? "/depots/docs/" : "/depots/api/v0.1/channel/");
+            Assert.Empty(transport.Uri.Query);
+        }
+
         private static object ReadOutput(JobTransport transport, bool download, string id, out string error)
         {
             if (download) return transport.Manager.DownloadDepotJob(id, out error);
