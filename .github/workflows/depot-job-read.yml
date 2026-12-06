@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.DepotJobs.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.DepotJobOutputs.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/DepotJobDownloadResponse.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
@@ -15,6 +17,8 @@ on:
     branches: [master]
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.DepotJobs.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.DepotJobOutputs.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/DepotJobDownloadResponse.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
@@ -52,4 +56,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 22) { throw 'Expected 22 passing depot job read cases.' }
+          if ($passed.Count -ne 44) { throw 'Expected 44 passing depot job read cases.' }
