@@ -216,6 +216,74 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Gets metadata for the columns that can be included in a V5 location export.</summary>
+        /// <param name="request">Optional location filters and selection fields. Null sends an empty filters object.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete column metadata object or array, or null on failure or an absent response.</returns>
+        public JToken GetLocationsExportColumns(JObject request, out ResultResponse resultResponse)
+        {
+            var body = request ?? new JObject { ["filters"] = new JObject() };
+            var response = Task.Run(() => ReadLocationsExportColumnsAsync(body)).GetAwaiter().GetResult();
+            resultResponse = response.Item2;
+            return response.Item1;
+        }
+
+        private async Task<Tuple<JToken, ResultResponse>> ReadLocationsExportColumnsAsync(JObject body)
+        {
+            const string requestName = "Location export columns request";
+            try
+            {
+                var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
+                var uri = new Uri(R4MEInfrastructureSettingsV5.AddressBookLocationExportColumns + query);
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
+                    .ConfigureAwait(false))
+                {
+                    if (response.StatusCode != HttpStatusCode.OK)
+                    {
+                        var code = (int)response.StatusCode;
+                        var error = BuildErrorResponse(new HttpRequestException(requestName + " failed (HTTP " +
+                            code.ToString(CultureInfo.InvariantCulture) + ")."));
+                        error.Code = code;
+                        return Tuple.Create<JToken, ResultResponse>(null, error);
+                    }
+
+                    var json = response.Content == null ? null :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (string.IsNullOrWhiteSpace(json)) return Tuple.Create<JToken, ResultResponse>(null, null);
+
+                    var columns = JsonConvert.DeserializeObject<JToken>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                    if (columns == null || columns.Type == JTokenType.Null)
+                        return Tuple.Create<JToken, ResultResponse>(null, null);
+                    if (columns is JObject || columns is JArray)
+                        return Tuple.Create(columns, (ResultResponse)null);
+
+                    throw new JsonSerializationException("Expected column metadata as a JSON object or array.");
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JToken, ResultResponse>(null,
+                    BuildErrorResponse(new JsonSerializationException(
+                        "Location export columns response was not a JSON object or array.")));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JToken, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(requestName + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JToken, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(requestName + " failed.")));
+            }
+        }
+
         /// <summary>Returns the field definitions available for address book addresses.</summary>
         /// <param name="resultResponse">The error response when the request fails.</param>
         public AddressBookCustomFieldsResponse GetAddressBookCustomFields(out ResultResponse resultResponse)
