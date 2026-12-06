@@ -991,6 +991,20 @@ The complete `JObject[]` retains the [published response](https://github.com/rou
 
 This is the legacy gateway connection read. The production V5 `ListTelematicsConnections` and `GetVehicleLocations` operations keep their existing hosts, authentication and response models. Normal HTTPS certificate validation remains enabled.
 
+### Read grouped event statistics
+
+`Route4MeManager.GetGroupedStatistics` sends one [published statistics GET](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Statistics) to `oa.route4me.com`. Choose an event and pass Unix timestamps in seconds as the `from_ts` and `trim_ts` values.
+
+```csharp
+var result = route4Me.GetGroupedStatistics(
+    Route4MeSDK.QueryTypes.GroupedStatistic.RoutesCreated,
+    fromTimestamp, trimTimestamp, out var error);
+if (string.IsNullOrEmpty(error) && result?["data"] is Newtonsoft.Json.Linq.JArray rows)
+    Console.WriteLine($"Grouped count rows returned: {rows.Count}");
+```
+
+Available events are GPS tracks received, analysis sessions created, depots detected, routes created, route destinations created, stops detected, and telematics connections created. The complete response preserves each returned `time` and `counter` value and any additional fields. Errors populate `error`. An empty or JSON-null response returns null.
+
 ### List connection accounts from the legacy telematics gateway
 
 `Route4MeManager.ListTelematicsGatewayConnections` sends the [official bodyless GET request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Telematics/Windows/show_telematic_connections_accounts.bat) to `https://production-api-telematics.route4me.com/api/connections`. Supply the gateway token from secure application configuration. The request uses only `api_token`, with no filters or pagination parameters.
