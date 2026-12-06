@@ -1386,6 +1386,71 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Location Territory Counts
+
+        /// <summary>Lists territories with the number of matching address-book locations in each.</summary>
+        /// <param name="request">Optional location filters and territory paging, search and sort settings.</param>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete territory collection or null on failure or an absent response.</returns>
+        public JObject GetLocationsTerritories(JObject request, out ResultResponse resultResponse)
+        {
+            var reply = Task.Run(() => ReadLocationTerritoryCountsAsync(request ?? new JObject()))
+                .GetAwaiter().GetResult();
+            resultResponse = reply.Item2;
+            return reply.Item1;
+        }
+
+        private async Task<Tuple<JObject, ResultResponse>> ReadLocationTerritoryCountsAsync(JObject body)
+        {
+            const string requestName = "Location territory counts request";
+            try
+            {
+                var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
+                var uri = new Uri(R4MEInfrastructureSettingsV5.ContactHost + "/locations/territories" + query);
+                using (var holder = _acquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority)))
+                using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var response = await holder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content)
+                    .ConfigureAwait(false))
+                {
+                    if (response.StatusCode != HttpStatusCode.OK)
+                    {
+                        var code = (int)response.StatusCode;
+                        var error = BuildErrorResponse(new HttpRequestException(requestName + " failed (HTTP " +
+                            code.ToString(CultureInfo.InvariantCulture) + ")."));
+                        error.Code = code;
+                        return Tuple.Create<JObject, ResultResponse>(null, error);
+                    }
+
+                    var json = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var territories = JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None,
+                        FloatParseHandling = FloatParseHandling.Decimal
+                    });
+                    return Tuple.Create(territories, (ResultResponse)null);
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new JsonSerializationException(
+                        "Location territory counts response was not a JSON object.")));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(requestName + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<JObject, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(requestName + " failed.")));
+            }
+        }
+
+        #endregion
+
         #region Auth History API Configuration
 
         /// <summary>Gets the V5 API capabilities and preferences using this client's API key.</summary>
