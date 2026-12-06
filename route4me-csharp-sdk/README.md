@@ -1039,6 +1039,28 @@ if (error == null && accepted?.Code == 202)
     Console.WriteLine("Vehicle activation request accepted.");
 ```
 
+### Deactivate, restore, or delete V5 vehicles in bulk
+
+Pass a nonempty array of 32-character hexadecimal vehicle IDs to the method for the operation you intend to submit. Each method sends an indexed `vehicle_ids` query and returns the complete HTTP 202 JSON acknowledgment. Processing continues asynchronously after acknowledgment. [Published vehicle schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/vehicles.json)
+
+Deactivate selected vehicles.
+
+```csharp
+var acknowledgment = route4MeV5.BulkDeactivateVehicles(new[] { testVehicleId }, out var error);
+```
+
+Restore selected deleted vehicles.
+
+```csharp
+var acknowledgment = route4MeV5.BulkRestoreVehicles(new[] { testVehicleId }, out var error);
+```
+
+Delete selected vehicles.
+
+```csharp
+var acknowledgment = route4MeV5.BulkDeleteVehicles(new[] { testVehicleId }, out var error);
+```
+
 ### Submit a V5 bulk vehicle update
 
 `Route4MeManagerV5.BulkUpdateVehicles` submits one `POST /modules/api/v5.0/vehicles/bulk/update` request containing a `vehicles` array. Each update requires a 32-character hexadecimal `vehicle_id`. Supply the fields you intend to update on those test vehicles. [Published bulk update request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/bulk_update_vehicles.sh)
