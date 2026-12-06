@@ -116,7 +116,8 @@ namespace Route4MeSdkV5UnitTest
         [Theory]
         [InlineData("[]", 200, false, "OA detected routes response was not a JSON object.")]
         [InlineData("{\"fixture-secret\":]", 200, false, "OA detected routes response was not a JSON object.")]
-        [InlineData("fixture-secret", 403, false, "OA detected routes request failed.")]
+        [InlineData("fixture-secret", 302, false, "OA detected routes request failed (HTTP 302).")]
+        [InlineData("fixture-secret", 403, false, "OA detected routes request failed (HTTP 403).")]
         [InlineData("{}", 200, true, "OA detected routes request failed.")]
         public void FailuresDoNotExposeTheKeyOrResponseBody(string payload, int status, bool transportFailure, string expected)
         {
@@ -181,6 +182,7 @@ namespace Route4MeSdkV5UnitTest
             private readonly string payload;
             private readonly HttpStatusCode status;
             private readonly bool transportFailure;
+            private readonly HttpClient readClient;
             private HttpClient client;
             private HttpResponseMessage response;
 
@@ -190,7 +192,8 @@ namespace Route4MeSdkV5UnitTest
                 this.payload = payload;
                 this.status = status;
                 this.transportFailure = transportFailure;
-                Manager = new Route4MeManager(apiKey, Acquire);
+                readClient = new HttpClient(this, disposeHandler: false);
+                Manager = new Route4MeManager(apiKey, Acquire, readClient);
             }
 
             internal Route4MeManager Manager { get; }
@@ -217,12 +220,15 @@ namespace Route4MeSdkV5UnitTest
                 RequestCount++;
                 Method = request.Method;
                 Uri = request.RequestUri;
+                Authority = Uri.GetLeftPart(UriPartial.Authority);
                 Accept = request.Headers.Accept.ToString();
                 Authorization = request.Headers.Authorization?.ToString();
                 HasBody = request.Content != null;
                 if (transportFailure) throw new HttpRequestException("fixture-secret " + ApiKey);
                 ResponseStream = new MemoryStream(Encoding.UTF8.GetBytes(payload));
                 response = new HttpResponseMessage(status) { Content = new StreamContent(ResponseStream) };
+                if (status == HttpStatusCode.Found)
+                    response.Headers.Location = new Uri("https://example.invalid/");
                 return Task.FromResult(response);
             }
 
@@ -232,6 +238,7 @@ namespace Route4MeSdkV5UnitTest
                 {
                     response?.Dispose();
                     client?.Dispose();
+                    readClient.Dispose();
                 }
                 base.Dispose(disposing);
             }
