@@ -4032,6 +4032,44 @@ namespace Route4MeSDK
 
         #region Geocoding
 
+        /// <summary>Geocodes one address using the detailed JSON lookup.</summary>
+        /// <param name="address">The address text, sent as one encoded query value.</param>
+        /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
+        /// <returns>The complete result array, or null for a failure or empty or JSON-null response.</returns>
+        public JArray GeocodeAddressDetailed(string address, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(address))
+            {
+                errorString = "An address is required.";
+                return null;
+            }
+            var request = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            request.ParametersCollection.Add("address", address);
+            request.ParametersCollection.Add("format", "json");
+            request.ParametersCollection.Add("detailed", "true");
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettings.SingleAddressGeocoder,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Single-address geocoding request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JArray>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Single-address geocoding response was not a JSON array.";
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Retrieves autocomplete suggestions for the supplied address text.
         /// </summary>
@@ -4518,6 +4556,52 @@ namespace Route4MeSDK
             {
                 return Tuple.Create<byte[], HttpStatusCode?, string>(null, statusCode,
                     "File geocoding request failed.");
+            }
+        }
+
+        #endregion
+
+        #region Stop Detection
+
+        /// <summary>Detects stops in a trace using the Route4Me OA API.</summary>
+        /// <param name="options">The JSON trace and any supplied detection settings.</param>
+        /// <param name="errorString">An empty string on success or a fixed error description on failure.</param>
+        /// <returns>The complete response, or null for a failure or an empty or JSON-null response.</returns>
+        public JObject DetectStops(JObject options, out string errorString)
+        {
+            if (options == null)
+            {
+                errorString = "Stop detection options are required.";
+                return null;
+            }
+
+            var request = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            string json;
+            string transportError;
+            using (var content = new StringContent(options.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                json = GetJsonObjectFromAPI<string>(request, "https://oa.route4me.com/api/v1/stops/detect",
+                    HttpMethodType.Post, content, true, out transportError);
+            }
+
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Stop detection request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Stop detection response was not a JSON object.";
+                return null;
             }
         }
 
