@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Web;
 using Newtonsoft.Json.Linq;
 using Route4MeSDK;
+using Route4MeSDKLibrary;
 using Xunit;
 
 namespace Route4MeSdkV5UnitTest
@@ -208,22 +209,209 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RouteDestinationDeletionPreservesTheCompleteReceipt(bool deleted)
+        {
+            var fixture = "{\"deleted\":" + (deleted ? "true" : "false") +
+                ",\"route_destination_id\":9007199254740993,\"extra\":{\"at\":\"2030-01-01T12:00:00Z\"," +
+                "\"ratio\":0.1234567890123456789012345678,\"list\":[null,false,0]}}";
+            using (var transport = new DetectionTransport(fixture))
+            {
+                var result = transport.Manager.RemoveRouteDestinationViaRoute(RouteId, DestinationId, out var error);
+
+                Assert.Empty(error);
+                Assert.Equal(deleted, (bool)result["deleted"]);
+                Assert.Equal(JTokenType.Boolean, result["deleted"].Type);
+                Assert.Equal(DestinationId, (long)result["route_destination_id"]);
+                Assert.Equal("2030-01-01T12:00:00Z", (string)result["extra"]["at"]);
+                Assert.Equal(JTokenType.String, result["extra"]["at"].Type);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)result["extra"]["ratio"]);
+                Assert.True(JToken.DeepEquals(JArray.Parse("[null,false,0]"), result["extra"]["list"]));
+                transport.AssertDeletionRequest();
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("fr-FR", long.MaxValue)]
+        [InlineData("ar-SA", 9007199254740993L)]
+        [InlineData("tr-TR", 1L)]
+        public void RouteDestinationDeletionUsesInvariantFullWidthIds(string culture, long destinationId)
+        {
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo(culture);
+                using (var transport = new DetectionTransport("{}"))
+                {
+                    var result = transport.Manager.RemoveRouteDestinationViaRoute(RouteId, destinationId, out var error);
+                    Assert.Empty(error);
+                    Assert.Empty(result.Properties());
+                    transport.AssertDeletionRequest(destinationId);
+                }
+            }
+            finally { CultureInfo.CurrentCulture = previous; }
+        }
+
+        [Theory]
+        [InlineData(null, 42L)]
+        [InlineData("", 42L)]
+        [InlineData(" \t", 42L)]
+        [InlineData(RouteId, 0L)]
+        [InlineData(RouteId, -1L)]
+        [InlineData(RouteId, long.MinValue)]
+        public void RouteDestinationDeletionRequiresBothExplicitTargets(string routeId, long destinationId)
+        {
+            using (var transport = new DetectionTransport("{}"))
+            {
+                Assert.Null(transport.Manager.RemoveRouteDestinationViaRoute(routeId, destinationId, out var error));
+                Assert.Equal("A route ID and positive route destination ID are required.", error);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        public void RouteDestinationDeletionRequiresAConfiguredApiKey(string apiKey)
+        {
+            using (var transport = new DetectionTransport("{}", key: apiKey))
+            {
+                Assert.Null(transport.Manager.RemoveRouteDestinationViaRoute(RouteId, DestinationId, out var error));
+                Assert.Equal("A Route4Me API key is required.", error);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData("fixture%26other%3Dvalue")]
+        [InlineData("fixture&other=value+/?#雪")]
+        public void RouteDestinationDeletionEncodesTheApiKeyOnce(string apiKey)
+        {
+            using (var transport = new DetectionTransport("{\"deleted\":false}", key: apiKey))
+            {
+                var result = transport.Manager.RemoveRouteDestinationViaRoute(RouteId, DestinationId, out var error);
+                Assert.Empty(error);
+                Assert.False((bool)result["deleted"]);
+                transport.AssertDeletionRequest(expectedKey: apiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData(302)]
+        [InlineData(307)]
+        [InlineData(404)]
+        [InlineData(500)]
+        public void RouteDestinationDeletionReturnsFixedHttpErrorsWithoutRetry(int status)
+        {
+            using (var transport = new DetectionTransport("fixture-private", status))
+            {
+                Assert.Null(transport.Manager.RemoveRouteDestinationViaRoute(RouteId, DestinationId, out var error));
+                Assert.Equal("Route destination deletion request failed (HTTP " +
+                    status.ToString(CultureInfo.InvariantCulture) + ").", error);
+                transport.AssertDeletionRequest();
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("null")]
+        public void RouteDestinationDeletionDoesNotInventAnEmptySuccessReceipt(string fixture)
+        {
+            using (var transport = new DetectionTransport(fixture))
+            {
+                Assert.Null(transport.Manager.RemoveRouteDestinationViaRoute(RouteId, DestinationId, out var error));
+                Assert.Empty(error);
+                transport.AssertDeletionRequest();
+            }
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("{\"fixture-private\":]}")]
+        public void RouteDestinationDeletionReturnsFixedParsingErrors(string fixture)
+        {
+            using (var transport = new DetectionTransport(fixture))
+            {
+                Assert.Null(transport.Manager.RemoveRouteDestinationViaRoute(RouteId, DestinationId, out var error));
+                Assert.Equal("Route destination deletion response was not a JSON object.", error);
+                transport.AssertDeletionRequest();
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData("timeout", "Route destination deletion request was canceled or timed out.")]
+        [InlineData("network", "Route destination deletion request failed.")]
+        public void RouteDestinationDeletionReturnsFixedTransportErrors(string failure, string expected)
+        {
+            using (var transport = new DetectionTransport(null, failure: failure))
+            {
+                Assert.Null(transport.Manager.RemoveRouteDestinationViaRoute(RouteId, DestinationId, out var error));
+                Assert.Equal(expected, error);
+                transport.AssertDeletionRequest();
+            }
+        }
+
+        [Fact]
+        public void RouteDestinationDeletionCompletesWithANonPumpingCallerContext()
+        {
+            using (var transport = new DetectionTransport("{\"deleted\":false}", asynchronous: true))
+            {
+                var task = Task.Run(() =>
+                {
+                    var previous = SynchronizationContext.Current;
+                    try
+                    {
+                        SynchronizationContext.SetSynchronizationContext(new NonPumpingContext());
+                        var result = transport.Manager.RemoveRouteDestinationViaRoute(RouteId, DestinationId, out var error);
+                        return Tuple.Create(result, error);
+                    }
+                    finally { SynchronizationContext.SetSynchronizationContext(previous); }
+                });
+                Assert.True(task.Wait(TimeSpan.FromSeconds(10)));
+                Assert.Empty(task.Result.Item2);
+                Assert.False((bool)task.Result.Item1["deleted"]);
+                transport.AssertDeletionRequest();
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        private sealed class NonPumpingContext : SynchronizationContext
+        {
+            public override void Post(SendOrPostCallback callback, object state) { }
+        }
+
         private sealed class DetectionTransport : HttpMessageHandler
         {
             private readonly HttpClient client;
             private readonly string fixture;
             private readonly int status;
             private readonly string failure;
+            private readonly bool asynchronous;
+            private bool disposed;
             private Uri uri;
             private HttpMethod method;
             private string contentType;
+            private string accept;
+            private bool hasAuthorization;
+            private bool hasCookie;
+            private HttpContent requestContent;
 
-            internal DetectionTransport(string fixture, int status = 200, string key = Key, string failure = null)
+            internal DetectionTransport(string fixture, int status = 200, string key = Key, string failure = null,
+                bool asynchronous = false)
             {
                 this.fixture = fixture;
                 this.status = status;
                 this.failure = failure;
-                client = new HttpClient(this, disposeHandler: false);
+                this.asynchronous = asynchronous;
+                client = HttpClientHolderManager.CreateHttpClient("https://api.route4me.com", this,
+                    allowAutoRedirect: false, useCookies: false);
                 Manager = new Route4MeManager(_ => throw new InvalidOperationException("Unexpected transport."),
                     client, key);
             }
@@ -252,6 +440,29 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal("1", Assert.Single(query.GetValues("recompute_directions")));
             }
 
+            internal void AssertDeletionRequest(long destinationId = DestinationId, string expectedKey = Key)
+            {
+                Assert.Equal(1, Calls);
+                Assert.Equal(HttpMethod.Delete, method);
+                Assert.Equal("https://api.route4me.com", uri.GetLeftPart(UriPartial.Authority));
+                Assert.Equal("/api.v4/route.php", uri.AbsolutePath);
+                Assert.Empty(uri.Fragment);
+                Assert.Equal("application/json", accept);
+                Assert.Null(requestContent);
+                Assert.Null(contentType);
+                Assert.Null(Body);
+                Assert.False(hasAuthorization);
+                Assert.False(hasCookie);
+                Assert.Equal(TimeSpan.FromMinutes(30), client.Timeout);
+                var query = HttpUtility.ParseQueryString(uri.Query, Encoding.UTF8);
+                Assert.Equal(4, query.Count);
+                Assert.Equal(expectedKey, Assert.Single(query.GetValues("api_key")));
+                Assert.Equal(RouteId, Assert.Single(query.GetValues("route_id")));
+                Assert.Equal(destinationId.ToString(CultureInfo.InvariantCulture),
+                    Assert.Single(query.GetValues("route_destination_id")));
+                Assert.Equal("json", Assert.Single(query.GetValues("format")));
+            }
+
             private System.Collections.Specialized.NameValueCollection AssertCommonRequest(string path)
             {
                 Assert.Equal(1, Calls);
@@ -273,8 +484,13 @@ namespace Route4MeSdkV5UnitTest
                 Calls++;
                 uri = request.RequestUri;
                 method = request.Method;
-                contentType = request.Content.Headers.ContentType.ToString();
-                Body = await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                requestContent = request.Content;
+                contentType = request.Content?.Headers.ContentType?.ToString();
+                accept = request.Headers.Accept.ToString();
+                hasAuthorization = request.Headers.Authorization != null;
+                hasCookie = request.Headers.Contains("Cookie");
+                Body = request.Content == null ? null : await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (asynchronous) await Task.Yield();
                 if (failure == "timeout") throw new OperationCanceledException("fixture-private");
                 if (failure == "network") throw new HttpRequestException("fixture-private");
 
@@ -290,7 +506,11 @@ namespace Route4MeSdkV5UnitTest
 
             protected override void Dispose(bool disposing)
             {
-                if (disposing) client.Dispose();
+                if (disposing && !disposed)
+                {
+                    disposed = true;
+                    client.Dispose();
+                }
                 base.Dispose(disposing);
             }
         }
