@@ -9,6 +9,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/OrderCustomUserFieldsResponse.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/Orders/CreateOrdersPlatformCustomField.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/Orders/ListOrderCustomFields.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrderCustomUserFieldsV5Tests.cs
       - .github/workflows/order-custom-user-fields-v5.yml
@@ -21,6 +22,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/OrderCustomUserFieldsResponse.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Examples/Orders/CreateOrdersPlatformCustomField.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/Orders/ListOrderCustomFields.cs
       - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrderCustomUserFieldsV5Tests.cs
       - .github/workflows/order-custom-user-fields-v5.yml
@@ -57,4 +59,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 44) { throw "Expected 44 passing order custom user field regression cases." }
+          if ($passed.Count -ne 56) { throw "Expected 56 passing order custom user field regression cases." }
