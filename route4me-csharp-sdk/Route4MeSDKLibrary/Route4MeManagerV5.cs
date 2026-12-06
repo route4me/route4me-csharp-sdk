@@ -1664,12 +1664,12 @@ namespace Route4MeSDK
         public JObject CreateOrderCustomField(JObject field, out ResultResponse resultResponse)
         {
             if (field == null ||
-                !IsNonemptyOrderCustomFieldString(field["order_custom_field_name"]) ||
-                !IsNonemptyOrderCustomFieldString(field["order_custom_field_label"]) ||
-                !IsNonemptyOrderCustomFieldString(field["order_custom_field_type"]))
+                field["order_custom_field_name"]?.Type != JTokenType.String ||
+                field["order_custom_field_label"]?.Type != JTokenType.String ||
+                field["order_custom_field_type"]?.Type != JTokenType.String)
             {
                 resultResponse = BuildErrorResponse(new ArgumentException(
-                    "Nonempty order_custom_field_name, order_custom_field_label and order_custom_field_type strings are required.",
+                    "order_custom_field_name, order_custom_field_label and order_custom_field_type strings are required.",
                     nameof(field)));
                 return null;
             }
@@ -1703,11 +1703,6 @@ namespace Route4MeSDK
                 resultResponse = BuildErrorResponse(exception);
                 return null;
             }
-        }
-
-        private static bool IsNonemptyOrderCustomFieldString(JToken value)
-        {
-            return value?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)value);
         }
 
         #endregion

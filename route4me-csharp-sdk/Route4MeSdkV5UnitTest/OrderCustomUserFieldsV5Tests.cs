@@ -127,7 +127,7 @@ namespace Route4MeSdkV5UnitTest
                 field[TypeInfo] = JValue.CreateNull();
             var owner = new JObject { ["field"] = field };
             var original = field.ToString(Formatting.None);
-            const string response = "{\"data\":{\"order_custom_field_id\":9007199254740993," +
+            const string response = "{\"status\":true,\"code\":200,\"data\":{\"order_custom_field_id\":9007199254740993," +
                 "\"order_custom_field_type_info\":{\"updated\":\"2026-02-03T04:05:06+01:00\"," +
                 "\"amount\":0.1234567890123456789012345678}},\"future\":[null,false]}";
             var handler = new RecordingHandler(response);
@@ -136,6 +136,8 @@ namespace Route4MeSdkV5UnitTest
                 var result = CreateManager(client, apiKey).CreateOrderCustomField(field, out var error);
 
                 Assert.Null(error);
+                Assert.True((bool)result["status"]);
+                Assert.Equal(200, (int)result["code"]);
                 Assert.Equal(9007199254740993L, (long)result["data"]["order_custom_field_id"]);
                 var info = result["data"][TypeInfo];
                 Assert.Equal(JTokenType.String, info["updated"].Type);
@@ -168,7 +170,7 @@ namespace Route4MeSdkV5UnitTest
         [InlineData("order_custom_field_name", null)]
         [InlineData("order_custom_field_label", null)]
         [InlineData("order_custom_field_type", null)]
-        [InlineData("order_custom_field_label", "\"   \"")]
+        [InlineData("order_custom_field_label", "null")]
         [InlineData("order_custom_field_type", "42")]
         [InlineData(TypeInfo, "[]")]
         public void RejectsMissingOrInvalidFieldDefinitions(string property, string value)
