@@ -854,6 +854,24 @@ if (history?.Data != null)
 
 The [history response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatusHistory.json) retains its `data` envelope and server row order. IDs and statuses are strings; member IDs and epoch times are nullable 64-bit integers, and coordinates are nullable numbers. Pass the unescaped route ID. An empty `data` array remains empty; request failures return `null` and set `error`.
 
+### Update a legacy route address with an addresses array
+
+`Route4MeManager.UpdateRouteAddressWithAddresses` follows the [Linux](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addresses/update_route_address_with_addresses.sh) and [Windows](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Addresses/update_route_address_with_addresses.bat) requests: `PUT https://api.route4me.com/api.v4/address.php` with `api_key`, `route_id` and `route_destination_id` in the query, and caller-supplied JSON. Supply the intended route, positive `long` destination ID, and address changes explicitly in a test account:
+
+```csharp
+var changes = new Newtonsoft.Json.Linq.JObject { ["addresses"] = testAddressChanges };
+var responseBytes = route4Me.UpdateRouteAddressWithAddresses(
+    testRouteId, testDestinationId, changes, out var error);
+if (!string.IsNullOrEmpty(error))
+    Console.WriteLine("Address update request failed.");
+else if (responseBytes != null)
+    Console.WriteLine("An HTTP success response was received.");
+```
+
+`testAddressChanges` is the caller's `JArray`. The request requires an explicit `addresses` array; empty arrays are allowed for server validation. Optional `parameters`, shown by the [published PHP method](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Route.php), and all other supplied properties retain their presence and values. The SDK does not add fields or change the caller's object.
+
+Successful response bytes are returned without JSON parsing or inferring which addresses changed; an empty body returns an empty byte array. HTTP errors and transport failures return null with fixed errors. This uses the existing 30-minute PUT timeout, normal TLS, and no cookies, redirects, retries or endpoint fallback. Keep request data, URLs and response bytes confidential. The typed `UpdateRouteDestination(Address, ...)` retains its separate flat request and typed response.
+
 ### Move addresses through the legacy route endpoint
 
 `Route4MeManager.MoveAddressesFromRoute` sends the caller-supplied JSON object to `PUT https://api.route4me.com/api.v4/route.php` with the manager's API key and the explicit route ID in the query. The service validates the supplied address changes. [Published Python example](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/examples/addresses/move_destination_to_route.py) and [Go request contract](https://github.com/route4me/route4me-go-sdk/blob/b114a94a38174d3426fa53ede7db014894243a16/routing/move_route_addresses_json.go)
