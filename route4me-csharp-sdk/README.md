@@ -536,6 +536,21 @@ if (status != null)
 
 The [response](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json) includes the optimization ID, nullable coordinates, and nullable 64-bit Unix epoch times. `Status` remains a string so additional server statuses can be read. Supply the unescaped route ID; the method encodes it as one path segment. Request failures return `null` and set `error`.
 
+### Set the status of route stops
+
+`Route4MeManagerV5.SetRouteStopStatus` sends the [published JSON POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/update_route_stop_status.sh) to `/modules/api/v5.0/route-stop-status`. Select destination IDs from a test account whose stop statuses you intend to change:
+
+```csharp
+long[] destinationIds = testDestinationIds;
+var response = route4MeV5.SetRouteStopStatus(destinationIds, "Completed", out var error);
+if (error == null && response?["status"]?.Type == Newtonsoft.Json.Linq.JTokenType.Boolean)
+    Console.WriteLine($"API reported success: {(bool)response["status"]}");
+```
+
+The [published status values](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteAddressStatus.json) are exactly `Skipped`, `Completed`, `Failed` and `Empty`. The request contains only the supplied `destination_ids` array and `status`. IDs remain 64-bit JSON integers in their original order, including duplicates; the input array is unchanged. A null array or an unsupported status returns an error before transport. Empty arrays and individual ID values are passed to the API for validation.
+
+The full response object preserves `status` and any additional metadata, including false and null values. Empty or JSON-null responses return null without inventing a success value; request failures and malformed JSON return null and set `error`. This method follows the [published Node operation](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/routes.js#L758). Existing visit flags and route-level status methods keep their own request contracts.
+
 ### Set routes to planned status
 
 `Route4MeManagerV5.SetPlannedRouteStatus` sends the [published POST request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteStatus/set_planned_route_status.sh) with a JSON `route_ids` array. Call it with routes whose status you intend to change:

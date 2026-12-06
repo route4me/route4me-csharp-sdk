@@ -135,6 +135,7 @@
         public const string RouteStatusHistory = RouteStatus + "/history";
         public const string RouteStatusRollback = RouteStatus + "/rollback";
         public const string PlannedRouteStatus = MainHost + "/route-status/planned";
+        public const string RouteStopStatus = MainHost + "/route-stop-status";
 
         public const string RecurringSchedules = MainHost + "/recurring-routes/schedules";
         public const string RecurringMasterRoutes = MainHost + "/recurring-routes/master-routes";
