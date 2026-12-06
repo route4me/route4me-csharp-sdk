@@ -114,6 +114,7 @@
         public const string OptimizationProfilesSaveEntities = OptimizationProfiles + "/save-entities";
 
         public const string Routes = MainHost + "/routes";
+        public const string LegacyWebApiRoutes = MainHostWeb + "/routes";
         public const string RouteBreaks = MainHost + "/route-breaks";
         public const string RouteDirections = Routes + "/{routeId}/directions";
         public const string RouteInsertionLookup = Routes + "/lookup-for-new-destination";
