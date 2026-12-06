@@ -6392,6 +6392,55 @@ namespace Route4MeSDK
 
         #region Vehicles
 
+        /// <summary>Lists V5 vehicles for an operational state.</summary>
+        /// <param name="state">One of active, all, pending or deleted.</param>
+        /// <param name="resultResponse">The error response when the state, request or JSON is invalid.</param>
+        /// <returns>The complete response object, including its results array, or null when absent.</returns>
+        public JObject GetVehiclesByState(string state, out ResultResponse resultResponse)
+        {
+            switch (state)
+            {
+                case "active":
+                case "all":
+                case "pending":
+                case "deleted":
+                    break;
+                default:
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "Select a vehicle state of active, all, pending or deleted.", nameof(state)));
+                    return null;
+            }
+
+            var query = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) query.ParametersCollection.Add("api_key", _mApiKey);
+            query.ParametersCollection.Add("show", state);
+            var json = GetJsonObjectFromAPI<string>(query, R4MEInfrastructureSettingsV5.Vehicles,
+                HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
+            if (resultResponse != null)
+            {
+                var code = resultResponse.Code;
+                resultResponse = BuildErrorResponse(new HttpRequestException("Vehicle state request failed."));
+                resultResponse.Code = code;
+                return null;
+            }
+
+            if (json == null) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                resultResponse = BuildErrorResponse(new JsonSerializationException(
+                    "Vehicle state response was not a JSON object."));
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Creates a vehicle
         /// </summary>

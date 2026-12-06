@@ -1048,6 +1048,18 @@ var status = route4MeV5.GetVehicleJobStatus(jobId, out var httpStatus, out var s
 var result = route4MeV5.GetVehicleJobResult(jobId, out var resultHttpStatus, out var resultError);
 ```
 
+### List V5 vehicles by state
+
+`Route4MeManagerV5.GetVehiclesByState` sends one bodyless `GET /modules/api/v5.0/vehicles` with the API key and a `show` query value of `active`, `all`, `pending` or `deleted`. The method returns the complete object, including the `results` array and any accompanying fields. [Published V5 vehicle schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/vehicles.json)
+
+```csharp
+var vehicles = route4MeV5.GetVehiclesByState("pending", out var stateError);
+if (stateError == null && vehicles?["results"] is Newtonsoft.Json.Linq.JArray results)
+    Console.WriteLine($"Pending vehicles returned: {results.Count}");
+```
+
+An empty `results` array remains part of the response. JSON null and an empty response body return null. Invalid states, request failures and invalid JSON set `stateError`.
+
 ### Temporarily assign a vehicle to a member
 
 `Route4MeManagerV5.AssignVehicleToMember` sends the [current assignment request](https://integrate.route4me.com/reference/create-temporary-vehicle.md) to `POST /modules/api/v5.0/vehicles/assign`. This changes the vehicle's member assignment. Use a test account with an existing test vehicle and member, and choose the intended expiration time in Unix seconds:
