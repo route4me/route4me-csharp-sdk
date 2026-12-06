@@ -6,8 +6,10 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Route4MeSDK;
+using Route4MeSDK.QueryTypes;
 using Route4MeSDKLibrary;
 using Xunit;
 
@@ -16,6 +18,8 @@ namespace Route4MeSdkV5UnitTest
     public class OrderCustomUserFieldsV5Tests
     {
         private const string Path = "/modules/api/v5.0/order-custom-user-fields";
+        private const string CreatePath = "/modules/api/v5.0/orders/custom-fields";
+        private const string TypeInfo = "order_custom_field_type_info";
 
         [Fact]
         public void RetrievesFieldDefinitionsWithTheirApiValues()
@@ -110,14 +114,155 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("object", "fixture /?&=+# café 日本語")]
+        [InlineData("absent", null)]
+        [InlineData("null", "")]
+        public void CreatesFieldWithExactPayloadAndCompleteResponse(string metadata, string apiKey)
+        {
+            var field = CreateField();
+            if (metadata == "object")
+                field[TypeInfo] = new JObject { ["options"] = new JArray("morning", false, 0, null) };
+            else if (metadata == "null")
+                field[TypeInfo] = JValue.CreateNull();
+            var owner = new JObject { ["field"] = field };
+            var original = field.ToString(Formatting.None);
+            const string response = "{\"data\":{\"order_custom_field_id\":9007199254740993," +
+                "\"order_custom_field_type_info\":{\"updated\":\"2026-02-03T04:05:06+01:00\"," +
+                "\"amount\":0.1234567890123456789012345678}},\"future\":[null,false]}";
+            var handler = new RecordingHandler(response);
+            using (var client = CreateClient(handler))
+            {
+                var result = CreateManager(client, apiKey).CreateOrderCustomField(field, out var error);
+
+                Assert.Null(error);
+                Assert.Equal(9007199254740993L, (long)result["data"]["order_custom_field_id"]);
+                var info = result["data"][TypeInfo];
+                Assert.Equal(JTokenType.String, info["updated"].Type);
+                Assert.Equal("2026-02-03T04:05:06+01:00", (string)info["updated"]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)info["amount"]);
+                Assert.True(JToken.DeepEquals(JArray.Parse("[null,false]"), result["future"]));
+                Assert.Equal(1, handler.RequestCount);
+                Assert.Equal(HttpMethod.Post, handler.Method);
+                Assert.Equal(CreatePath, handler.Uri.AbsolutePath);
+                Assert.Equal(string.Empty, handler.Uri.Fragment);
+                Assert.Equal("application/json", handler.MediaType);
+                Assert.Equal("utf-8", handler.Charset);
+                Assert.Equal(original, handler.Body);
+                Assert.Equal(original, field.ToString(Formatting.None));
+                Assert.Same(field, owner["field"]);
+
+                var query = HttpUtility.ParseQueryString(handler.Uri.Query);
+                if (string.IsNullOrEmpty(apiKey))
+                    Assert.Empty(query.AllKeys);
+                else
+                {
+                    Assert.Single(query.AllKeys);
+                    Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData("order_custom_field_name", null)]
+        [InlineData("order_custom_field_label", null)]
+        [InlineData("order_custom_field_type", null)]
+        [InlineData("order_custom_field_label", "\"   \"")]
+        [InlineData("order_custom_field_type", "42")]
+        [InlineData(TypeInfo, "[]")]
+        public void RejectsMissingOrInvalidFieldDefinitions(string property, string value)
+        {
+            var field = property == null ? null : CreateField();
+            if (field != null)
+            {
+                if (value == null) field.Remove(property);
+                else field[property] = JToken.Parse(value);
+            }
+
+            var handler = new RecordingHandler("{}");
+            using (var client = CreateClient(handler))
+            {
+                Assert.Null(CreateManager(client).CreateOrderCustomField(field, out var error));
+                Assert.False(error.Status);
+                Assert.NotEmpty(error.Messages["Error"]);
+                Assert.Equal(0, handler.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("http", "{\"status\":false,\"code\":406,\"messages\":{\"field\":[\"Duplicate name\"]}}")]
+        [InlineData("transport", "{}")]
+        [InlineData("json", "{broken")]
+        [InlineData("json", "[]")]
+        public void CreateFailuresReturnTheSdkError(string failure, string payload)
+        {
+            var handler = new RecordingHandler(payload,
+                failure == "http" ? (HttpStatusCode)406 : HttpStatusCode.OK, transportFailure: failure == "transport");
+            using (var client = CreateClient(handler))
+            {
+                Assert.Null(CreateManager(client).CreateOrderCustomField(CreateField(), out var error));
+                Assert.False(error.Status);
+                if (failure == "http")
+                {
+                    Assert.Equal(406, error.Code);
+                    Assert.Equal("Duplicate name", Assert.Single(error.Messages["field"]));
+                }
+                else Assert.NotEmpty(error.Messages["Error"]);
+                Assert.Equal(1, handler.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void EmptyOrNullCreateResponseStaysNull(string payload)
+        {
+            var handler = new RecordingHandler(payload);
+            using (var client = CreateClient(handler))
+            {
+                Assert.Null(CreateManager(client).CreateOrderCustomField(CreateField(), out var error));
+                Assert.Null(error);
+            }
+        }
+
+        [Fact]
+        public void LegacyCreateKeepsItsExistingPathAndTypedResponse()
+        {
+            var handler = new RecordingHandler("{\"result\":\"OK\",\"affected\":1,\"data\":{\"order_custom_field_id\":7}}");
+            using (var client = CreateClient(handler))
+            {
+                var manager = new Route4MeManager("fixture", _ => new HttpClientHolder(client, "offline.invalid"));
+                var result = manager.CreateOrderCustomUserField(new OrderCustomFieldParameters
+                {
+                    OrderCustomFieldName = "delivery_window"
+                }, out var error);
+
+                Assert.Equal(string.Empty, error);
+                Assert.Equal("OK", result.Result);
+                Assert.Equal(7, result.Data.OrderCustomFieldId);
+                Assert.Equal("/api.v4/order_custom_user_fields.php", handler.Uri.AbsolutePath);
+                Assert.Equal(HttpMethod.Post, handler.Method);
+                Assert.Equal("delivery_window", (string)JObject.Parse(handler.Body)["order_custom_field_name"]);
+            }
+        }
+
+        private static JObject CreateField() => new JObject
+        {
+            ["order_custom_field_name"] = "delivery_window",
+            ["order_custom_field_label"] = "Delivery window – café",
+            ["order_custom_field_type"] = "select"
+        };
+
         private static HttpClient CreateClient(HttpMessageHandler handler)
         {
             return new HttpClient(handler) { BaseAddress = new Uri("https://offline.invalid/") };
         }
 
-        private static Route4MeManagerV5 CreateManager(HttpClient client)
+        private static Route4MeManagerV5 CreateManager(HttpClient client, string apiKey = "fixture")
         {
-            return new Route4MeManagerV5("fixture", _ => new HttpClientHolder(client, "offline.invalid"));
+            return new Route4MeManagerV5(apiKey, _ => new HttpClientHolder(client, "offline.invalid"));
         }
 
         private sealed class RecordingHandler : HttpMessageHandler
@@ -136,20 +281,31 @@ namespace Route4MeSdkV5UnitTest
             internal HttpMethod Method { get; private set; }
             internal Uri Uri { get; private set; }
             internal bool HasBody { get; private set; }
+            internal string Body { get; private set; }
+            internal string MediaType { get; private set; }
+            internal string Charset { get; private set; }
+            internal int RequestCount { get; private set; }
 
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
                 CancellationToken cancellationToken)
             {
+                RequestCount++;
                 Method = request.Method;
                 Uri = request.RequestUri;
                 HasBody = request.Content != null;
+                if (HasBody)
+                {
+                    Body = await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    MediaType = request.Content.Headers.ContentType?.MediaType;
+                    Charset = request.Content.Headers.ContentType?.CharSet;
+                }
                 if (transportFailure)
-                    return Task.FromException<HttpResponseMessage>(new HttpRequestException("Offline order field failure."));
+                    throw new HttpRequestException("Offline order field failure.");
 
-                return Task.FromResult(new HttpResponseMessage(status)
+                return new HttpResponseMessage(status)
                 {
                     Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(json)))
-                });
+                };
             }
         }
     }
