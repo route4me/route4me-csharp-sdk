@@ -51,8 +51,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 17) { throw 'Expected 17 passing legacy member user listing cases.' }
+          if ($passed.Count -ne 32) { throw 'Expected 32 passing legacy member user listing cases.' }
           $expected = @{
+            GetsCompleteResultsObjectWithoutPageOptions = 2
+            GetsEmptyAndNullResultsWithTheirOriginalMeaning = 6
+            GetMemberUsersUsesAFixedParsingError = 4
+            GetMemberUsersUsesAFixedRequestError = 3
             ReturnsCompleteRowsFromTheBareArray = 1
             SendsPageValuesWithoutCultureOrLocalBounds = 4
             PreservesEmptyPageAndEmptyBodySemantics = 4
