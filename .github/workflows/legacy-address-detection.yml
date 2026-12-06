@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyAddressDetection.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyRouteDirections.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
@@ -16,6 +17,7 @@ on:
     branches: [master]
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyAddressDetection.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyRouteDirections.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
@@ -45,7 +47,7 @@ jobs:
           dotnet-version: 3.1.426
       - name: Build the .NET Standard SDK
         run: dotnet build $env:LIBRARY_PROJECT --configuration Release --framework netstandard2.0
-      - name: Run offline detected-address cases
+      - name: Run offline detected-address and route recomputation cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.LegacyAddressDetectionTests'
@@ -54,4 +56,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 23) { throw 'Expected 23 passing detected-address cases.' }
+          if ($passed.Count -ne 32) { throw 'Expected 32 passing detected-address and route recomputation cases.' }

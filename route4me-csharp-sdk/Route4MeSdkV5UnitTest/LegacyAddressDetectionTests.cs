@@ -134,6 +134,80 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Fact]
+        public void RecomputesOneRouteWithTheExactQueryAndMemberBody()
+        {
+            const string fixture = "{\"route_id\":\"recomputed\",\"trip_distance\":0.1234567890123456789," +
+                "\"future\":{\"date\":\"2030-01-01T12:00:00Z\"}}";
+            using (var transport = new DetectionTransport(fixture))
+            {
+                var result = transport.Manager.RecomputeRouteDirections(RouteId, DestinationId, out var error);
+
+                Assert.Empty(error);
+                Assert.Equal("recomputed", (string)result["route_id"]);
+                Assert.Equal(0.1234567890123456789m, (decimal)result["trip_distance"]);
+                Assert.Equal(JTokenType.String, result["future"]["date"].Type);
+                transport.AssertRecomputeRequest();
+                var parameters = Assert.Single(JObject.Parse(transport.Body).Properties());
+                Assert.Equal("parameters", parameters.Name);
+                var member = Assert.Single(Assert.IsType<JObject>(parameters.Value).Properties());
+                Assert.Equal("member_id", member.Name);
+                Assert.Equal(DestinationId, (long)member.Value);
+                Assert.False(transport.ResponseStream.CanRead);
+            }
+        }
+
+        [Theory]
+        [InlineData(null, 42L)]
+        [InlineData(" \t", 42L)]
+        [InlineData(RouteId, 0L)]
+        [InlineData(RouteId, -1L)]
+        public void ValidatesTheRecomputationRouteAndMember(string routeId, long memberId)
+        {
+            using (var transport = new DetectionTransport("{}"))
+            {
+                Assert.Null(transport.Manager.RecomputeRouteDirections(routeId, memberId, out var error));
+                Assert.Equal("A route ID and positive member ID are required.", error);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Fact]
+        public void RecomputationRequiresACredentialBeforeSending()
+        {
+            using (var transport = new DetectionTransport("{}", key: null))
+            {
+                Assert.Null(transport.Manager.RecomputeRouteDirections(RouteId, DestinationId, out var error));
+                Assert.Equal("A Route4Me API key is required.", error);
+                Assert.Equal(0, transport.Calls);
+            }
+        }
+
+        [Theory]
+        [InlineData(307)]
+        [InlineData(404)]
+        public void RecomputationReturnsAFixedHttpError(int status)
+        {
+            using (var transport = new DetectionTransport("fixture-private", status))
+            {
+                Assert.Null(transport.Manager.RecomputeRouteDirections(RouteId, DestinationId, out var error));
+                Assert.Equal("Route direction recomputation request failed (HTTP " +
+                    status.ToString(CultureInfo.InvariantCulture) + ").", error);
+                transport.AssertRecomputeRequest();
+            }
+        }
+
+        [Fact]
+        public void RecomputationRequiresAnObjectResponse()
+        {
+            using (var transport = new DetectionTransport("[]"))
+            {
+                Assert.Null(transport.Manager.RecomputeRouteDirections(RouteId, DestinationId, out var error));
+                Assert.Equal("Route direction recomputation response was not a JSON object.", error);
+                transport.AssertRecomputeRequest();
+            }
+        }
+
         private sealed class DetectionTransport : HttpMessageHandler
         {
             private readonly HttpClient client;
@@ -167,18 +241,30 @@ namespace Route4MeSdkV5UnitTest
 
             internal void AssertRequest()
             {
+                var query = AssertCommonRequest("/api.v4/address.php");
+                Assert.Equal(DestinationId.ToString(CultureInfo.InvariantCulture),
+                    Assert.Single(query.GetValues("route_destination_id")));
+            }
+
+            internal void AssertRecomputeRequest()
+            {
+                var query = AssertCommonRequest("/api.v4/route.php");
+                Assert.Equal("1", Assert.Single(query.GetValues("recompute_directions")));
+            }
+
+            private System.Collections.Specialized.NameValueCollection AssertCommonRequest(string path)
+            {
                 Assert.Equal(1, Calls);
                 Assert.Equal(HttpMethod.Put, method);
                 Assert.Equal("https://api.route4me.com", uri.GetLeftPart(UriPartial.Authority));
-                Assert.Equal("/api.v4/address.php", uri.AbsolutePath);
+                Assert.Equal(path, uri.AbsolutePath);
                 Assert.Empty(uri.Fragment);
                 Assert.Equal("application/json", contentType);
                 var query = HttpUtility.ParseQueryString(uri.Query, Encoding.UTF8);
                 Assert.Equal(3, query.Count);
                 Assert.Equal(Key, Assert.Single(query.GetValues("api_key")));
                 Assert.Equal(RouteId, Assert.Single(query.GetValues("route_id")));
-                Assert.Equal(DestinationId.ToString(CultureInfo.InvariantCulture),
-                    Assert.Single(query.GetValues("route_destination_id")));
+                return query;
             }
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
