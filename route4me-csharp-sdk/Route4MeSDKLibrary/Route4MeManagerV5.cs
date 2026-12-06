@@ -1814,6 +1814,19 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Lists order custom fields through the V5 orders custom-fields endpoint.</summary>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete field list response, or null on failure or an empty or JSON-null response.</returns>
+        public JObject GetOrderCustomFields(out ResultResponse resultResponse)
+        {
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            var json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.OrderCustomFields,
+                HttpMethodType.Get, null, true, out resultResponse, useParameterApiKey: true);
+            return ReadOrderCustomFieldResponse(json, ref resultResponse);
+        }
+
         /// <summary>Creates an order custom field from its V5 JSON definition.</summary>
         /// <param name="field">The name, label and type of the field, with optional type metadata.</param>
         /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
@@ -1873,6 +1886,11 @@ namespace Route4MeSDK
             using (var content = new StringContent(field.ToString(Formatting.None), Encoding.UTF8, "application/json"))
                 json = GetJsonObjectFromAPI<string>(parameters, endpoint,
                     HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            return ReadOrderCustomFieldResponse(json, ref resultResponse);
+        }
+
+        private static JObject ReadOrderCustomFieldResponse(string json, ref ResultResponse resultResponse)
+        {
             if (json == null) return null;
 
             try
