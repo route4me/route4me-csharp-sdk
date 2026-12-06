@@ -203,6 +203,145 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("admins", false)]
+        [InlineData("admins", true)]
+        [InlineData("affiliates", false)]
+        [InlineData("affiliates", true)]
+        [InlineData("participants", false)]
+        [InlineData("participants", true)]
+        public void SetsOnlyTheExplicitActiveStateAndKeepsTheEntireResponse(string resource, bool isActive)
+        {
+            var value = isActive ? "true" : "false";
+            var body = "{\"data\":{\"is_active\":" + value + ",\"user_id\":9007199254740993," +
+                "\"when\":\"2030-01-02T03:04:05Z\",\"ratio\":0.1234567890123456789012345678," +
+                "\"extra\":[null,0,{},[],\"北\"]},\"metadata\":{\"revision\":2}}";
+            using (var transport = new RoleTransport(body))
+            {
+                var response = ChangeActiveState(transport.Manager, resource, ResourceId, isActive, out var error);
+
+                Assert.Empty(error);
+                Assert.Equal(isActive, response["data"]["is_active"].Value<bool>());
+                Assert.Equal(9007199254740993L, response["data"]["user_id"].Value<long>());
+                Assert.Equal(JTokenType.String, response["data"]["when"].Type);
+                Assert.Equal(0.1234567890123456789012345678m, response["data"]["ratio"].Value<decimal>());
+                Assert.True(JToken.DeepEquals(JArray.Parse("[null,0,{},[],\"北\"]"), response["data"]["extra"]));
+                Assert.Equal(2, response["metadata"]["revision"].Value<int>());
+                AssertWire(transport, resource, "{\"is_active\":" + value + "}");
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        [InlineData(".")]
+        [InlineData("..")]
+        public void ActiveStateChangesRequireOneExplicitValidId(string id)
+        {
+            using (var transport = new RoleTransport("{}"))
+            {
+                Assert.Null(transport.Manager.SetOaAdminActive(id, true, out var adminError));
+                Assert.Null(transport.Manager.SetOaAffiliateActive(id, true, out var affiliateError));
+                Assert.Null(transport.Manager.SetOaParticipantActive(id, true, out var participantError));
+                Assert.Equal("An OA administrator ID other than a dot segment is required.", adminError);
+                Assert.Equal("An OA affiliate ID other than a dot segment is required.", affiliateError);
+                Assert.Equal("An OA participant ID other than a dot segment is required.", participantError);
+                Assert.Equal(0, transport.Sends);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public void ActiveStateChangesRequireAnApiKeyBeforeTransport(string key)
+        {
+            using (var transport = new RoleTransport("{}", key: key))
+            {
+                foreach (var resource in new[] { "admins", "affiliates", "participants" })
+                {
+                    Assert.Null(ChangeActiveState(transport.Manager, resource, ResourceId, false, out var error));
+                    Assert.Equal("A Route4Me API key is required.", error);
+                }
+
+                Assert.Equal(0, transport.Sends);
+            }
+        }
+
+        [Theory]
+        [InlineData("admins", "OA administrator", 302)]
+        [InlineData("affiliates", "OA affiliate", 307)]
+        [InlineData("participants", "OA participant", 401)]
+        [InlineData("admins", "OA administrator", 403)]
+        [InlineData("affiliates", "OA affiliate", 422)]
+        [InlineData("participants", "OA participant", 500)]
+        public void ActiveStateHttpFailuresReturnFixedErrorsWithOneSend(string resource, string label, int status)
+        {
+            using (var transport = new RoleTransport("synthetic private response", status))
+            {
+                Assert.Null(ChangeActiveState(transport.Manager, resource, ResourceId, false, out var error));
+
+                Assert.Equal(label + " activation request failed (HTTP " +
+                    status.ToString(CultureInfo.InvariantCulture) + ").", error);
+                AssertWire(transport, resource, "{\"is_active\":false}");
+            }
+        }
+
+        [Theory]
+        [InlineData("[]")]
+        [InlineData("{\"synthetic private response\":")]
+        public void ActiveStateParsingFailuresReturnFixedErrors(string body)
+        {
+            using (var transport = new RoleTransport(body))
+            {
+                Assert.Null(transport.Manager.SetOaParticipantActive(ResourceId, false, out var error));
+
+                Assert.Equal("OA participant activation response was not a JSON object.", error);
+                AssertWire(transport, "participants", "{\"is_active\":false}");
+            }
+        }
+
+        [Theory]
+        [InlineData("admins", "", 200)]
+        [InlineData("affiliates", "null", 200)]
+        [InlineData("participants", null, 204)]
+        public void ActiveStateChangesPreserveEmptyAndJsonNullSuccess(string resource, string body, int status)
+        {
+            using (var transport = new RoleTransport(body, status))
+            {
+                Assert.Null(ChangeActiveState(transport.Manager, resource, ResourceId, false, out var error));
+
+                Assert.Empty(error);
+                AssertWire(transport, resource, "{\"is_active\":false}");
+            }
+        }
+
+        [Theory]
+        [InlineData("network", "failed.")]
+        [InlineData("timeout", "was canceled or timed out.")]
+        public void ActiveStateTransportFailuresDoNotRevealDetailsOrRepeatThePatch(string failure, string suffix)
+        {
+            using (var transport = new RoleTransport(null, failure: failure))
+            {
+                Assert.Null(transport.Manager.SetOaAffiliateActive(ResourceId, true, out var error));
+
+                Assert.Equal("OA affiliate activation request " + suffix, error);
+                AssertWire(transport, "affiliates", "{\"is_active\":true}");
+            }
+        }
+
+        private static JObject ChangeActiveState(Route4MeManager manager, string resource, string id, bool isActive,
+            out string error)
+        {
+            switch (resource)
+            {
+                case "admins": return manager.SetOaAdminActive(id, isActive, out error);
+                case "affiliates": return manager.SetOaAffiliateActive(id, isActive, out error);
+                case "participants": return manager.SetOaParticipantActive(id, isActive, out error);
+                default: throw new ArgumentOutOfRangeException(nameof(resource));
+            }
+        }
+
         private static JObject Invoke(Route4MeManager manager, string operation, out string error, JObject body = null)
         {
             switch (operation)
@@ -239,6 +378,12 @@ namespace Route4MeSdkV5UnitTest
                 case "vendor":
                     Assert.Equal("PATCH", transport.Method.Method);
                     Assert.Equal(UserPath + "vendors/" + EscapedResourceId, transport.Uri.AbsolutePath);
+                    break;
+                case "admins":
+                case "affiliates":
+                case "participants":
+                    Assert.Equal("PATCH", transport.Method.Method);
+                    Assert.Equal(UserPath + operation + "/" + EscapedResourceId, transport.Uri.AbsolutePath);
                     break;
                 case "admin":
                     Assert.Equal(HttpMethod.Put, transport.Method);
