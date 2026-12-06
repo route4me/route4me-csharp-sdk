@@ -2656,6 +2656,37 @@ object[] executeParams = null;
 
 The preferred-unit example calls the SDK's `GetAccountPreferedUnit` method, which looks up the account profile and then reads the owner’s distance unit. The profile example prints the owner ID and keeps the returned API key out of the output.
 
+#### Read Operational Assessment member devices
+
+The legacy `Route4MeManager` exposes the five bodyless GETs in the [official device requests](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Devices). Each uses `https://oa.route4me.com` and the configured API key:
+
+| Method | Path after `/api/v1/user/members` | Result |
+| --- | --- | --- |
+| `GetOaMemberDevice` | `/devices/{deviceId}` | Complete object with data and metadata |
+| `GetOaMemberDeviceStop` | `/devices/{deviceId}/stops/{stopTimestamp}` | Complete object with stop data |
+| `GetOaMemberDeviceTrack` | `/devices/{deviceId}/track` | Complete track array |
+| `GetOaMemberDevices` | `/{memberId}/devices` | Complete object with data and metadata |
+| `GetOaAllMemberDevices` | `/devices` | Complete object with data and metadata |
+
+Supply unescaped device IDs and stop timestamp strings. Member IDs are integers (`System.Numerics.BigInteger`); no numeric width or range is imposed by the published schema. For a test account, with the manager and identifiers supplied by your application:
+
+```csharp
+var device = manager.GetOaMemberDevice(deviceId, out var deviceError);
+var stop = manager.GetOaMemberDeviceStop(deviceId, stopTimestamp, out var stopError);
+var track = manager.GetOaMemberDeviceTrack(deviceId, out var trackError);
+var options = new Route4MeSDK.QueryTypes.OaDeviceListOptions { Limit = 10, Offset = 0 };
+var memberDevices = manager.GetOaMemberDevices(memberId, out var memberError, options);
+var allDevices = manager.GetOaAllMemberDevices(out var allError, options);
+if (string.IsNullOrEmpty(deviceError) && string.IsNullOrEmpty(stopError) &&
+    string.IsNullOrEmpty(trackError) && string.IsNullOrEmpty(memberError) &&
+    string.IsNullOrEmpty(allError))
+    Console.WriteLine("The device requests completed.");
+```
+
+The [device schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_device.json) documents optional `offset` and the six timestamp bounds exposed by `OaDeviceReadOptions`. The [member list](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_devices.json) additionally accepts `Search` and `Limit`; the [all-member list](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_members_devices.json) also accepts the optional `memberId` argument. Null options are omitted, empty search text and supplied integers are retained, and the server selects unspecified defaults. There is no automatic paging or invented track time filter. Stop timestamps remain strings as declared by the [stop request schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_device_stop.json).
+
+Responses retain additional JSON fields and literal date strings. Empty or JSON-null successful responses return null. Failures return null with a fixed error description, and the example prints only a completion message.
+
 #### Update Operational Assessment accounts
 
 These methods use the configured OA API key and send one JSON `PUT` request to `https://oa.route4me.com`:

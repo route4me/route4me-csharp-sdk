@@ -11,6 +11,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using fastJSON;
 using Newtonsoft.Json;
@@ -6278,7 +6279,8 @@ namespace Route4MeSDK
         }
 
         private JObject ReadOaJsonResponse(Func<string> path, LegacyEncodedQueryParameters query, string operation,
-            out string errorString, HttpMethod method = null, JObject requestBody = null)
+            out string errorString, HttpMethod method = null, JObject requestBody = null,
+            Func<HttpContent> createContent = null)
         {
             if (string.IsNullOrEmpty(_mApiKey))
             {
@@ -6286,12 +6288,13 @@ namespace Route4MeSDK
                 return null;
             }
 
-            return CompleteAsyncRequest(() => ReadOaJsonResponseAsync(path, query, operation, method, requestBody),
-                out errorString);
+            return CompleteAsyncRequest(() => ReadOaJsonResponseAsync(path, query, operation, method,
+                requestBody, createContent), out errorString);
         }
 
         private async Task<Tuple<JObject, string>> ReadOaJsonResponseAsync(Func<string> path,
-            LegacyEncodedQueryParameters query, string operation, HttpMethod method, JObject requestBody)
+            LegacyEncodedQueryParameters query, string operation, HttpMethod method, JObject requestBody,
+            Func<HttpContent> createContent)
         {
             try
             {
@@ -6304,7 +6307,16 @@ namespace Route4MeSDK
                         request.Content = new StringContent(requestBody.ToString(Formatting.None), Encoding.UTF8);
                         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                     }
-                    using (var response = await client.SendAsync(request).ConfigureAwait(false))
+                    else if (createContent != null)
+                    {
+                        request.Content = createContent();
+                    }
+
+                    using (var deadline = request.Method == HttpMethod.Post
+                        ? new CancellationTokenSource(TimeSpan.FromMinutes(5))
+                        : null)
+                    using (var response = await client.SendAsync(request, deadline?.Token ?? CancellationToken.None)
+                        .ConfigureAwait(false))
                     {
                         if (!response.IsSuccessStatusCode)
                             return Tuple.Create<JObject, string>(null, operation + " request failed (HTTP " +
