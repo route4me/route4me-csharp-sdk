@@ -72,8 +72,24 @@ namespace Route4MeSDK
                 R4MEInfrastructureSettings.GetAddress, query, body, "Detected address " + operation), out errorString);
         }
 
-        private async Task<Tuple<JObject, string>> SubmitLegacyRouteMutationAsync(string endpoint,
+        private Task<Tuple<JObject, string>> SubmitLegacyRouteMutationAsync(string endpoint,
             LegacyEncodedQueryParameters query, JObject body, string label, HttpMethod method = null)
+        {
+            return SubmitLegacyRouteMutationAsync(endpoint, query, body, label, async content =>
+            {
+                var text = content == null ? string.Empty :
+                    await content.ReadAsStringAsync().ConfigureAwait(false);
+                return JsonConvert.DeserializeObject<JObject>(text, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }, method);
+        }
+
+        private async Task<Tuple<T, string>> SubmitLegacyRouteMutationAsync<T>(string endpoint,
+            LegacyEncodedQueryParameters query, JObject body, string label,
+            Func<HttpContent, Task<T>> readResponse, HttpMethod method = null) where T : class
         {
             try
             {
@@ -88,30 +104,24 @@ namespace Route4MeSDK
                     using (var response = await client.SendAsync(request).ConfigureAwait(false))
                     {
                         if (!response.IsSuccessStatusCode)
-                            return Tuple.Create<JObject, string>(null, label + " request failed (HTTP " +
+                            return Tuple.Create<T, string>(null, label + " request failed (HTTP " +
                                 ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
 
-                        var text = response.Content == null ? string.Empty :
-                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                        return Tuple.Create(JsonConvert.DeserializeObject<JObject>(text, new JsonSerializerSettings
-                        {
-                            DateParseHandling = DateParseHandling.None,
-                            FloatParseHandling = FloatParseHandling.Decimal
-                        }), string.Empty);
+                        return Tuple.Create(await readResponse(response.Content).ConfigureAwait(false), string.Empty);
                     }
                 }
             }
             catch (JsonException)
             {
-                return Tuple.Create<JObject, string>(null, label + " response was not a JSON object.");
+                return Tuple.Create<T, string>(null, label + " response was not a JSON object.");
             }
             catch (OperationCanceledException)
             {
-                return Tuple.Create<JObject, string>(null, label + " request was canceled or timed out.");
+                return Tuple.Create<T, string>(null, label + " request was canceled or timed out.");
             }
             catch (Exception)
             {
-                return Tuple.Create<JObject, string>(null, label + " request failed.");
+                return Tuple.Create<T, string>(null, label + " request failed.");
             }
         }
     }
