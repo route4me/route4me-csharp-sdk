@@ -18,7 +18,7 @@ namespace Route4MeSdkV5UnitTest
     public class OrderCustomUserFieldsV5Tests
     {
         private const string Path = "/modules/api/v5.0/order-custom-user-fields";
-        private const string CreatePath = "/modules/api/v5.0/orders/custom-fields";
+        private const string CustomFieldsPath = "/modules/api/v5.0/orders/custom-fields";
         private const string PlatformCreatePath = "/modules/api/v5.0/orders-platform/order-custom-user-fields";
         private const string TypeInfo = "order_custom_field_type_info";
 
@@ -116,6 +116,82 @@ namespace Route4MeSdkV5UnitTest
         }
 
         [Theory]
+        [InlineData("fixture /?&=+# café 日本語 %26")]
+        [InlineData(null)]
+        [InlineData("")]
+        public void ListsOrderCustomFieldsWithTheCompleteNestedResponse(string apiKey)
+        {
+            const string json = "{\"status\":true,\"code\":0,\"data\":[{\"status\":true,\"code\":200,\"data\":{" +
+                "\"order_custom_field_id\":9007199254740993,\"root_owner_member_id\":7,\"order_custom_field_name\":\"delivery_window\"," +
+                "\"order_custom_field_label\":\"Delivery window – café\",\"order_custom_field_type\":\"text\"," +
+                "\"order_custom_field_type_info\":{\"fraction\":0.1234567890123456789012345678," +
+                "\"timestamp\":\"2026-01-02T03:04:05Z\",\"extra\":[false,null]}}}],\"extra\":null}";
+            var handler = new RecordingHandler(json);
+            using (var client = CreateClient(handler))
+            {
+                var response = CreateManager(client, apiKey).GetOrderCustomFields(out var error);
+
+                Assert.Null(error);
+                Assert.True((bool)response["status"]);
+                Assert.Equal(0, (int)response["code"]);
+                Assert.Equal(JTokenType.Null, response["extra"].Type);
+                var row = Assert.Single(Assert.IsType<JArray>(response["data"]));
+                Assert.True((bool)row["status"]);
+                Assert.Equal(200, (int)row["code"]);
+                var field = Assert.IsType<JObject>(row["data"]);
+                Assert.Equal(9007199254740993L, (long)field["order_custom_field_id"]);
+                Assert.Equal(7, (int)field["root_owner_member_id"]);
+                Assert.Equal("delivery_window", (string)field["order_custom_field_name"]);
+                Assert.Equal("Delivery window – café", (string)field["order_custom_field_label"]);
+                Assert.Equal("text", (string)field["order_custom_field_type"]);
+                var metadata = Assert.IsType<JObject>(field[TypeInfo]);
+                Assert.Equal(0.1234567890123456789012345678m, (decimal)metadata["fraction"]);
+                Assert.Equal(JTokenType.String, metadata["timestamp"].Type);
+                Assert.Equal("2026-01-02T03:04:05Z", (string)metadata["timestamp"]);
+                Assert.True(JToken.DeepEquals(JArray.Parse("[false,null]"), metadata["extra"]));
+                AssertCustomFieldListRequest(handler, apiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData("{}")]
+        [InlineData("{\"data\":[]}")]
+        [InlineData("{\"data\":null}")]
+        [InlineData("null")]
+        [InlineData("")]
+        public void ListPreservesEmptyOrNullResponses(string payload)
+        {
+            var handler = new RecordingHandler(payload);
+            using (var client = CreateClient(handler))
+            {
+                var response = CreateManager(client).GetOrderCustomFields(out var error);
+
+                Assert.Null(error);
+                if (payload.Length == 0 || payload == "null") Assert.Null(response);
+                else Assert.True(JToken.DeepEquals(JToken.Parse(payload), response));
+                AssertCustomFieldListRequest(handler, "fixture");
+            }
+        }
+
+        [Theory]
+        [InlineData(404, "{}", false)]
+        [InlineData(200, "{}", true)]
+        [InlineData(200, "{broken", false)]
+        [InlineData(200, "[]", false)]
+        public void ListReturnsSdkErrorsWithoutRetrying(int status, string payload, bool transportFailure)
+        {
+            var handler = new RecordingHandler(payload, (HttpStatusCode)status, transportFailure);
+            using (var client = CreateClient(handler))
+            {
+                Assert.Null(CreateManager(client).GetOrderCustomFields(out var error));
+                Assert.NotNull(error);
+                Assert.False(error.Status);
+                Assert.NotEmpty(error.Messages);
+                AssertCustomFieldListRequest(handler, "fixture");
+            }
+        }
+
+        [Theory]
         [InlineData("object", "fixture /?&=+# café 日本語")]
         [InlineData("absent", null)]
         [InlineData("null", "")]
@@ -147,7 +223,7 @@ namespace Route4MeSdkV5UnitTest
                 Assert.True(JToken.DeepEquals(JArray.Parse("[null,false]"), result["future"]));
                 Assert.Equal(1, handler.RequestCount);
                 Assert.Equal(HttpMethod.Post, handler.Method);
-                Assert.Equal(CreatePath, handler.Uri.AbsolutePath);
+                Assert.Equal(CustomFieldsPath, handler.Uri.AbsolutePath);
                 Assert.Equal(string.Empty, handler.Uri.Fragment);
                 Assert.Equal("application/json", handler.MediaType);
                 Assert.Equal("utf-8", handler.Charset);
@@ -390,6 +466,23 @@ namespace Route4MeSdkV5UnitTest
             ["order_custom_field_label"] = "Delivery window – café",
             ["order_custom_field_type"] = "select"
         };
+
+        private static void AssertCustomFieldListRequest(RecordingHandler handler, string apiKey)
+        {
+            Assert.Equal(1, handler.RequestCount);
+            Assert.Equal(HttpMethod.Get, handler.Method);
+            Assert.Equal(CustomFieldsPath, handler.Uri.AbsolutePath);
+            Assert.Empty(handler.Uri.Fragment);
+            Assert.False(handler.HasBody);
+
+            var query = HttpUtility.ParseQueryString(handler.Uri.Query);
+            if (string.IsNullOrEmpty(apiKey)) Assert.Empty(query.AllKeys);
+            else
+            {
+                Assert.Single(query.AllKeys);
+                Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
+            }
+        }
 
         private static HttpClient CreateClient(HttpMessageHandler handler)
         {
