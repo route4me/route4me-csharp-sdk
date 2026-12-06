@@ -17,5 +17,8 @@ namespace Route4MeSDK.QueryTypes
 
         /// <summary>The event type, such as <c>route.created</c>.</summary>
         public string ActivityType { get; set; }
+
+        /// <summary>Whether to show hidden events. Null uses the API default.</summary>
+        public bool? Hidden { get; set; }
     }
 }
