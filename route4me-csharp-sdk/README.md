@@ -352,6 +352,18 @@ if (string.IsNullOrEmpty(error) && preview?["sample_csv_data"] is Newtonsoft.Jso
 
 The complete `JObject` preserves the [published preview response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/preview_file_response_sample.json): `csv_header`, `sample_csv_data`, `sample_parsed_data`, `address_count` and any additional fields. Date-like strings remain strings. JSON null or an empty body returns null with an empty error string; failures return null with a fixed error description. This method does not read a local file or submit an upload or geocoding request.
 
+### Geocode one address with detailed results
+
+`Route4MeManager.GeocodeAddressDetailed` follows the [published single-address lookup](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/geocoding/GeocodingManager.java#L105): `GET https://api.route4me.com/api/address.php`, with encoded `api_key` and singular `address`, plus `format=json` and `detailed=true`. Use a test account and an address you intend to geocode:
+
+```csharp
+var matches = route4Me.GeocodeAddressDetailed(testAddress, out var error);
+if (string.IsNullOrEmpty(error) && matches != null)
+    Console.WriteLine($"Geocoding matches returned: {matches.Count}");
+```
+
+The returned `JArray` preserves every result and additional fields, including the [published row fields](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/Geocodings.java): `key`, `name`, `bbox`, `lat`, `lng`, `confidence`, `type`, `postalCode`, `countryRegion`, `coordinates`, `curbside_coordinates` and `rooftop_coordinates`. Date-like strings, nulls and zero values retain their meanings. Empty arrays stay empty; JSON null or an empty body returns null with an empty error string. Missing address text, request failures and malformed JSON return null with a fixed error description. Avoid printing addresses, coordinates, credentials or raw responses. Existing `Geocoding`, `BatchGeocoding` and file-geocoding methods keep their own endpoints and behavior.
+
 ### Geocode a legacy uploaded file
 
 `Route4MeManager.GeocodeUploadedFile` sends the [published bodyless POST](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/File%20uploading/upload_file_geocoding.sh) to `/actions/upload/csv-xls-geocode.php`, with only the manager's `api_key` and the case-sensitive `strUploadID` query field. Supply an existing upload from a test account that you intend to geocode:
