@@ -1,4 +1,4 @@
-name: Offline order group profile assignment checks
+name: Offline order group checks
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientExtensions.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
-      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrderGroupProfileAssignmentTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrderGroupTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
       - .github/workflows/order-group-profile-assignment.yml
   push:
@@ -19,7 +19,7 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientExtensions.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
-      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrderGroupProfileAssignmentTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/OrderGroupTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
       - .github/workflows/order-group-profile-assignment.yml
 
@@ -44,22 +44,29 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline order group profile assignment cases
+      - name: Run offline order group cases
         shell: pwsh
         run: |
-          $suite = 'Route4MeSdkV5UnitTest.OrderGroupProfileAssignmentTests'
+          $suite = 'Route4MeSdkV5UnitTest.OrderGroupTests'
           $results = Join-Path $env:RUNNER_TEMP 'order-group-profile-assignment'
           dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 20) { throw 'Expected 20 passing order group profile assignment cases.' }
+          if ($passed.Count -ne 38) { throw 'Expected 38 passing order group cases.' }
           $expected = @{
             PreservesCompleteJsonAndPlainSuccessText = 7
             RejectsMissingIdsBeforeAcquiringTransport = 6
             EncodesConfiguredKeysOnceAndOmitsAbsentKeys = 4
             PreservesStructuredHttpErrors = 1
             PreservesTransportErrorsAndDisposesTheRequest = 2
+            ListsGroupsAndPreservesTheCompleteEnvelope = 1
+            GroupListingEncodesOnlyTheConfiguredQueryKey = 4
+            GroupListingRequiresItsPublishedFilterArrays = 5
+            GroupListingReturnsNullWithoutAnErrorForEmptySuccess = 3
+            GroupListingPreservesStructuredHttpErrors = 1
+            GroupListingReportsMalformedOrNonObjectResponses = 2
+            GroupListingReportsTransportErrorsAndDisposesTheRequest = 2
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })

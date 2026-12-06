@@ -1594,7 +1594,40 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region Order Group Optimization Profile Assignment
+        #region Order Groups
+
+        /// <summary>Reads groups for orders scheduled in a date range.</summary>
+        /// <param name="request">A JSON object with scheduled_for_range and statuses arrays inside filters.</param>
+        /// <param name="resultResponse">The input, request or response parsing error, if any.</param>
+        /// <returns>The complete JSON response, including data.items and any pagination metadata.</returns>
+        public JObject GetOrderGroups(JObject request, out ResultResponse resultResponse)
+        {
+            if (!(request?["filters"] is JObject filters) ||
+                !(filters["scheduled_for_range"] is JArray) || !(filters["statuses"] is JArray))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "Provide scheduled_for_range and statuses arrays inside filters.", nameof(request)));
+                return null;
+            }
+
+            var json = SendV5JsonBodyForText(request, R4MEInfrastructureSettingsV5.OrderGroupAggregation,
+                HttpMethodType.Post, out resultResponse);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
 
         /// <summary>Assigns an optimization profile to a V5 order group.</summary>
         /// <param name="groupId">The order group ID.</param>
