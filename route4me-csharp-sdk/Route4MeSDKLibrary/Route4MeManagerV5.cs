@@ -1789,6 +1789,20 @@ namespace Route4MeSDK
 
         #region Order Custom User Fields
 
+        /// <summary>Lists the custom user fields defined in the V5 orders-platform API.</summary>
+        /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
+        /// <returns>The complete field list response, or null on failure or an empty or JSON-null response.</returns>
+        public JObject GetOrdersPlatformCustomUserFields(out ResultResponse resultResponse)
+        {
+            const string endpoint = R4MEInfrastructureSettingsV5.MainHost + "/orders-platform/order-custom-user-fields";
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            var json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Get, null, true,
+                out resultResponse, useParameterApiKey: true);
+            return ReadOrderCustomFieldResponse(json, ref resultResponse);
+        }
+
         /// <summary>Returns the order custom user fields defined for the account.</summary>
         /// <param name="resultResponse">The error response when the request or response parsing fails.</param>
         /// <returns>The V5 field definitions in their data envelope.</returns>
