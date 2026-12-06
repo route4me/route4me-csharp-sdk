@@ -1510,6 +1510,47 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Orders Filter Update
+
+        /// <summary>Updates orders selected by the supplied orders-platform filters.</summary>
+        /// <param name="request">The JSON request containing data, search and filters as needed by the API.</param>
+        /// <param name="resultResponse">Input, request or response parsing error, if any.</param>
+        /// <returns>The complete response object, or null for an empty, JSON-null or failed response.</returns>
+        /// <remarks>Supplied values are sent unchanged. Response status, async and success fields are not combined.</remarks>
+        public JObject BatchUpdateOrdersByFilters(JObject request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request),
+                    "An orders filter update request is required."));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+            string json;
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.OrdersBatchUpdateByFilters,
+                    HttpMethodType.Put, content, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Archived Orders
 
         /// <summary>Lists archived orders using the V5 archive endpoint. This does not archive orders.</summary>
