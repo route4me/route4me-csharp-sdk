@@ -1657,6 +1657,54 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Creates an order custom field from its V5 JSON definition.</summary>
+        /// <param name="field">The name, label and type of the field, with optional type metadata.</param>
+        /// <param name="resultResponse">The error response when validation, the request or JSON parsing fails.</param>
+        /// <returns>The complete response object, or null on failure or an empty or JSON-null response.</returns>
+        public JObject CreateOrderCustomField(JObject field, out ResultResponse resultResponse)
+        {
+            if (field == null ||
+                field["order_custom_field_name"]?.Type != JTokenType.String ||
+                field["order_custom_field_label"]?.Type != JTokenType.String ||
+                field["order_custom_field_type"]?.Type != JTokenType.String)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "order_custom_field_name, order_custom_field_label and order_custom_field_type strings are required.",
+                    nameof(field)));
+                return null;
+            }
+
+            var typeInfo = field["order_custom_field_type_info"];
+            if (typeInfo != null && typeInfo.Type != JTokenType.Null && typeInfo.Type != JTokenType.Object)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "order_custom_field_type_info must be an object or null.", nameof(field)));
+                return null;
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey)) parameters.ParametersCollection.Add("api_key", _mApiKey);
+            string json;
+            using (var content = new StringContent(field.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.OrderCustomFields,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         #endregion
 
         #region Team Management
