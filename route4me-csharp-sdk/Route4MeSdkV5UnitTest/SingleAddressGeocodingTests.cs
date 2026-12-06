@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -19,6 +21,149 @@ namespace Route4MeSdkV5UnitTest
     public class SingleAddressGeocodingTests
     {
         private const string Address = "Fixture address";
+
+        [Theory]
+        [InlineData(1L, "1", "en-US")]
+        [InlineData(9007199254740993L, "9007199254740993", "fr-FR")]
+        [InlineData(long.MaxValue, "9223372036854775807", "ar-SA")]
+        public void RapidStreetLookupUsesTheFullRecordIdAndKeepsResponseFields(long id, string wireId, string cultureName)
+        {
+            const string payload = "{\"zipcode\":\"00601\",\"street_name\":\"Café Street 東\"," +
+                "\"metadata\":{\"timestamp\":\"2030-01-02T03:04:05+02:00\",\"id\":9007199254740993," +
+                "\"amount\":0.1234567890123456789012345678,\"values\":[false,null]}}";
+            var previousCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                using (var transport = new GeocodingTransport(payload))
+                {
+                    var result = transport.Manager.GetRapidStreetAddress(id, out var error);
+
+                    Assert.Equal(string.Empty, error);
+                    Assert.True(JToken.DeepEquals(Parse(payload), result));
+                    Assert.Equal("00601", (string)result["zipcode"]);
+                    Assert.Equal(JTokenType.String, result["metadata"]["timestamp"].Type);
+                    Assert.Equal(9007199254740993L, (long)result["metadata"]["id"]);
+                    Assert.Equal(0.1234567890123456789012345678m, (decimal)result["metadata"]["amount"]);
+                    AssertRapidStreetRequest(transport, wireId);
+                    Assert.True(transport.ResponseStream.IsDisposed);
+                }
+            }
+            finally { CultureInfo.CurrentCulture = previousCulture; }
+        }
+
+        [Theory]
+        [InlineData("fixture /?&=+# café 日本語")]
+        [InlineData("%26%3D%23%2F+")]
+        [InlineData("")]
+        [InlineData(null)]
+        public void RapidStreetLookupEncodesOnlyTheConfiguredApiKey(string apiKey)
+        {
+            using (var transport = new GeocodingTransport("{}", apiKey: apiKey))
+            {
+                Assert.NotNull(transport.Manager.GetRapidStreetAddress(5, out var error));
+                Assert.Equal(string.Empty, error);
+                AssertRapidStreetRequest(transport, "5", apiKey);
+            }
+        }
+
+        [Theory]
+        [InlineData(0L)]
+        [InlineData(-1L)]
+        [InlineData(long.MinValue)]
+        public void RapidStreetLookupRejectsNonpositiveIdsBeforeTransport(long id)
+        {
+            using (var transport = new GeocodingTransport("{}"))
+            {
+                Assert.Null(transport.Manager.GetRapidStreetAddress(id, out var error));
+                Assert.Equal("A positive Rapid Street record ID is required.", error);
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \r\n\t")]
+        [InlineData("{}")]
+        public void RapidStreetLookupHandlesEmptyOrNullObjects(string payload)
+        {
+            using (var transport = new GeocodingTransport(payload))
+            {
+                var result = transport.Manager.GetRapidStreetAddress(5, out var error);
+
+                Assert.Equal(string.Empty, error);
+                if (payload == "{}") Assert.Empty(result.Properties());
+                else Assert.Null(result);
+                AssertRapidStreetRequest(transport, "5");
+                Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("404", "{\"message\":\"fixture-private-response\"}", false)]
+        [InlineData("500", "fixture-private-response", false)]
+        [InlineData("transport", "", false)]
+        [InlineData("canceled", "", false)]
+        [InlineData("malformed", "{\"fixture-private-response\":]", true)]
+        [InlineData("array", "[\"fixture-private-response\"]", true)]
+        [InlineData("scalar", "\"fixture-private-response\"", true)]
+        public void RapidStreetLookupReportsErrorsWithoutQueryOrResponseValues(string failure, string payload, bool parseError)
+        {
+            using (var transport = new GeocodingTransport(payload, failure))
+            {
+                Assert.Null(transport.Manager.GetRapidStreetAddress(5, out var error));
+                Assert.Equal(parseError ? "Rapid Street record response was not a JSON object." :
+                    "Rapid Street record request failed.", error);
+                AssertRapidStreetRequest(transport, "5");
+                if (parseError) Assert.True(transport.ResponseStream.IsDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData("single", "/street_data/5/")]
+        [InlineData("all", "/street_data")]
+        [InlineData("zipcode", "/street_data/zipcode/00601/")]
+        [InlineData("service", "/street_data/service/00601/17/")]
+        public void ExistingRapidStreetOperationsKeepTheirArrayListContracts(string operation, string path)
+        {
+            const string street = "{\"zipcode\":\"00601\",\"street_name\":\"Fixture street\",\"additional\":true}";
+            var payload = operation == "single" ? street : "[" + street + "]";
+            using (var transport = new GeocodingTransport(payload))
+            {
+                var parameters = new GeocodingParameters
+                {
+                    Pk = operation == "single" ? 5 : 0,
+                    Zipcode = "00601",
+                    Housenumber = "17"
+                };
+                ArrayList result;
+                string error;
+                switch (operation)
+                {
+                    case "zipcode":
+                        result = transport.Manager.RapidStreetZipcode(parameters, out error);
+                        break;
+                    case "service":
+                        result = transport.Manager.RapidStreetService(parameters, out error);
+                        break;
+                    default:
+                        result = transport.Manager.RapidStreetData(parameters, out error);
+                        break;
+                }
+
+                Assert.Equal(string.Empty, error);
+                Assert.Equal(1, result.Count);
+                var row = Assert.IsType<Dictionary<string, string>>(result[0]);
+                Assert.Equal(2, row.Count);
+                Assert.Equal("00601", row["zipcode"]);
+                Assert.Equal("Fixture street", row["street_name"]);
+                AssertCommon(transport, "https://rapid.route4me.com");
+                Assert.Equal(HttpMethod.Get, transport.Method);
+                Assert.Equal(path, transport.Uri.AbsolutePath);
+            }
+        }
 
         [Theory]
         [InlineData("en-US")]
@@ -232,11 +377,26 @@ namespace Route4MeSdkV5UnitTest
             Assert.Null(query["strExportFormat"]);
         }
 
-        private static void AssertCommon(GeocodingTransport transport)
+        private static void AssertRapidStreetRequest(GeocodingTransport transport, string wireId, string apiKey = "fixture-key")
+        {
+            AssertCommon(transport, "https://rapid.route4me.com");
+            Assert.Equal(HttpMethod.Get, transport.Method);
+            Assert.Equal("/street_data/" + wireId + "/", transport.Uri.AbsolutePath);
+            Assert.False(transport.HasContent);
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            if (string.IsNullOrEmpty(apiKey)) Assert.Empty(query.AllKeys);
+            else
+            {
+                Assert.Single(query.AllKeys);
+                Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
+            }
+        }
+
+        private static void AssertCommon(GeocodingTransport transport, string authority = "https://api.route4me.com")
         {
             Assert.Equal(1, transport.AcquireCount);
             Assert.Equal(1, transport.RequestCount);
-            Assert.Equal("https://api.route4me.com", transport.Authority);
+            Assert.Equal(authority, transport.Authority);
             Assert.Equal(string.Empty, transport.Uri.Fragment);
             Assert.Equal("application/json", transport.Accept);
             Assert.Equal(TimeSpan.FromMinutes(30), transport.Client.Timeout);
