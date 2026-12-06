@@ -54,7 +54,7 @@ namespace Route4MeSDK
         {
             _mApiKey = apiKey;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
-            _addressBookJobStatusClient = addressBookJobStatusClient;
+            _jobTrackerReadClient = addressBookJobStatusClient;
             _routeExportClient = routeExportClient;
             _automaticTerritoriesCreateClient = automaticTerritoriesCreateClient;
         }
@@ -65,11 +65,11 @@ namespace Route4MeSDK
 
         private readonly string _mApiKey;
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
-        private readonly HttpClient _addressBookJobStatusClient;
+        private readonly HttpClient _jobTrackerReadClient;
         private readonly HttpClient _routeExportClient;
         private readonly HttpClient _automaticTerritoriesCreateClient;
 
-        private static readonly Lazy<HttpClient> AddressBookJobStatusClient = new Lazy<HttpClient>(() =>
+        private static readonly Lazy<HttpClient> JobTrackerReadClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(
                 new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
                 allowAutoRedirect: false));
@@ -82,7 +82,7 @@ namespace Route4MeSDK
         private static readonly Lazy<HttpClient> AutomaticTerritoriesCreateClient = new Lazy<HttpClient>(() =>
             HttpClientHolderManager.CreateHttpClient(
                 new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority),
-                allowAutoRedirect: false));
+                allowAutoRedirect: false, useCookies: false));
 
         #endregion
 
@@ -691,7 +691,7 @@ namespace Route4MeSDK
                     Uri.EscapeDataString(jobId));
                 var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
                 var uri = new Uri(endpoint + query);
-                var client = _addressBookJobStatusClient ?? AddressBookJobStatusClient.Value;
+                var client = _jobTrackerReadClient ?? JobTrackerReadClient.Value;
 
                 using (var response = await client.GetAsync(uri.PathAndQuery).ConfigureAwait(false))
                 {
@@ -706,8 +706,8 @@ namespace Route4MeSDK
                     var body = response.Content == null ? string.Empty :
                         await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                     var location = response.Headers.Location?.OriginalString ??
-                        ReadAddressBookJobHeader(response.Headers, "Location");
-                    var runningTime = ReadAddressBookJobHeader(response.Headers, "X-R4M-Async-Job-Running-Time");
+                        ReadJobTrackerHeader(response.Headers, "Location");
+                    var runningTime = ReadJobTrackerHeader(response.Headers, "X-R4M-Async-Job-Running-Time");
                     return Tuple.Create<AddressBookJobStatusResponse, ResultResponse>(
                         new AddressBookJobStatusResponse(response.StatusCode, location, runningTime, body), null);
                 }
@@ -724,7 +724,7 @@ namespace Route4MeSDK
             }
         }
 
-        private static string ReadAddressBookJobHeader(HttpResponseHeaders headers, string name)
+        private static string ReadJobTrackerHeader(HttpResponseHeaders headers, string name)
         {
             if (headers.TryGetValues(name, out var values))
                 foreach (var value in values)
@@ -764,6 +764,113 @@ namespace Route4MeSDK
                 resultResponse = BuildErrorResponse(exception);
                 return null;
             }
+        }
+
+        #endregion
+
+        #region Automatic Territories Job Reads
+
+        /// <summary>Reads one automatic-territories job status response without following redirects.</summary>
+        /// <param name="jobId">The job ID returned when the job was submitted.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The HTTP status, any Location header, and the complete response body.</returns>
+        public AutomaticTerritoriesJobStatusResponse GetAutomaticTerritoriesJobStatus(string jobId,
+            out ResultResponse resultResponse)
+        {
+            return ReadAutomaticTerritoriesJob(jobId, true, out resultResponse);
+        }
+
+        /// <summary>Reads the complete JSON result of an automatic-territories job.</summary>
+        /// <param name="jobId">The job ID returned when the job was submitted.</param>
+        /// <param name="resultResponse">The error response when validation or the request fails.</param>
+        /// <returns>The result JSON text, or null on failure. HTTP 409 is reported as an error.</returns>
+        public string GetAutomaticTerritoriesJobResult(string jobId, out ResultResponse resultResponse)
+        {
+            return ReadAutomaticTerritoriesJob(jobId, false, out resultResponse)?.RawBody;
+        }
+
+        private AutomaticTerritoriesJobStatusResponse ReadAutomaticTerritoriesJob(string jobId, bool readStatus,
+            out ResultResponse resultResponse)
+        {
+            if (string.IsNullOrWhiteSpace(jobId) || jobId == "." || jobId == "..")
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "An automatic territories job ID other than a dot segment is required.", nameof(jobId)));
+                return null;
+            }
+
+            var reply = Task.Run(() => ReadAutomaticTerritoriesJobAsync(jobId, readStatus)).GetAwaiter().GetResult();
+            resultResponse = reply.Item2;
+            return reply.Item1;
+        }
+
+        private async Task<Tuple<AutomaticTerritoriesJobStatusResponse, ResultResponse>>
+            ReadAutomaticTerritoriesJobAsync(string jobId, bool readStatus)
+        {
+            var operation = readStatus ? "status" : "result";
+            var requestName = "Automatic territories job " + operation + " request";
+            try
+            {
+                var endpoint = R4MEInfrastructureSettingsV5.AutomaticTerritories + "/job-tracker/" +
+                    operation + "/" + Uri.EscapeDataString(jobId);
+                var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
+                var uri = new Uri(endpoint + query);
+                var client = _jobTrackerReadClient ?? JobTrackerReadClient.Value;
+
+                using (var response = await client.GetAsync(uri.PathAndQuery).ConfigureAwait(false))
+                {
+                    var code = response.StatusCode;
+                    var resultRedirect = readStatus && code == HttpStatusCode.SeeOther;
+                    if (code != HttpStatusCode.OK && !resultRedirect)
+                    {
+                        var statusCode = ((int)code).ToString(CultureInfo.InvariantCulture);
+                        return Tuple.Create<AutomaticTerritoriesJobStatusResponse, ResultResponse>(null,
+                            BuildErrorResponse(new HttpRequestException(
+                                requestName + " failed (HTTP " + statusCode + ").")));
+                    }
+
+                    var body = response.Content == null ? string.Empty :
+                        await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var location = response.Headers.Location?.OriginalString ??
+                        ReadJobTrackerHeader(response.Headers, "Location");
+                    var status = resultRedirect ? null : ReadAutomaticTerritoriesJobJson(body, readStatus);
+                    return Tuple.Create<AutomaticTerritoriesJobStatusResponse, ResultResponse>(
+                        new AutomaticTerritoriesJobStatusResponse(code, location, status, body), null);
+                }
+            }
+            catch (JsonException)
+            {
+                return Tuple.Create<AutomaticTerritoriesJobStatusResponse, ResultResponse>(null,
+                    BuildErrorResponse(new JsonSerializationException(
+                        "Automatic territories job " + operation + " response was not valid JSON.")));
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<AutomaticTerritoriesJobStatusResponse, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(requestName + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<AutomaticTerritoriesJobStatusResponse, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(requestName + " failed.")));
+            }
+        }
+
+        private static string ReadAutomaticTerritoriesJobJson(string body, bool readStatus)
+        {
+            if (string.IsNullOrWhiteSpace(body)) throw new JsonSerializationException("Missing response JSON.");
+
+            var settings = new JsonSerializerSettings { DateParseHandling = DateParseHandling.None };
+            if (!readStatus)
+            {
+                JsonConvert.DeserializeObject<JToken>(body, settings);
+                return null;
+            }
+
+            var status = JsonConvert.DeserializeObject<JObject>(body, settings)?["status"];
+            if (status == null || status.Type == JTokenType.Null) return null;
+            if (status.Type != JTokenType.String) throw new JsonSerializationException("Expected a status string.");
+            return status.Value<string>();
         }
 
         #endregion
@@ -5923,7 +6030,7 @@ namespace Route4MeSDK
             {
                 var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
                 var client = _automaticTerritoriesCreateClient ?? AutomaticTerritoriesCreateClient.Value;
-                var path = new Uri(R4MEInfrastructureSettingsV5.MainHost + "/automatic-territories" + query).PathAndQuery;
+                var path = new Uri(R4MEInfrastructureSettingsV5.AutomaticTerritories + query).PathAndQuery;
 
                 using (var content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
                 using (var response = await client.PostWithTimeoutAsync(path, content).ConfigureAwait(false))
