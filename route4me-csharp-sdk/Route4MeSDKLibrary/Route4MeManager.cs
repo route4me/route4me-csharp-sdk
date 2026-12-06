@@ -6282,6 +6282,111 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region OA Report Settings
+
+        private const string OaReportSettingsPath = "/api/v1/report/settings";
+        private static readonly Lazy<HttpClient> OaReportSettingsClient = new Lazy<HttpClient>(() =>
+            HttpClientHolderManager.CreateHttpClient(OaHost, allowAutoRedirect: false, useCookies: false));
+
+        /// <summary>Reads the report settings for one Route4Me Operational Assessment user.</summary>
+        /// <param name="userId">The user's unescaped OA ID.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The HTTP success status and complete response text, or null on failure.</returns>
+        public OaReportSettingsResponse GetOaReportSettings(string userId, out string errorString)
+        {
+            return SendOaReportSettings(HttpMethod.Get, userId, null, out errorString);
+        }
+
+        /// <summary>Creates report settings in Route4Me Operational Assessment.</summary>
+        /// <param name="userId">The OA user ID to send in the JSON body. Null omits the field.</param>
+        /// <param name="description">The description. Null omits the field.</param>
+        /// <param name="settings">The settings object. Null omits the field and an empty object sends {}.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The HTTP success status and complete response text, or null on failure.</returns>
+        public OaReportSettingsResponse CreateOaReportSettings(string userId, string description, JObject settings,
+            out string errorString)
+        {
+            var body = new JObject();
+            if (userId != null) body.Add("user_id", userId);
+            if (description != null) body.Add("description", description);
+            if (settings != null) body.Add("settings", settings.DeepClone());
+
+            return SendOaReportSettings(HttpMethod.Post, null, body, out errorString);
+        }
+
+        /// <summary>Deletes the report settings for one Route4Me Operational Assessment user.</summary>
+        /// <param name="userId">The user's unescaped OA ID.</param>
+        /// <param name="errorString">An empty string on success, or a fixed error description.</param>
+        /// <returns>The HTTP success status and complete acknowledgment text, or null on failure.</returns>
+        public OaReportSettingsResponse DeleteOaReportSettings(string userId, out string errorString)
+        {
+            return SendOaReportSettings(HttpMethod.Delete, userId, null, out errorString);
+        }
+
+        private OaReportSettingsResponse SendOaReportSettings(HttpMethod method, string userId, JObject body,
+            out string errorString)
+        {
+            if (string.IsNullOrEmpty(_mApiKey))
+            {
+                errorString = "A Route4Me API key is required.";
+                return null;
+            }
+
+            if (body == null && string.IsNullOrEmpty(userId))
+            {
+                errorString = "An OA report user ID is required.";
+                return null;
+            }
+
+            var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+            if (body == null) query.ParametersCollection.Add("user_id", userId);
+
+            return CompleteAsyncRequest(() => SendOaReportSettingsAsync(method, query, body), out errorString);
+        }
+
+        private async Task<Tuple<OaReportSettingsResponse, string>> SendOaReportSettingsAsync(HttpMethod method,
+            LegacyEncodedQueryParameters query, JObject body)
+        {
+            try
+            {
+                var client = _oaClientOverride ?? OaReportSettingsClient.Value;
+                using (var request = new HttpRequestMessage(method, OaHost + OaReportSettingsPath + query.Serialize()))
+                {
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    if (body != null)
+                    {
+                        request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8);
+                        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                    }
+
+                    using (var deadline = method == HttpMethod.Post
+                        ? new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(5))
+                        : null)
+                    using (var response = await client.SendAsync(request,
+                        deadline?.Token ?? System.Threading.CancellationToken.None).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return Tuple.Create<OaReportSettingsResponse, string>(null, "OA report settings request failed (HTTP " +
+                                ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                        var rawBody = response.Content == null ? string.Empty :
+                            await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        return Tuple.Create(new OaReportSettingsResponse(response.StatusCode, rawBody), string.Empty);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<OaReportSettingsResponse, string>(null, "OA report settings request was canceled or timed out.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<OaReportSettingsResponse, string>(null, "OA report settings request failed.");
+            }
+        }
+
+        #endregion
+
         #region Grouped Statistics
 
         /// <summary>Gets grouped event counts from the Route4Me OA statistics API.</summary>
