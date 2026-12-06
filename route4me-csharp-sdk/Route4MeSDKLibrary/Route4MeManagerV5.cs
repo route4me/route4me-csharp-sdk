@@ -4319,6 +4319,62 @@ namespace Route4MeSDK
             }
         }
 
+        /// <summary>Submits an asynchronous location export job.</summary>
+        /// <param name="request">The explicit JSON request, including any location filters and export options.</param>
+        /// <param name="resultResponse">The request error, if any.</param>
+        /// <returns>The submission acknowledgment, or null on failure.</returns>
+        public LocationExportSubmissionResponse ExportLocations(JObject request, out ResultResponse resultResponse)
+        {
+            if (request == null)
+            {
+                resultResponse = BuildErrorResponse(new ArgumentNullException(nameof(request)));
+                return null;
+            }
+
+            var reply = Task.Run(() => ExportLocationsAsync(request)).GetAwaiter().GetResult();
+            resultResponse = reply.Item2;
+            return reply.Item1;
+        }
+
+        private async Task<Tuple<LocationExportSubmissionResponse, ResultResponse>> ExportLocationsAsync(JObject request)
+        {
+            const string requestName = "Location export submission request";
+            try
+            {
+                var query = string.IsNullOrEmpty(_mApiKey) ? string.Empty : "?api_key=" + Uri.EscapeDataString(_mApiKey);
+                var path = new Uri(R4MEInfrastructureSettingsV5.ContactHost + "/locations/export" + query).PathAndQuery;
+                var client = _routeExportClient ?? RouteExportClient.Value;
+
+                using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                using (var response = await client.PostWithTimeoutAsync(path, content).ConfigureAwait(false))
+                {
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        var status = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+                        var error = BuildErrorResponse(new HttpRequestException(requestName + " failed (HTTP " + status + ")."));
+                        error.Code = (int)response.StatusCode;
+                        return Tuple.Create<LocationExportSubmissionResponse, ResultResponse>(null, error);
+                    }
+
+                    var rawBody = response.Content == null
+                        ? Array.Empty<byte>()
+                        : await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    return Tuple.Create<LocationExportSubmissionResponse, ResultResponse>(
+                        new LocationExportSubmissionResponse(response, rawBody), null);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<LocationExportSubmissionResponse, ResultResponse>(null,
+                    BuildErrorResponse(new TimeoutException(requestName + " was canceled or timed out.")));
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<LocationExportSubmissionResponse, ResultResponse>(null,
+                    BuildErrorResponse(new HttpRequestException(requestName + " failed.")));
+            }
+        }
+
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out ResultResponse resultResponse)
         {
             var result = GetJsonObjectFromAPI<DataObjectRoute[]>(routeParameters,
