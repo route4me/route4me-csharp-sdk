@@ -22,6 +22,108 @@ namespace Route4MeSdkV5UnitTest
         private const string LowerCaseId = "0123456789abcdef0123456789abcdef";
 
         [Theory]
+        [InlineData("fixture /?&=+# café 日本語", "object")]
+        [InlineData(null, "omitted")]
+        [InlineData("", "null")]
+        public void SendsTheCompleteCreateAndPreservesTheReturnedObject(string apiKey, string metadata)
+        {
+            var request = MakeUpdate();
+            request["status"] = 2;
+            if (metadata == "omitted") request.Remove("custom_data");
+            if (metadata == "null") request["custom_data"] = JValue.CreateNull();
+            var owner = new JObject { ["facility"] = request };
+            var snapshot = request.ToString(Formatting.None);
+            const string body = "{\"facility_id\":\"" + FacilityId + "\",\"facility_alias\":\"Café 東\"," +
+                "\"coordinates\":\"40.71,-74.01\",\"status\":2,\"facility_types\":[{\"facility_type_id\":9007199254740993," +
+                "\"is_default\":false}],\"custom_data\":{\"updated\":\"2026-12-04T10:15:30Z\"}," +
+                "\"future\":[0.1234567890123456789012345678,null]}";
+            using (var transport = new FacilityTransport(body, apiKey: apiKey))
+            {
+                var result = transport.Manager.CreateFacility(request, out var error);
+
+                Assert.Null(error);
+                transport.AssertRequest(HttpMethod.Post, null);
+                Assert.Equal("application/json", transport.ContentType);
+                Assert.Equal("utf-8", transport.Charset);
+                Assert.Equal(snapshot, transport.Body);
+                Assert.Equal(snapshot, request.ToString(Formatting.None));
+                Assert.Same(request, owner["facility"]);
+                Assert.True(JToken.DeepEquals(ParseJson(body), result));
+                Assert.Equal(JTokenType.String, result["custom_data"]["updated"].Type);
+                Assert.Equal(9007199254740993L, result["facility_types"][0]["facility_type_id"].Value<long>());
+                Assert.Equal(0.1234567890123456789012345678m, result["future"][0].Value<decimal>());
+            }
+        }
+
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData("facility_alias", null)]
+        [InlineData("address", null)]
+        [InlineData("coordinates", null)]
+        [InlineData("facility_types", null)]
+        [InlineData("facility_alias", "true")]
+        [InlineData("address", "42")]
+        [InlineData("coordinates", "[]")]
+        [InlineData("facility_types", "{}")]
+        public void InvalidCreatePayloadNeverAcquiresTransport(string property, string value)
+        {
+            var request = property == null ? null : MakeUpdate();
+            if (request != null)
+            {
+                if (value == null) request.Remove(property);
+                else request[property] = ParseJson(value);
+            }
+
+            using (var transport = new FacilityTransport("{}"))
+            {
+                Assert.Null(transport.Manager.CreateFacility(request, out var error));
+                Assert.False(error.Status);
+                Assert.Contains("facility_alias", Assert.Single(error.Messages["Error"]));
+                Assert.Equal(0, transport.AcquireCount);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData("{}")]
+        [InlineData("null")]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void PreservesEmptyAndNullCreateResponses(string body)
+        {
+            using (var transport = new FacilityTransport(body))
+            {
+                var result = transport.Manager.CreateFacility(MakeUpdate(), out var error);
+
+                Assert.Null(error);
+                if (body == "{}") Assert.Empty(result);
+                else Assert.Null(result);
+                transport.AssertRequest(HttpMethod.Post, null);
+            }
+        }
+
+        [Theory]
+        [InlineData(406, "{\"message\":\"Fixture failure\"}")]
+        [InlineData(200, "[]")]
+        [InlineData(200, "{broken")]
+        [InlineData(200, "42")]
+        [InlineData(0, "")]
+        public void CreateReturnsExistingTransportAndParsingErrors(int status, string body)
+        {
+            using (var transport = new FacilityTransport(body, status))
+            {
+                Assert.Null(transport.Manager.CreateFacility(MakeUpdate(), out var error));
+                Assert.NotNull(error);
+                Assert.False(error.Status);
+                if (status == 200) Assert.NotEmpty(Assert.Single(error.Messages["Error"]));
+                else if (status == 0)
+                    Assert.Contains("Fixture transport failed", string.Join(" ", error.Messages.Values.SelectMany(messages => messages)));
+                else Assert.Equal(body, Assert.Single(error.Messages["ErrorMessageContent"]));
+                transport.AssertRequest(HttpMethod.Post, null);
+            }
+        }
+
+        [Theory]
         [InlineData(FacilityId)]
         [InlineData(LowerCaseId)]
         public void SendsTheCompleteUpdateAndPreservesTheReturnedObject(string id)
@@ -190,15 +292,17 @@ namespace Route4MeSdkV5UnitTest
         private sealed class FacilityTransport : HttpMessageHandler
         {
             private readonly int status;
+            private readonly string apiKey;
             private readonly HttpResponseMessage response;
             private HttpClient client;
             private Uri uri;
             private HttpMethod method;
             private string authority;
 
-            internal FacilityTransport(string body, int status = 200)
+            internal FacilityTransport(string body, int status = 200, string apiKey = "fixture-key")
             {
                 this.status = status;
+                this.apiKey = apiKey;
                 if (status != 0)
                 {
                     response = new HttpResponseMessage((HttpStatusCode)status)
@@ -208,7 +312,7 @@ namespace Route4MeSdkV5UnitTest
                             : new StringContent(body, Encoding.UTF8, "application/json")
                     };
                 }
-                Manager = new Route4MeManagerV5("fixture-key", Acquire);
+                Manager = new Route4MeManagerV5(apiKey, Acquire);
             }
 
             internal Route4MeManagerV5 Manager { get; }
@@ -216,6 +320,7 @@ namespace Route4MeSdkV5UnitTest
             internal int RequestCount { get; private set; }
             internal string Body { get; private set; }
             internal string ContentType { get; private set; }
+            internal string Charset { get; private set; }
 
             internal void AssertRequest(HttpMethod expectedMethod, string id)
             {
@@ -223,11 +328,16 @@ namespace Route4MeSdkV5UnitTest
                 Assert.Equal(1, RequestCount);
                 Assert.Equal("https://wh.route4me.com", authority);
                 Assert.Equal(expectedMethod, method);
-                Assert.Equal("/modules/api/v5.0/facilities/" + id, uri.AbsolutePath);
+                Assert.Equal("/modules/api/v5.0/facilities" + (id == null ? "" : "/" + id), uri.AbsolutePath);
                 Assert.Empty(uri.Fragment);
                 var query = HttpUtility.ParseQueryString(uri.Query);
-                Assert.Equal(1, query.Count);
-                Assert.Equal("fixture-key", query["api_key"]);
+                if (string.IsNullOrEmpty(apiKey))
+                    Assert.Empty(query.AllKeys);
+                else
+                {
+                    Assert.Single(query.AllKeys);
+                    Assert.Equal(apiKey, Assert.Single(query.GetValues("api_key")));
+                }
             }
 
             private HttpClientHolder Acquire(string requestAuthority)
@@ -244,7 +354,9 @@ namespace Route4MeSdkV5UnitTest
                 RequestCount++;
                 uri = request.RequestUri;
                 method = request.Method;
-                ContentType = request.Content?.Headers.ContentType?.MediaType;
+                var contentType = request.Content?.Headers.ContentType;
+                ContentType = contentType?.MediaType;
+                Charset = contentType?.CharSet;
                 Body = request.Content == null ? null : await request.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (status == 0) throw new HttpRequestException("Fixture transport failed");
                 return response;
