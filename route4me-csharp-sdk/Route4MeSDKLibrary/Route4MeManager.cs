@@ -7,6 +7,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
@@ -5923,14 +5924,14 @@ namespace Route4MeSDK
 
         #endregion
 
-        #region OA System Algorithms and Vendors
+        #region OA System Algorithms, Vendors and Detected Routes
 
         /// <summary>Lists the system algorithms available in Route4Me Operational Assessment.</summary>
         /// <param name="errorString">An empty string on success or an error description on failure.</param>
         /// <returns>The complete JSON response containing the algorithm list, or null when unavailable.</returns>
         public JObject GetOaSystemAlgorithms(out string errorString)
         {
-            return GetOaDirectoryResponse("https://oa.route4me.com/api/v1/algos/", "OA system algorithms", out errorString);
+            return GetOaJsonObject(OaHost + "/api/v1/algos/", "OA system algorithms", out errorString);
         }
 
         /// <summary>Lists vendors in Route4Me Operational Assessment using the manager's API key.</summary>
@@ -5938,15 +5939,67 @@ namespace Route4MeSDK
         /// <returns>The complete JSON object containing the vendor array in data, or null when unavailable.</returns>
         public JObject GetOaVendors(out string errorString)
         {
-            return GetOaDirectoryResponse("https://oa.route4me.com/api/v1/vendors", "OA vendors", out errorString);
+            return GetOaJsonObject(OaHost + "/api/v1/vendors", "OA vendors", out errorString);
         }
 
-        private JObject GetOaDirectoryResponse(string endpoint, string operation, out string errorString)
+        /// <summary>Lists detected routes for an Operational Assessment member within the supplied bounds.</summary>
+        /// <param name="memberId">The member's numeric Route4Me ID.</param>
+        /// <param name="timestampFrom">The start timestamp, including zero when specified.</param>
+        /// <param name="timestampTo">The end timestamp, including zero when specified.</param>
+        /// <param name="errorString">An empty string on success or a credential-free error description.</param>
+        /// <returns>The complete JSON response with detected routes in data, or null when unavailable.</returns>
+        public JObject ListOaDetectedRoutes(BigInteger memberId, BigInteger timestampFrom, BigInteger timestampTo,
+            out string errorString)
         {
-            var request = new LegacyEncodedQueryParameters
+            return ReadOaDetectedRoutes(memberId, null, timestampFrom, timestampTo, out errorString);
+        }
+
+        /// <summary>Gets the detected-route data for a member and an internal route ID.</summary>
+        /// <param name="memberId">The member's numeric Route4Me ID.</param>
+        /// <param name="internalRouteId">The opaque internal route ID, encoded as one path segment.</param>
+        /// <param name="errorString">An empty string on success or a credential-free error description.</param>
+        /// <param name="timestampFrom">The optional start timestamp.</param>
+        /// <param name="timestampTo">The optional end timestamp.</param>
+        /// <returns>The complete JSON response, including the data array, or null when unavailable.</returns>
+        public JObject GetOaDetectedRoute(BigInteger memberId, string internalRouteId, out string errorString,
+            BigInteger? timestampFrom = null, BigInteger? timestampTo = null)
+        {
+            if (string.IsNullOrEmpty(internalRouteId) || internalRouteId == "." || internalRouteId == "..")
             {
-                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
-            };
+                errorString = "An internal route ID other than a dot segment is required.";
+                return null;
+            }
+
+            return ReadOaDetectedRoutes(memberId, internalRouteId, timestampFrom, timestampTo, out errorString);
+        }
+
+        private JObject ReadOaDetectedRoutes(BigInteger memberId, string internalRouteId, BigInteger? timestampFrom,
+            BigInteger? timestampTo, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(_mApiKey))
+            {
+                errorString = "An Operational Assessment API key is required.";
+                return null;
+            }
+
+            var endpoint = OaHost + "/api/v1/audit/members/" + memberId.ToString(CultureInfo.InvariantCulture) +
+                "/detected-routes";
+            if (internalRouteId != null) endpoint += "/" + Uri.EscapeDataString(internalRouteId);
+
+            var request = new LegacyEncodedQueryParameters();
+            if (timestampFrom.HasValue)
+                request.ParametersCollection.Add("timestamp_from", timestampFrom.Value.ToString(CultureInfo.InvariantCulture));
+            if (timestampTo.HasValue)
+                request.ParametersCollection.Add("timestamp_to", timestampTo.Value.ToString(CultureInfo.InvariantCulture));
+
+            return GetOaJsonObject(endpoint, "OA detected routes", out errorString, request);
+        }
+
+        private JObject GetOaJsonObject(string endpoint, string operation, out string errorString,
+            LegacyEncodedQueryParameters request = null)
+        {
+            request = request ?? new LegacyEncodedQueryParameters();
+            request.ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey;
             var json = GetStringResponseFromAPI(request, endpoint, HttpMethodType.Get, out var transportError);
             errorString = string.IsNullOrEmpty(transportError) ? string.Empty : operation + " request failed.";
             if (json == null || errorString.Length != 0) return null;
