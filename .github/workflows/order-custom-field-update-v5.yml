@@ -57,3 +57,15 @@ jobs:
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
           if ($passed.Count -ne 20) { throw 'Expected 20 passing order custom field update cases.' }
+          $expected = @{
+            UpdatesOnlySuppliedFieldsAndRetainsTheCompleteResponse = 3
+            KeepsOmittedFieldsAndExplicitNullsDistinct = 3
+            RejectsInvalidInputBeforeSendingAnyMutation = 7
+            ReturnsSdkErrorsWithoutRetrying = 4
+            ReturnsNullWithoutAnErrorForEmptyOrNullSuccess = 3
+          }
+          foreach ($test in $expected.GetEnumerator()) {
+            $name = "$suite.$($test.Key)"
+            $cases = @($passed | Where-Object { $_.testName -eq $name -or $_.testName.StartsWith("$name(") })
+            if ($cases.Count -ne $test.Value) { throw "Expected $($test.Value) passing cases for $name. Found $($cases.Count)." }
+          }
