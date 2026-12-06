@@ -399,6 +399,45 @@ namespace Route4MeSDK
             return result;
         }
 
+        /// <summary>Gets a route with encoded polyline strings for its path points.</summary>
+        /// <param name="routeId">The route ID.</param>
+        /// <param name="errorString">An empty string on success or an error description on failure.</param>
+        /// <returns>The complete route response, including its encoded path and stop paths, or null when unavailable.</returns>
+        public JObject GetRouteCompressedPathPoints(string routeId, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(routeId))
+            {
+                errorString = "A route ID is required.";
+                return null;
+            }
+
+            var request = new LegacyEncodedQueryParameters
+            {
+                ApiKey = string.IsNullOrEmpty(_mApiKey) ? null : _mApiKey
+            };
+            request.ParametersCollection.Add("route_id", routeId);
+            request.ParametersCollection.Add("route_path_output", "Points");
+            request.ParametersCollection.Add("compress_path_points", "true");
+            var json = GetStringResponseFromAPI(request, R4MEInfrastructureSettings.RouteHost,
+                HttpMethodType.Get, out var transportError);
+            errorString = string.IsNullOrEmpty(transportError) ? string.Empty : "Compressed route path request failed.";
+            if (json == null || errorString.Length != 0) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException)
+            {
+                errorString = "Compressed route path response was not a JSON object.";
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Shift the route date and route time to make them as shown in the web app.
         /// </summary>
