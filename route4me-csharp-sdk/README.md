@@ -388,6 +388,18 @@ if (string.IsNullOrEmpty(streetError) && street?["street_name"] is Newtonsoft.Js
 
 JSON null and empty responses return null. Invalid IDs, request failures and invalid JSON set `streetError`.
 
+### List Rapid Street records
+
+`GetRapidStreets(out error)` returns the complete JSON array from the general Rapid Street listing. To limit the response to one page, pass a positive offset and limit. The page starts at the supplied offset and the SDK sends those values in that order. [Published general request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Geocoding/get_street_addresses_all.sh) and [published page request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Geocoding/get_street_addresses_limit.sh)
+
+```csharp
+var page = route4Me.GetRapidStreets(offset: 5, limit: 10, errorString: out var streetError);
+if (string.IsNullOrEmpty(streetError) && page != null)
+    Console.WriteLine($"Street records returned: {page.Count}");
+```
+
+An empty array stays empty. JSON null and an empty response body return null. Input, request and parsing failures set `streetError`.
+
 ### List Rapid Street records by ZIP code
 
 `GetRapidStreetsByZipcode` retrieves the complete JSON array from `GET https://rapid.route4me.com/street_data/zipcode/{zipCode}/`. Pass the ZIP code as text to preserve leading zeros. The SDK encodes it as one path segment and sends the manager's API key in the query. [Published Rapid Street ZIP request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Geocoding/get_street_addresses_zip_all.sh)
