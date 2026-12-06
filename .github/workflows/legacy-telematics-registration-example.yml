@@ -1,0 +1,83 @@
+name: Offline legacy telematics registration example
+
+on:
+  pull_request:
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKTest/Program.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/TelematicsGateWayAPI/LegacyTelematicsRegistrationExample.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/TelematicsVendorParameters.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/TelematicsRegisterMemberResponse.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/LegacyTelematicsRegistrationTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+      - .github/workflows/legacy-telematics-registration-example.yml
+  push:
+    branches: [master]
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKTest/Program.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Examples/TelematicsGateWayAPI/LegacyTelematicsRegistrationExample.cs
+      - route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/TelematicsVendorParameters.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/TelematicsRegisterMemberResponse.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/LegacyTelematicsRegistrationTests.cs
+      - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+      - .github/workflows/legacy-telematics-registration-example.yml
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-telematics-registration-example:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      EXAMPLE_PROJECT: route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj
+      TEST_PROJECT: route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 3.1.426
+      - name: Build the example runner
+        run: dotnet build $env:EXAMPLE_PROJECT --configuration Release
+      - name: Check eight CLI guards without credentials or requests
+        shell: pwsh
+        env:
+          ROUTE4ME_API_KEY: ''
+          HTTP_PROXY: 'http://127.0.0.1:9'
+          HTTPS_PROXY: 'http://127.0.0.1:9'
+          ALL_PROXY: 'http://127.0.0.1:9'
+          NO_PROXY: ''
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          function Invoke-Guard {
+            param([string[]]$CliArguments, [int]$ExpectedExit, [string]$ExpectedMessage)
+            $output = & dotnet run --project $env:EXAMPLE_PROJECT --configuration Release --no-build -- legacy-telematics-register-member @CliArguments 2>&1 | Out-String
+            if ($LASTEXITCODE -ne $ExpectedExit) { throw 'The registration CLI returned an unexpected guard exit code.' }
+            if (-not $output.Contains($ExpectedMessage)) { throw 'The registration CLI did not return the expected fixed guard message.' }
+          }
+          $usage = 'Usage: legacy-telematics-register-member MEMBER_ID'
+          Invoke-Guard -CliArguments @('--help') -ExpectedExit 0 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @() -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('not-a-member') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('0') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('-1') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('4294967296') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('1', 'extra') -ExpectedExit 2 -ExpectedMessage $usage
+          Invoke-Guard -CliArguments @('1') -ExpectedExit 2 -ExpectedMessage 'Set ROUTE4ME_API_KEY before running the registration example.'
+          exit 0
+      - name: Verify the existing SDK request using offline transport
+        shell: pwsh
+        run: |
+          $suite = 'Route4MeSdkV5UnitTest.LegacyTelematicsRegistrationTests'
+          $results = Join-Path $env:RUNNER_TEMP 'legacy-telematics-registration-example'
+          dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
+          if ($passed.Count -ne 10) { throw 'Expected ten passing legacy telematics registration cases.' }
