@@ -2931,6 +2931,50 @@ namespace Route4MeSDK
 
         #region Routes
 
+        /// <summary>Finds candidate insertion positions without changing routes.</summary>
+        /// <param name="request">The JSON request, including numeric lat and lng and any optional lookup controls.</param>
+        /// <param name="resultResponse">The error response when required coordinates, the request or JSON are invalid.</param>
+        /// <returns>The complete insertion-option array, or null on failure or an empty/null response.</returns>
+        public JArray FindRouteInsertionPositions(JObject request, out ResultResponse resultResponse)
+        {
+            foreach (var coordinate in new[] { "lat", "lng" })
+            {
+                var value = request?[coordinate] as JValue;
+                var number = value?.Value;
+                if (value == null || (value.Type != JTokenType.Integer && value.Type != JTokenType.Float) ||
+                    (number is double doubleValue && (double.IsNaN(doubleValue) || double.IsInfinity(doubleValue))) ||
+                    (number is float floatValue && (float.IsNaN(floatValue) || float.IsInfinity(floatValue))))
+                {
+                    resultResponse = BuildErrorResponse(new ArgumentException(
+                        "The request must contain finite numeric lat and lng values.", nameof(request)));
+                    return null;
+                }
+            }
+
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+            string json;
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.RouteInsertionLookup,
+                    HttpMethodType.Post, content, true, out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JArray>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
         /// <summary>Inserts breaks into existing routes using the supplied break types and thresholds.</summary>
         /// <param name="request">Required route IDs, break definitions and replacement choice.</param>
         /// <param name="resultResponse">The error response when required fields are missing or the request fails.</param>
