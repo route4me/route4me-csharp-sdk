@@ -2456,6 +2456,8 @@ namespace Route4MeSDK
                 request.ParametersCollection.Add("limit", parameters.Limit.Value.ToString(CultureInfo.InvariantCulture));
             if (parameters?.ActivityType != null)
                 request.ParametersCollection.Add("type", parameters.ActivityType);
+            if (parameters?.Hidden != null)
+                request.ParametersCollection.Add("hidden", parameters.Hidden.Value ? "true" : "false");
 
             return ReadOaActivityFeed("/all", request, out errorString);
         }
