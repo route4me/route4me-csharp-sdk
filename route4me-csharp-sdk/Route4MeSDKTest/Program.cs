@@ -12,6 +12,11 @@ namespace Route4MeSDKTest
                 Environment.ExitCode = LegacyTelematicsConnectionsExample.Run();
                 return;
             }
+            if (args.Length == 1 && args[0] == "legacy-telematics-connection")
+            {
+                Environment.ExitCode = LegacyTelematicsConnectionExample.Run();
+                return;
+            }
 
             var examples = new Route4MeExamples();
 
