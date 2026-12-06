@@ -1592,6 +1592,49 @@ namespace Route4MeSDK
 
         #endregion
 
+        #region Order Batch Update by ID
+
+        /// <summary>Applies the same changes to the orders identified by the supplied IDs.</summary>
+        /// <param name="request">A JSON object with a nonempty order_ids array and a data object.</param>
+        /// <param name="resultResponse">The error response when validation, transport or response parsing fails.</param>
+        /// <returns>The complete array of updated orders, or null when unavailable.</returns>
+        public JArray BatchUpdateOrdersByIds(JObject request, out ResultResponse resultResponse)
+        {
+            if (!(request?["order_ids"] is JArray ids) || ids.Count == 0 || !(request["data"] is JObject))
+            {
+                resultResponse = BuildErrorResponse(new ArgumentException(
+                    "A nonempty order_ids array and a data object are required.", nameof(request)));
+                return null;
+            }
+
+            var endpoint = R4MEInfrastructureSettingsV5.MainHost + "/orders-platform/batch-update";
+            var parameters = new GenericParameters();
+            if (!string.IsNullOrEmpty(_mApiKey))
+                parameters.ParametersCollection.Add("api_key", _mApiKey);
+
+            string json;
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+                json = GetJsonObjectFromAPI<string>(parameters, endpoint, HttpMethodType.Post, content, true,
+                    out resultResponse, useParameterApiKey: true);
+            if (json == null) return null;
+
+            try
+            {
+                return JsonConvert.DeserializeObject<JArray>(json, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    FloatParseHandling = FloatParseHandling.Decimal
+                });
+            }
+            catch (JsonException exception)
+            {
+                resultResponse = BuildErrorResponse(exception);
+                return null;
+            }
+        }
+
+        #endregion
+
         #region Order History
 
         /// <summary>Gets the V5 history of an order, preserving the complete response object.</summary>
