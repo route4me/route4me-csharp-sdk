@@ -357,8 +357,14 @@ namespace Route4MeSdkV5UnitTest
                 if (status >= 300 && status < 400) response.Headers.Location = new Uri("https://example.invalid/");
                 if (fixture != null)
                 {
-                    ResponseStream = new ResponseBodyStream(fixture, failure);
-                    response.Content = new ResponseBodyContent(ResponseStream);
+                    // The original POST reader recognizes successful StreamContent responses.
+                    if (allowOriginalTransport)
+                        response.Content = new StreamContent(new MemoryStream(fixture));
+                    else
+                    {
+                        ResponseStream = new ResponseBodyStream(fixture, failure);
+                        response.Content = new ResponseBodyContent(ResponseStream);
+                    }
                 }
                 return response;
             }
