@@ -6,6 +6,9 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/TelematicsVendors.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/TelematicsVendorFeature.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Country.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/TelematicsGatewayConnectionsTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
@@ -16,6 +19,9 @@ on:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/TelematicsVendors.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/TelematicsVendorFeature.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Country.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/TelematicsGatewayConnectionsTests.cs
       - route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj
@@ -42,7 +48,7 @@ jobs:
         run: dotnet restore $env:TEST_PROJECT
       - name: Build the .NET Standard library
         run: dotnet build route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj --no-restore --configuration Release --framework netstandard2.0
-      - name: Run offline gateway connection inventory cases
+      - name: Run offline gateway connection and vendor cases
         shell: pwsh
         run: |
           $suite = 'Route4MeSdkV5UnitTest.TelematicsGatewayConnectionsTests'
@@ -51,7 +57,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 30) { throw 'Expected 30 passing gateway connection inventory cases.' }
+          if ($passed.Count -ne 35) { throw 'Expected 35 passing gateway connection and vendor cases.' }
           $expected = @{
             RetainsCompleteConnectionRows = 2
             EscapesOnlyTheGatewayToken = 3
@@ -62,6 +68,8 @@ jobs:
             TransportAndReadFailuresDoNotExposeCredentials = 4
             ExistingConnectionListsKeepTheirContracts = 3
             ExistingGatewayReadsKeepTheirContracts = 2
+            RetainsComparisonDetailsOnExistingVendorReads = 2
+            PreservesLegacyVendorSearchAndOptionalComparisonFields = 3
           }
           foreach ($method in $expected.Keys) {
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
