@@ -276,6 +276,7 @@
 
         public const string AddressBarcodes = MainHost + "/address-barcodes";
         public const string OrderCustomUserFields = MainHost + "/order-custom-user-fields";
+        public const string OrderCustomFields = MainHost + "/orders/custom-fields";
         public const string OrdersHistory = MainHost + "/orders/history";
         public const string OrdersArchive = MainHost + "/orders/archive";
         public const string OrdersBatchUpdateByFilters = MainHost + "/orders-platform/batch-update/filter";
