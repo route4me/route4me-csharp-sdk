@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Numerics;
@@ -15,6 +16,7 @@ namespace Route4MeSDK
     public sealed partial class Route4MeManager
     {
         private const string OaSessionLoginPath = "/api/v1/user/login";
+        private const string OaSessionLogoutPath = "/api/v1/user/logout";
         private const string OaSessionApiKeysPath = "/api/v1/api_keys";
 
         /// <summary>Authenticates the supplied user with Operational Assessment using a JSON POST.</summary>
@@ -38,6 +40,25 @@ namespace Route4MeSDK
             return CompleteOaSessionRequest(() => SendOaSessionJsonAsync(HttpMethod.Post, OaSessionLoginPath,
                 new JObject { ["email"] = email, ["password"] = password }, null, null, null, "OA login"),
                 "OA login", out errorString);
+        }
+
+        /// <summary>Requests logout for a supplied Operational Assessment cookie session.</summary>
+        /// <param name="sessionCookies">The caller's session cookies scoped to the OA logout URI.</param>
+        /// <param name="errorString">An empty string on success, or a fixed description without credential details.</param>
+        /// <returns>The complete JSON response object, or null when unavailable.</returns>
+        /// <remarks>Inspect the returned status or error. The caller manages the local cookie lifecycle.</remarks>
+        public JObject LogoutOa(CookieContainer sessionCookies, out string errorString)
+        {
+            var endpoint = new Uri(OaHost + OaSessionLogoutPath, UriKind.Absolute);
+            var cookieHeader = sessionCookies?.GetCookieHeader(endpoint);
+            if (string.IsNullOrWhiteSpace(cookieHeader) || cookieHeader.IndexOf('\r') >= 0 || cookieHeader.IndexOf('\n') >= 0)
+            {
+                errorString = "Operational Assessment session cookies are required.";
+                return null;
+            }
+
+            return CompleteOaSessionRequest(() => SendOaSessionJsonAsync(HttpMethod.Get, OaSessionLogoutPath,
+                null, null, null, null, "OA logout", cookieHeader), "OA logout", out errorString);
         }
 
         /// <summary>Lists API keys authorized for the supplied Operational Assessment authentication token.</summary>
@@ -114,7 +135,7 @@ namespace Route4MeSDK
         }
 
         private async Task<Tuple<JObject, string>> SendOaSessionJsonAsync(HttpMethod method, string path,
-            JObject body, string authToken, BigInteger? offset, BigInteger? limit, string operation)
+            JObject body, string authToken, BigInteger? offset, BigInteger? limit, string operation, string cookieHeader = null)
         {
             try
             {
@@ -130,6 +151,7 @@ namespace Route4MeSDK
                 {
                     request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                     if (authToken != null) request.Headers.Add("x-auth-token", authToken);
+                    if (cookieHeader != null) request.Headers.Add("Cookie", cookieHeader);
                     if (body != null)
                     {
                         request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8);
