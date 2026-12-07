@@ -1,6 +1,7 @@
 name: Offline pooled connection lifetime tests
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolder*.cs
