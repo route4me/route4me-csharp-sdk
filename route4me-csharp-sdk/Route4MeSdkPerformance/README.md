@@ -9,6 +9,7 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | `request.route-read` | Legacy route destinations |
 | `request.address-book-page` | V5 address book contacts in one synthetic page |
 | `optimization-request-model` and `optimization-request-json` | Addresses in a route optimization request |
+| `validation.contact-fields-valid` and `validation.contact-fields-mixed` | Contact rows passed through the coordinate and service-time validators |
 | `address-book-query` | Address book query objects built and encoded |
 | `bulk-contact-id-json` | Contact IDs in a V5 bulk request model |
 | `import.csv-addresses` and `import.json-addresses` | Addresses read through the SDK's file import methods |

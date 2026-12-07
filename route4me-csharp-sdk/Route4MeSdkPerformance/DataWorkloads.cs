@@ -72,6 +72,9 @@ internal static class DataWorkloads
                         throw new InvalidOperationException("The bulk contact request changed ID order or duplicates.");
                 });
         }
+
+        foreach (var workload in ValidationWorkloads.Create(size, name))
+            yield return workload;
     }
 
     private static StopInput[] CreateStops(int size)
