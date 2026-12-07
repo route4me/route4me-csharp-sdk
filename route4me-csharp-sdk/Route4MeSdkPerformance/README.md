@@ -12,6 +12,7 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | `address-book-query` | Address book query objects built and encoded |
 | `bulk-contact-id-json` | Contact IDs in a V5 bulk request model |
 | `import.csv-addresses` and `import.json-addresses` | Addresses read through the SDK's file import methods |
+| `pool.shared.serial`, `pool.shared.parallel`, `pool.distinct.serial`, `pool.distinct.parallel` | Connection pool leases acquired and released |
 
 ## Controlled measurement
 
@@ -28,3 +29,5 @@ The steady-state mode accepts sizes 1, 32 and 256 and between 1 and 10,000 itera
 Use multiple fresh processes for first-request and cold-start measurements. First-request samples include execution and response handling once the synthetic transport is set up. Cold-start samples cover the first SDK client construction within the process. Neither sample includes OS process launch. File-import measurements reuse one generated input file per process and reflect warmed filesystem caches and a zero inter-chunk pause.
 
 Peak working set is measured for the whole process, including fixture setup and warmup. It does not establish retained managed memory or bytes copied. The in-memory transport excludes DNS, TLS and provider latency. Record host and runtime settings, sample spread and coverage limits with any result.
+
+The pool workloads use four fixed partitions. Each partition acquires and releases leases from one shared origin or its own distinct loopback origin. Parallel mode includes scheduling overhead for up to four concurrent partitions. Samples cover lease acquisition and release from warm entries, with zero outbound requests.
