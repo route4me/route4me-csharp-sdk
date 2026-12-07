@@ -3023,6 +3023,10 @@ The runnable example is `VerifyDeviceLicense` in `Route4MeSDKTest/Examples/Membe
 
 1. See project Route4MeSDKTest (class Route4MeSDKTest.Examples) for some examples of using Route4MeSDKLibrary
 
+The [hosted offline regression workflow](../.github/workflows/hosted-offline-cohorts.yml) runs the focused offline test selections together whenever SDK or CI files change. Its [manifest](../.github/offline-cohorts.json) records the project, filter and exact case count for each standard selection. The cross-platform, package, CLI and time zone checks run through their focused workflows and verify their own counts.
+
+When a standard test selection or case count changes, a branch maintainer can run **Hosted offline regression cohorts** with **propose** enabled, review the published count artifacts and update the manifest in the same pull request. Push and pull request runs always check the committed counts.
+
 #### Read member capabilities and account settings
 
 The `Route4MeSDKTest` console project includes `GetMemberCapabilities`, `GetAccountProfile`, and `GetAccountPreferredUnit`. Configure the existing `actualApiKey` setting and choose one method in `Route4MeSDKTest/Program.cs`. Keep `executeParams` set to `null` and run the console project from its directory.

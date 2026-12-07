@@ -70,7 +70,9 @@ jobs:
           dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite|FullyQualifiedName~$tokenSuite" --results-directory $results --logger 'trx;LogFileName=results.trx'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
-          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
+          $rows = @($report.TestRun.Results.UnitTestResult)
+          if ($rows.Count -ne 67) { throw 'Expected exactly 67 telematics list and token filter results.' }
+          $passed = @($rows | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
           if ($passed.Count -ne 28) { throw 'Expected 28 passing production telematics list cases.' }
           $expected = @{
             DefaultPaginationSendsOnlyTheManagerApiKey = 2
@@ -86,7 +88,7 @@ jobs:
             $cases = @($passed | Where-Object { $_.testName.StartsWith("$suite.$method") })
             if ($cases.Count -ne $expected[$method]) { throw "Missing passing cases for $suite.$method" }
           }
-          $tokenPassed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$tokenSuite.") })
+          $tokenPassed = @($rows | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$tokenSuite.") })
           if ($tokenPassed.Count -ne 39) { throw 'Expected 39 passing production token filter cases.' }
           $tokenExpected = @{
             TokenValuesAreEncodedOnceWithoutChangingCallerOptions = 3
@@ -107,6 +109,7 @@ jobs:
             $cases = @($tokenPassed | Where-Object { $_.testName.StartsWith("$tokenSuite.$method") })
             if ($cases.Count -ne $tokenExpected[$method]) { throw "Missing passing cases for $tokenSuite.$method" }
           }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "$suite passed $($passed.Count) cases. $tokenSuite passed $($tokenPassed.Count) cases."
       - name: Check seven CLI guards without credentials or requests
         shell: pwsh
         env:

@@ -138,5 +138,15 @@ $outputFile = Join-Path $resultsRoot 'cohorts.json'
 ConvertTo-Json -InputObject @($completed.ToArray()) -Depth 6 | Set-Content -LiteralPath $outputFile
 $summary = "Offline cohort shard $($Shard + 1)/$ShardCount passed $($completed.Count) cohorts and marked $($failed.Count) failed."
 Write-Host $summary
-if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary }
+if ($env:GITHUB_STEP_SUMMARY) {
+    $table = @(
+        $summary
+        ''
+        '| Cohort | Result | Cases |'
+        '| --- | --- | ---: |'
+        foreach ($cohort in $completed) { "| $($cohort.id) | Passed | $($cohort.expected) |" }
+        foreach ($id in $failed) { "| $id | Failed | |" }
+    )
+    Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $table
+}
 if ($failed.Count) { throw ('Failed offline cohorts: ' + ($failed -join ', ')) }

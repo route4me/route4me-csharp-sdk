@@ -15,7 +15,8 @@ $specializedWorkflows = @(
     'legacy-telematics-registration-example.yml',
     'telematics-connections-list.yml',
     'v5-route-read-examples.yml',
-    'public-route-contracts.yml'
+    'public-route-contracts.yml',
+    'fast-file-paths.yml'
 )
 $allowedProject = 'route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj'
 $testTextPattern = '(?i)\bdotnet[ \t]+test\b'

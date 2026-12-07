@@ -99,5 +99,7 @@ jobs:
           dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory $results --logger 'trx;LogFileName=results.trx'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
-          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 31) { throw 'Expected 31 passing legacy telematics connection cases.' }
+          $rows = @($report.TestRun.Results.UnitTestResult)
+          $passed = @($rows | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
+          if ($rows.Count -ne 31 -or $passed.Count -ne 31) { throw 'Expected exactly 31 passing legacy telematics connection cases.' }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "$suite passed $($passed.Count) cases."

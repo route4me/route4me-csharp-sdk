@@ -101,7 +101,9 @@ jobs:
           $methods = @('ConsumerUsesTheExpectedLibraryAsset', 'DefaultHandlerUsesTheAppropriateConnectionLease', 'ClientPreservesTimeoutHeadersAndBaseAddress', 'ClientDisposalReleasesItsHandler', 'HoldersShareTheClientAcrossOverlappingAndLaterAcquisitions', 'DifferentBaseAddressesKeepSeparateClients')
           foreach ($configuration in @('3.1', 'native', 'net48', 'net8.0')) {
             [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/pool-$configuration/results.trx" -Raw
-            $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
+            $rows = @($report.TestRun.Results.UnitTestResult)
+            $passed = @($rows | Where-Object { $_.outcome -eq 'Passed' })
+            if ($rows.Count -ne 16 -or $passed.Count -ne 16) { throw "Expected exactly sixteen passing pooled connection cases on $configuration." }
             if (@($passed | Where-Object { $_.testName.StartsWith("$suite.MobileBrowserAndUnknownPlatformsKeepTheirDefaultHandler") }).Count -ne 10) {
               throw "Missing platform selection regressions on $configuration."
             }
@@ -110,4 +112,5 @@ jobs:
                 throw "Missing passing test $method on $configuration."
               }
             }
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "$suite passed $($passed.Count) cases on $configuration."
           }

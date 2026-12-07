@@ -1,6 +1,12 @@
 name: Hosted offline regression cohorts
 
 on:
+  workflow_dispatch:
+    inputs:
+      propose:
+        description: Collect candidate test counts for a manifest update
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/**'
@@ -16,7 +22,7 @@ permissions:
 
 jobs:
   offline-cohort-shards:
-    name: Offline cohort shard ${{ matrix.shard }}
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.propose && 'Propose offline cohort shard' || 'Offline cohort shard' }} ${{ matrix.shard }}
     runs-on: windows-2022
     timeout-minutes: 25
     strategy:
@@ -44,7 +50,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run and account for the declared offline cohorts
         shell: pwsh
-        run: ./.github/scripts/run-offline-cohorts.ps1 -Shard ${{ matrix.shard }} -ShardCount 8 -Propose
+        env:
+          PROPOSE_COUNTS: ${{ github.event_name == 'workflow_dispatch' && inputs.propose }}
+        run: ./.github/scripts/run-offline-cohorts.ps1 -Shard ${{ matrix.shard }} -ShardCount 8 -Propose:($env:PROPOSE_COUNTS -ceq 'true')
       - name: Publish cohort counts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -63,7 +71,13 @@ jobs:
     uses: ./.github/workflows/telematics-connections-list.yml
   v5-route-examples:
     uses: ./.github/workflows/v5-route-read-examples.yml
-  offline-cohort-proposal:
+  public-route-contracts:
+    uses: ./.github/workflows/public-route-contracts.yml
+  fast-file-paths:
+    uses: ./.github/workflows/fast-file-paths.yml
+  offline-cohorts:
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.propose && 'Proposed offline cohorts' || 'Offline regression cohorts' }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     needs:
       - offline-cohort-shards
@@ -72,5 +86,15 @@ jobs:
       - legacy-telematics-registration
       - telematics-token
       - v5-route-examples
+      - public-route-contracts
+      - fast-file-paths
     steps:
-      - run: echo 'All offline test cohorts and specialized checks passed.'
+      - name: Require every offline check to pass
+        env:
+          HAS_INCOMPLETE_CHECKS: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: |
+          if [ "$HAS_INCOMPLETE_CHECKS" != 'false' ]; then
+            echo 'At least one offline cohort or specialized check did not pass.'
+            exit 1
+          fi
+          echo 'All offline test cohorts and specialized checks passed.'
