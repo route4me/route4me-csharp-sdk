@@ -59,7 +59,10 @@ jobs:
           dotnet test $env:TEST_PROJECT --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite|FullyQualifiedName~$datatableSuite" --results-directory $results --logger 'trx;LogFileName=results.trx'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath (Join-Path $results 'results.trx') -Raw
+          $rows = @($report.TestRun.Results.UnitTestResult)
+          if ($rows.Count -ne 12) { throw 'Expected exactly twelve route read example results.' }
           foreach ($className in @($suite, $datatableSuite)) {
-            $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$className.") })
+            $passed = @($rows | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$className.") })
             if ($passed.Count -ne 6) { throw "Expected six passing cases in $className." }
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "$className passed $($passed.Count) cases."
           }
