@@ -1,0 +1,30 @@
+# C# SDK offline performance harness
+
+This console project consumes the SDK's `netstandard2.0` asset from a .NET 8 process. It uses generated inputs, temporary synthetic import files and in-memory HTTP responses. It requires no API key and makes no service calls.
+
+The hosted offline regression workflow runs `--verify` on Windows and Linux. Verification exercises every size twice and checks response ordering, query fields, import completion and serialization semantics. It does not collect timing or allocation samples.
+
+| Workload | Size counts |
+| --- | --- |
+| `request.route-read` | Legacy route destinations |
+| `request.address-book-page` | V5 address book contacts in one synthetic page |
+| `optimization-request-model` and `optimization-request-json` | Addresses in a route optimization request |
+| `address-book-query` | Address book query objects built and encoded |
+| `bulk-contact-id-json` | Contact IDs in a V5 bulk request model |
+| `import.csv-addresses` and `import.json-addresses` | Addresses read through the SDK's file import methods |
+
+## Controlled measurement
+
+Use a Release build on an authorized benchmark worker. Supply the full source commit of the SDK revision used to build the DLL. Record the machine type, CPU and OS image alongside the output. Run both revisions on the same worker with the same .NET runtime, build modes, input sizes and iteration counts. Alternate the order of the two revisions between fresh processes and retain raw samples.
+
+```text
+dotnet Route4MeSdkPerformance.dll --measure request.route-read 32 100 <commit-sha>
+dotnet Route4MeSdkPerformance.dll --first-request request.route-read 32 <commit-sha>
+dotnet Route4MeSdkPerformance.dll --cold-start <commit-sha>
+```
+
+The steady-state mode accepts sizes 1, 32 and 256 and between 1 and 10,000 iterations per sample. Each process runs four warmup batches and emits 15 raw samples with wall time, process CPU time, managed allocation bytes and GC counts. Divide batch time and allocation bytes by the recorded iteration count for per-operation values. Choose a batch large enough to resolve CPU time, and keep iteration counts identical for compared revisions.
+
+Use multiple fresh processes for first-request and cold-start measurements. First-request samples include execution and response handling once the synthetic transport is set up. Cold-start samples cover the first SDK client construction within the process. Neither sample includes OS process launch. File-import measurements reuse one generated input file per process and reflect warmed filesystem caches and a zero inter-chunk pause.
+
+Peak working set is measured for the whole process, including fixture setup and warmup. It does not establish retained managed memory or bytes copied. The in-memory transport excludes DNS, TLS and provider latency. Record host and runtime settings, sample spread and coverage limits with any result.
