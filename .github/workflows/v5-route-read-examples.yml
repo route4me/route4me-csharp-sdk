@@ -1,6 +1,7 @@
 name: Offline V5 route read examples
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKTest/Program.cs

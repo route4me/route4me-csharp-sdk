@@ -1,6 +1,7 @@
 name: Offline legacy telematics connection mutations
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.LegacyTelematicsConnectionMutations.cs
