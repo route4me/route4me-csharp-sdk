@@ -1,0 +1,2037 @@
+{
+  "version": 1,
+  "cohorts": [
+    {
+      "id": "account-examples-1",
+      "sourceWorkflow": ".github/workflows/account-examples.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AccountExamplesTests",
+      "expected": 5
+    },
+    {
+      "id": "activity-feed-1",
+      "sourceWorkflow": ".github/workflows/activity-feed.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ActivityFeedTests",
+      "expected": 20
+    },
+    {
+      "id": "address-autocomplete-1",
+      "sourceWorkflow": ".github/workflows/address-autocomplete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressAutocompleteTests",
+      "expected": 15
+    },
+    {
+      "id": "address-barcode-examples-1",
+      "sourceWorkflow": ".github/workflows/address-barcode-examples.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBarcodeExamplesTests",
+      "expected": 15
+    },
+    {
+      "id": "address-barcode-longitude-1",
+      "sourceWorkflow": ".github/workflows/address-barcode-longitude.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBarcodeLongitudeTests",
+      "expected": 31
+    },
+    {
+      "id": "address-book-batch-update-1",
+      "sourceWorkflow": ".github/workflows/address-book-batch-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookBatchUpdateTests",
+      "expected": 19
+    },
+    {
+      "id": "address-book-clusters-1",
+      "sourceWorkflow": ".github/workflows/address-book-clusters.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookClusterTests",
+      "expected": 27
+    },
+    {
+      "id": "address-book-contact-update-v5-1",
+      "sourceWorkflow": ".github/workflows/address-book-contact-update-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookContactUpdateV5Tests",
+      "expected": 19
+    },
+    {
+      "id": "address-book-custom-fields-1",
+      "sourceWorkflow": ".github/workflows/address-book-custom-fields.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookCustomFieldsTests",
+      "expected": 3
+    },
+    {
+      "id": "address-book-depots-1",
+      "sourceWorkflow": ".github/workflows/address-book-depots.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookDepotTests",
+      "expected": 8
+    },
+    {
+      "id": "address-book-display-search-1",
+      "sourceWorkflow": ".github/workflows/address-book-display-search.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookDisplaySearchTests",
+      "expected": 24
+    },
+    {
+      "id": "address-book-examples-1",
+      "sourceWorkflow": ".github/workflows/address-book-examples.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookExamplesTests|FullyQualifiedName~Route4MeSdkV5UnitTest.AsyncRequestBoundaryTests.SaveGeocodedAddressesSerializesTheIdentifierAsAJsonString",
+      "expected": 13
+    },
+    {
+      "id": "address-book-export-area-ids-1",
+      "sourceWorkflow": ".github/workflows/address-book-export-area-ids.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookExportAreaIdsTests",
+      "expected": 25
+    },
+    {
+      "id": "address-book-export-areas-1",
+      "sourceWorkflow": ".github/workflows/address-book-export-areas.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookExportAreasTests",
+      "expected": 14
+    },
+    {
+      "id": "address-book-export-filename-1",
+      "sourceWorkflow": ".github/workflows/address-book-export-filename.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookExportFilenameTests|FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookExportIdsTests",
+      "expected": 50
+    },
+    {
+      "id": "address-book-export-ids-1",
+      "sourceWorkflow": ".github/workflows/address-book-export-ids.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookExportIdsTests|FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookSelectedAreaDeleteTests|FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookSelectedAreaUpdateTests|FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 98
+    },
+    {
+      "id": "address-book-groups-1",
+      "sourceWorkflow": ".github/workflows/address-book-groups.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookGroupsTests",
+      "expected": 13
+    },
+    {
+      "id": "address-book-groups-filter-1",
+      "sourceWorkflow": ".github/workflows/address-book-groups-filter.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookGroupFilterTests",
+      "expected": 26
+    },
+    {
+      "id": "address-book-ids-raw-1",
+      "sourceWorkflow": ".github/workflows/address-book-ids-raw.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookIdsRawTests",
+      "expected": 27
+    },
+    {
+      "id": "address-book-job-result-1",
+      "sourceWorkflow": ".github/workflows/address-book-job-result.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookJobResultTests",
+      "expected": 26
+    },
+    {
+      "id": "address-book-job-status-1",
+      "sourceWorkflow": ".github/workflows/address-book-job-status.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookJobStatusTests",
+      "expected": 24
+    },
+    {
+      "id": "address-book-location-list-1",
+      "sourceWorkflow": ".github/workflows/address-book-location-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookLocationListTests",
+      "expected": 10
+    },
+    {
+      "id": "address-book-optional-export-1",
+      "sourceWorkflow": ".github/workflows/address-book-optional-export.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookOptionalExportTests",
+      "expected": 19
+    },
+    {
+      "id": "address-book-pagination-1",
+      "sourceWorkflow": ".github/workflows/address-book-pagination.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookPaginationTests",
+      "expected": 14
+    },
+    {
+      "id": "address-book-pagination-body-1",
+      "sourceWorkflow": ".github/workflows/address-book-pagination-body.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookPaginationBodyTests",
+      "expected": 20
+    },
+    {
+      "id": "address-book-search-body-1",
+      "sourceWorkflow": ".github/workflows/address-book-search-body.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookSearchBodyTests",
+      "expected": 21
+    },
+    {
+      "id": "address-book-selected-area-delete-1",
+      "sourceWorkflow": ".github/workflows/address-book-selected-area-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookSelectedAreaDeleteTests",
+      "expected": 35
+    },
+    {
+      "id": "address-book-selected-area-update-1",
+      "sourceWorkflow": ".github/workflows/address-book-selected-area-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookSelectedAreaUpdateTests|FullyQualifiedName~Route4MeSdkV5UnitTest.AddressBookSelectedAreaDeleteTests",
+      "expected": 67
+    },
+    {
+      "id": "address-note-ownership-1",
+      "sourceWorkflow": ".github/workflows/address-note-ownership.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AddressNoteOwnershipTests",
+      "expected": 20
+    },
+    {
+      "id": "app-license-purchase-1",
+      "sourceWorkflow": ".github/workflows/app-license-purchase.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AppLicensePurchaseTests",
+      "expected": 36
+    },
+    {
+      "id": "apps-depot-simulation-1",
+      "sourceWorkflow": ".github/workflows/apps-depot-simulation.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DepotSimulationTests",
+      "expected": 31
+    },
+    {
+      "id": "archived-orders-1",
+      "sourceWorkflow": ".github/workflows/archived-orders.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ArchivedOrdersTests",
+      "expected": 32
+    },
+    {
+      "id": "asset-route-lookup-1",
+      "sourceWorkflow": ".github/workflows/asset-route-lookup.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AssetRouteLookupTests",
+      "expected": 17
+    },
+    {
+      "id": "async-request-boundaries-1",
+      "sourceWorkflow": ".github/workflows/async-request-boundaries.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AsyncRequestBoundaryTests",
+      "expected": 44
+    },
+    {
+      "id": "auth-history-api-configuration-1",
+      "sourceWorkflow": ".github/workflows/auth-history-api-configuration.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AuthHistoryApiConfigurationTests",
+      "expected": 20
+    },
+    {
+      "id": "automatic-territory-job-create-1",
+      "sourceWorkflow": ".github/workflows/automatic-territory-job-create.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AutomaticTerritoriesJobCreateTests",
+      "expected": 33
+    },
+    {
+      "id": "automatic-territory-job-reads-1",
+      "sourceWorkflow": ".github/workflows/automatic-territory-job-reads.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AutomaticTerritoriesJobReadTests",
+      "expected": 33
+    },
+    {
+      "id": "avoidance-zones-v5-1",
+      "sourceWorkflow": ".github/workflows/avoidance-zones-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.AvoidanceZoneListTests",
+      "expected": 24
+    },
+    {
+      "id": "combined-locations-1",
+      "sourceWorkflow": ".github/workflows/combined-locations.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CombinedLocationsTests",
+      "expected": 22
+    },
+    {
+      "id": "contact-custom-data-1",
+      "sourceWorkflow": ".github/workflows/contact-custom-data.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ContactCustomDataTests",
+      "expected": 16
+    },
+    {
+      "id": "contact-updates-1",
+      "sourceWorkflow": ".github/workflows/contact-updates.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ContactUpdateTests",
+      "expected": 8
+    },
+    {
+      "id": "custom-data-mutations-1",
+      "sourceWorkflow": ".github/workflows/custom-data-mutations.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CustomDataMutationTests",
+      "expected": 40
+    },
+    {
+      "id": "custom-note-type-create-1",
+      "sourceWorkflow": ".github/workflows/custom-note-type-create.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CustomNoteTypeCreateTests",
+      "expected": 25
+    },
+    {
+      "id": "custom-note-types-v5-1",
+      "sourceWorkflow": ".github/workflows/custom-note-types-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CustomNoteTypesV5Tests",
+      "expected": 17
+    },
+    {
+      "id": "custom-route-note-format-1",
+      "sourceWorkflow": ".github/workflows/custom-route-note-format.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CustomRouteNoteFormatTests",
+      "expected": 3
+    },
+    {
+      "id": "customer-delete-1",
+      "sourceWorkflow": ".github/workflows/customer-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CustomerDeleteTests",
+      "expected": 22
+    },
+    {
+      "id": "customer-read-1",
+      "sourceWorkflow": ".github/workflows/customer-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CustomerReadTests",
+      "expected": 16
+    },
+    {
+      "id": "customer-write-1",
+      "sourceWorkflow": ".github/workflows/customer-write.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CustomerWriteTests",
+      "expected": 49
+    },
+    {
+      "id": "customers-list-1",
+      "sourceWorkflow": ".github/workflows/customers-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.CustomerListTests",
+      "expected": 27
+    },
+    {
+      "id": "database-row-formatting-1",
+      "sourceWorkflow": ".github/workflows/database-row-formatting.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DatabaseRowFormattingTests",
+      "expected": 4
+    },
+    {
+      "id": "depot-collections-1",
+      "sourceWorkflow": ".github/workflows/depot-collections.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DepotCollectionReadTests",
+      "expected": 26
+    },
+    {
+      "id": "depot-job-read-1",
+      "sourceWorkflow": ".github/workflows/depot-job-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DepotJobReadTests",
+      "expected": 72
+    },
+    {
+      "id": "depot-mutations-1",
+      "sourceWorkflow": ".github/workflows/depot-mutations.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DepotMutationTests",
+      "expected": 26
+    },
+    {
+      "id": "destination-notes-list-1",
+      "sourceWorkflow": ".github/workflows/destination-notes-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DestinationNotesListTests",
+      "expected": 39
+    },
+    {
+      "id": "device-license-verification-1",
+      "sourceWorkflow": ".github/workflows/device-license-verification.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DeviceLicenseVerificationTests|FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyAccountGeofenceTests|FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 64
+    },
+    {
+      "id": "driver-review-list-1",
+      "sourceWorkflow": ".github/workflows/driver-review-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DriverReviewListTests",
+      "expected": 25
+    },
+    {
+      "id": "driver-review-patch-1",
+      "sourceWorkflow": ".github/workflows/driver-review-patch.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DriverReviewPatchTests",
+      "expected": 37
+    },
+    {
+      "id": "driver-review-settings-member-1",
+      "sourceWorkflow": ".github/workflows/driver-review-settings-member.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DriverReviewSettingsMemberTests",
+      "expected": 15
+    },
+    {
+      "id": "driver-review-settings-tracking-1",
+      "sourceWorkflow": ".github/workflows/driver-review-settings-tracking.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DriverReviewSettingsTrackingTests",
+      "expected": 20
+    },
+    {
+      "id": "driver-review-settings-upload-1",
+      "sourceWorkflow": ".github/workflows/driver-review-settings-upload.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DriverReviewSettingsUploadTests",
+      "expected": 25
+    },
+    {
+      "id": "dynamic-property-copy-1",
+      "sourceWorkflow": ".github/workflows/dynamic-property-copy.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DynamicPropertyCopyTests|FullyQualifiedName=Route4MeSdkV5UnitTest.DictionaryErrorsTests.PreservesInnerExceptionWhenPrimaryMessageIsNull",
+      "expected": 4
+    },
+    {
+      "id": "endpoint-routing-1",
+      "sourceWorkflow": ".github/workflows/endpoint-routing.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.EndpointRoutingTests",
+      "expected": 7
+    },
+    {
+      "id": "facility-read-1",
+      "sourceWorkflow": ".github/workflows/facility-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.FacilityReadTests",
+      "expected": 37
+    },
+    {
+      "id": "facility-types-read-v5-1",
+      "sourceWorkflow": ".github/workflows/facility-types-read-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.FacilityTypesReadTests",
+      "expected": 30
+    },
+    {
+      "id": "facility-write-1",
+      "sourceWorkflow": ".github/workflows/facility-write.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.FacilityWriteTests",
+      "expected": 44
+    },
+    {
+      "id": "grouped-statistics-1",
+      "sourceWorkflow": ".github/workflows/grouped-statistics.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.GroupedStatisticsTests",
+      "expected": 23
+    },
+    {
+      "id": "http-error-bodies-1",
+      "sourceWorkflow": ".github/workflows/http-error-bodies.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.HttpErrorBodyTests",
+      "expected": 12
+    },
+    {
+      "id": "legacy-account-geofence-1",
+      "sourceWorkflow": ".github/workflows/legacy-account-geofence.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyAccountGeofenceTests",
+      "expected": 22
+    },
+    {
+      "id": "legacy-activity-feed-examples-1",
+      "sourceWorkflow": ".github/workflows/legacy-activity-feed-examples.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyActivityFeedExamplesTests",
+      "expected": 6
+    },
+    {
+      "id": "legacy-address-array-update-1",
+      "sourceWorkflow": ".github/workflows/legacy-address-array-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyAddressArrayUpdateTests|FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyAddressDetectionTests",
+      "expected": 121
+    },
+    {
+      "id": "legacy-address-book-group-search-1",
+      "sourceWorkflow": ".github/workflows/legacy-address-book-group-search.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyAddressBookGroupSearchTests",
+      "expected": 18
+    },
+    {
+      "id": "legacy-address-departed-put-1",
+      "sourceWorkflow": ".github/workflows/legacy-address-departed-put.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyAddressDepartedPutTests",
+      "expected": 31
+    },
+    {
+      "id": "legacy-address-detection-1",
+      "sourceWorkflow": ".github/workflows/legacy-address-detection.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyAddressDetectionTests",
+      "expected": 82
+    },
+    {
+      "id": "legacy-address-visit-variants-1",
+      "sourceWorkflow": ".github/workflows/legacy-address-visit-variants.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyAddressVisitVariantTests",
+      "expected": 38
+    },
+    {
+      "id": "legacy-driver-list-1",
+      "sourceWorkflow": ".github/workflows/legacy-driver-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyDriverListTests",
+      "expected": 23
+    },
+    {
+      "id": "legacy-file-preview-1",
+      "sourceWorkflow": ".github/workflows/legacy-file-preview.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyFilePreviewTests",
+      "expected": 25
+    },
+    {
+      "id": "legacy-file-upload-1",
+      "sourceWorkflow": ".github/workflows/legacy-file-upload.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyFileUploadTests|FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 44
+    },
+    {
+      "id": "legacy-gps-post-1",
+      "sourceWorkflow": ".github/workflows/legacy-gps-post.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyGpsPostTests",
+      "expected": 15
+    },
+    {
+      "id": "legacy-member-form-registration-1",
+      "sourceWorkflow": ".github/workflows/legacy-member-form-registration.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyMemberFormRegistrationTests",
+      "expected": 31
+    },
+    {
+      "id": "legacy-member-json-authentication-1",
+      "sourceWorkflow": ".github/workflows/legacy-member-json-authentication.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyMemberJsonAuthenticationTests",
+      "expected": 68
+    },
+    {
+      "id": "legacy-member-update-1",
+      "sourceWorkflow": ".github/workflows/legacy-member-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyMemberUpdateTests",
+      "expected": 61
+    },
+    {
+      "id": "legacy-route-address-1",
+      "sourceWorkflow": ".github/workflows/legacy-route-address.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyRouteAddressTests",
+      "expected": 29
+    },
+    {
+      "id": "legacy-route-address-via-route-1",
+      "sourceWorkflow": ".github/workflows/legacy-route-address-via-route.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyRouteAddressViaRouteTests",
+      "expected": 25
+    },
+    {
+      "id": "legacy-route-compressed-path-1",
+      "sourceWorkflow": ".github/workflows/legacy-route-compressed-path.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyCompressedRoutePathTests",
+      "expected": 19
+    },
+    {
+      "id": "legacy-route-geometry-post-1",
+      "sourceWorkflow": ".github/workflows/legacy-route-geometry-post.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyRouteGeometryPostTests",
+      "expected": 50
+    },
+    {
+      "id": "legacy-route-rename-1",
+      "sourceWorkflow": ".github/workflows/legacy-route-rename.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyRouteRenameTests",
+      "expected": 31
+    },
+    {
+      "id": "legacy-session-expiry-1",
+      "sourceWorkflow": ".github/workflows/legacy-session-expiry.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacySessionExpiryTests",
+      "expected": 33
+    },
+    {
+      "id": "legacy-session-validation-1",
+      "sourceWorkflow": ".github/workflows/legacy-session-validation.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacySessionValidationTests",
+      "expected": 36
+    },
+    {
+      "id": "legacy-team-bulk-1",
+      "sourceWorkflow": ".github/workflows/legacy-team-bulk.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyTeamBulkTests",
+      "expected": 41
+    },
+    {
+      "id": "legacy-vehicle-json-update-1",
+      "sourceWorkflow": ".github/workflows/legacy-vehicle-json-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyVehicleJsonUpdateTests",
+      "expected": 20
+    },
+    {
+      "id": "location-clustering-1",
+      "sourceWorkflow": ".github/workflows/location-clustering.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationClusteringTests",
+      "expected": 22
+    },
+    {
+      "id": "location-export-columns-1",
+      "sourceWorkflow": ".github/workflows/location-export-columns.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationExportColumnsTests",
+      "expected": 22
+    },
+    {
+      "id": "location-export-submission-1",
+      "sourceWorkflow": ".github/workflows/location-export-submission.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationExportSubmissionTests",
+      "expected": 22
+    },
+    {
+      "id": "location-heatmap-1",
+      "sourceWorkflow": ".github/workflows/location-heatmap.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationHeatmapTests",
+      "expected": 26
+    },
+    {
+      "id": "location-territory-counts-1",
+      "sourceWorkflow": ".github/workflows/location-territory-counts.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationTerritoryCountsTests",
+      "expected": 21
+    },
+    {
+      "id": "location-type-creation-1",
+      "sourceWorkflow": ".github/workflows/location-type-creation.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationTypeCreationTests",
+      "expected": 16
+    },
+    {
+      "id": "location-type-delete-1",
+      "sourceWorkflow": ".github/workflows/location-type-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationTypeDeleteTests",
+      "expected": 19
+    },
+    {
+      "id": "location-type-list-1",
+      "sourceWorkflow": ".github/workflows/location-type-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationTypeListTests",
+      "expected": 18
+    },
+    {
+      "id": "location-type-list-options-1",
+      "sourceWorkflow": ".github/workflows/location-type-list-options.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationTypeListOptionsTests",
+      "expected": 19
+    },
+    {
+      "id": "location-type-read-1",
+      "sourceWorkflow": ".github/workflows/location-type-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationTypeReadTests",
+      "expected": 18
+    },
+    {
+      "id": "location-type-update-1",
+      "sourceWorkflow": ".github/workflows/location-type-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LocationTypeUpdateTests",
+      "expected": 31
+    },
+    {
+      "id": "member-configuration-settings-v5-1",
+      "sourceWorkflow": ".github/workflows/member-configuration-settings-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.MemberConfigurationSettingsV5Tests",
+      "expected": 28
+    },
+    {
+      "id": "member-form-nulls-1",
+      "sourceWorkflow": ".github/workflows/member-form-nulls.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.MemberFormNullTests",
+      "expected": 6
+    },
+    {
+      "id": "member-tracking-history-export-1",
+      "sourceWorkflow": ".github/workflows/member-tracking-history-export.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.MemberTrackingHistoryExportTests",
+      "expected": 33
+    },
+    {
+      "id": "member-users-list-1",
+      "sourceWorkflow": ".github/workflows/member-users-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.MemberUsersListTests",
+      "expected": 32
+    },
+    {
+      "id": "member-validation-1",
+      "sourceWorkflow": ".github/workflows/member-validation.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.MemberValidationTests",
+      "expected": 17
+    },
+    {
+      "id": "merge-routes-culture-1",
+      "sourceWorkflow": ".github/workflows/merge-routes-culture.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.MergeRoutesCultureTests",
+      "expected": 6
+    },
+    {
+      "id": "model-contracts-1",
+      "sourceWorkflow": ".github/workflows/model-contracts.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.MissingModelContractsTests",
+      "expected": 12
+    },
+    {
+      "id": "model-default-values-1",
+      "sourceWorkflow": ".github/workflows/model-default-values.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ModelDefaultValueTests",
+      "expected": 12
+    },
+    {
+      "id": "multipart-file-geocoding-1",
+      "sourceWorkflow": ".github/workflows/multipart-file-geocoding.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.MultipartFileGeocodingTests|FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 50
+    },
+    {
+      "id": "note-custom-types-1",
+      "sourceWorkflow": ".github/workflows/note-custom-types.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.NoteCustomTypesTests",
+      "expected": 42
+    },
+    {
+      "id": "null-followups-1",
+      "sourceWorkflow": ".github/workflows/null-followups.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.NullFollowupHandlingTests",
+      "expected": 30
+    },
+    {
+      "id": "null-handling-1",
+      "sourceWorkflow": ".github/workflows/null-handling.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.NullUtilityHandlingTests|FullyQualifiedName~Route4MeSdkV5UnitTest.NullManagerHandlingTests",
+      "expected": 47
+    },
+    {
+      "id": "oa-account-collection-reads-1",
+      "sourceWorkflow": ".github/workflows/oa-account-collection-reads.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaAccountCollectionReadTests",
+      "expected": 30
+    },
+    {
+      "id": "oa-account-creation-1",
+      "sourceWorkflow": ".github/workflows/oa-account-creation.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaAccountCreationTests",
+      "expected": 37
+    },
+    {
+      "id": "oa-account-resource-reads-1",
+      "sourceWorkflow": ".github/workflows/oa-account-resource-reads.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaAccountResourceReadTests",
+      "expected": 26
+    },
+    {
+      "id": "oa-account-resource-updates-1",
+      "sourceWorkflow": ".github/workflows/oa-account-resource-updates.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaAccountResourceUpdateTests",
+      "expected": 39
+    },
+    {
+      "id": "oa-account-role-management-1",
+      "sourceWorkflow": ".github/workflows/oa-account-role-management.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaAccountRoleManagementTests",
+      "expected": 53
+    },
+    {
+      "id": "oa-activity-feed-read-1",
+      "sourceWorkflow": ".github/workflows/oa-activity-feed-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaActivityFeedReadTests",
+      "expected": 22
+    },
+    {
+      "id": "oa-activity-visibility-1",
+      "sourceWorkflow": ".github/workflows/oa-activity-visibility.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaActivityVisibilityTests",
+      "expected": 21
+    },
+    {
+      "id": "oa-activity-visibility-2",
+      "sourceWorkflow": ".github/workflows/oa-activity-visibility.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaDepotReadTests",
+      "expected": 22
+    },
+    {
+      "id": "oa-analysis-downloads-1",
+      "sourceWorkflow": ".github/workflows/oa-analysis-downloads.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaAnalysisDownloadTests",
+      "expected": 20
+    },
+    {
+      "id": "oa-analysis-reads-1",
+      "sourceWorkflow": ".github/workflows/oa-analysis-reads.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaAnalysisReadTests",
+      "expected": 25
+    },
+    {
+      "id": "oa-detected-routes-1",
+      "sourceWorkflow": ".github/workflows/oa-detected-routes.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaDetectedRoutesTests",
+      "expected": 20
+    },
+    {
+      "id": "oa-member-device-reads-1",
+      "sourceWorkflow": ".github/workflows/oa-member-device-reads.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaMemberDeviceReadTests",
+      "expected": 50
+    },
+    {
+      "id": "oa-participant-tables-1",
+      "sourceWorkflow": ".github/workflows/oa-participant-tables.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaParticipantTableTests",
+      "expected": 27
+    },
+    {
+      "id": "oa-report-settings-1",
+      "sourceWorkflow": ".github/workflows/oa-report-settings.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaReportSettingsTests",
+      "expected": 17
+    },
+    {
+      "id": "oa-route-data-proxy-1",
+      "sourceWorkflow": ".github/workflows/oa-route-data-proxy.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaRouteDataProxyTests",
+      "expected": 18
+    },
+    {
+      "id": "oa-session-1",
+      "sourceWorkflow": ".github/workflows/oa-session.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaSessionTests",
+      "expected": 85
+    },
+    {
+      "id": "oa-stop-detection-1",
+      "sourceWorkflow": ".github/workflows/oa-stop-detection.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaStopDetectionTests",
+      "expected": 18
+    },
+    {
+      "id": "oa-system-algorithms-1",
+      "sourceWorkflow": ".github/workflows/oa-system-algorithms.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaSystemAlgorithmsTests",
+      "expected": 19
+    },
+    {
+      "id": "oa-vendors-1",
+      "sourceWorkflow": ".github/workflows/oa-vendors.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OaVendorsTests",
+      "expected": 13
+    },
+    {
+      "id": "optimization-examples-1",
+      "sourceWorkflow": ".github/workflows/optimization-examples.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationExamplesTests",
+      "expected": 4
+    },
+    {
+      "id": "optimization-pagination-1",
+      "sourceWorkflow": ".github/workflows/optimization-pagination.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationPaginationTests",
+      "expected": 10
+    },
+    {
+      "id": "optimization-prediction-1",
+      "sourceWorkflow": ".github/workflows/optimization-prediction.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationPredictionTests",
+      "expected": 12
+    },
+    {
+      "id": "optimization-profile-create-1",
+      "sourceWorkflow": ".github/workflows/optimization-profile-create.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationProfileCreateTests",
+      "expected": 35
+    },
+    {
+      "id": "optimization-profile-delete-1",
+      "sourceWorkflow": ".github/workflows/optimization-profile-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationProfileDeleteTests",
+      "expected": 20
+    },
+    {
+      "id": "optimization-profile-entities-delete-1",
+      "sourceWorkflow": ".github/workflows/optimization-profile-entities-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationProfileEntitiesDeleteTests",
+      "expected": 21
+    },
+    {
+      "id": "optimization-profile-entities-save-1",
+      "sourceWorkflow": ".github/workflows/optimization-profile-entities-save.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationProfileEntitiesSaveTests",
+      "expected": 20
+    },
+    {
+      "id": "optimization-profile-read-1",
+      "sourceWorkflow": ".github/workflows/optimization-profile-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationProfileReadTests",
+      "expected": 20
+    },
+    {
+      "id": "optimization-profile-search-1",
+      "sourceWorkflow": ".github/workflows/optimization-profile-search.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationProfileSearchTests",
+      "expected": 34
+    },
+    {
+      "id": "optimization-profile-update-1",
+      "sourceWorkflow": ".github/workflows/optimization-profile-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationProfileUpdateTests",
+      "expected": 31
+    },
+    {
+      "id": "optimization-profiles-list-1",
+      "sourceWorkflow": ".github/workflows/optimization-profiles-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OptimizationProfilesListTests",
+      "expected": 16
+    },
+    {
+      "id": "order-custom-data-1",
+      "sourceWorkflow": ".github/workflows/order-custom-data.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrderCustomDataTests",
+      "expected": 22
+    },
+    {
+      "id": "order-custom-field-delete-v5-1",
+      "sourceWorkflow": ".github/workflows/order-custom-field-delete-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrderCustomFieldDeleteV5Tests",
+      "expected": 14
+    },
+    {
+      "id": "order-custom-field-update-v5-1",
+      "sourceWorkflow": ".github/workflows/order-custom-field-update-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrderCustomFieldUpdateV5Tests",
+      "expected": 20
+    },
+    {
+      "id": "order-custom-user-fields-v5-1",
+      "sourceWorkflow": ".github/workflows/order-custom-user-fields-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrderCustomUserFieldsV5Tests",
+      "expected": 56
+    },
+    {
+      "id": "order-group-profile-assignment-1",
+      "sourceWorkflow": ".github/workflows/order-group-profile-assignment.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrderGroupTests",
+      "expected": 38
+    },
+    {
+      "id": "order-history-v5-1",
+      "sourceWorkflow": ".github/workflows/order-history-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrderHistoryV5Tests",
+      "expected": 21
+    },
+    {
+      "id": "order-updates-1",
+      "sourceWorkflow": ".github/workflows/order-updates.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrderUpdatesTests",
+      "expected": 23
+    },
+    {
+      "id": "orders-batch-create-1",
+      "sourceWorkflow": ".github/workflows/orders-batch-create.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrdersBatchCreateTests",
+      "expected": 38
+    },
+    {
+      "id": "orders-batch-update-by-id-1",
+      "sourceWorkflow": ".github/workflows/orders-batch-update-by-id.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrdersBatchUpdateByIdsTests",
+      "expected": 23
+    },
+    {
+      "id": "orders-filter-update-1",
+      "sourceWorkflow": ".github/workflows/orders-filter-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrdersFilterUpdateTests",
+      "expected": 55
+    },
+    {
+      "id": "orders-platform-custom-field-delete-1",
+      "sourceWorkflow": ".github/workflows/orders-platform-custom-field-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrdersPlatformCustomFieldDeleteTests",
+      "expected": 39
+    },
+    {
+      "id": "orders-platform-custom-user-fields-list-1",
+      "sourceWorkflow": ".github/workflows/orders-platform-custom-user-fields-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.OrdersPlatformCustomUserFieldsListTests",
+      "expected": 12
+    },
+    {
+      "id": "parallel-processed-counts-1",
+      "sourceWorkflow": ".github/workflows/parallel-processed-counts.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ParallelProcessedCountTests",
+      "expected": 7
+    },
+    {
+      "id": "planned-route-status-1",
+      "sourceWorkflow": ".github/workflows/planned-route-status.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.PlannedRouteStatusTests",
+      "expected": 21
+    },
+    {
+      "id": "pod-workflow-delete-1",
+      "sourceWorkflow": ".github/workflows/pod-workflow-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.PodWorkflowDeleteTests",
+      "expected": 21
+    },
+    {
+      "id": "pod-workflow-list-1",
+      "sourceWorkflow": ".github/workflows/pod-workflow-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.PodWorkflowListTests",
+      "expected": 37
+    },
+    {
+      "id": "pod-workflow-read-1",
+      "sourceWorkflow": ".github/workflows/pod-workflow-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.PodWorkflowReadTests",
+      "expected": 27
+    },
+    {
+      "id": "pod-workflow-write-1",
+      "sourceWorkflow": ".github/workflows/pod-workflow-write.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.PodWorkflowWriteTests",
+      "expected": 58
+    },
+    {
+      "id": "query-serialization-1",
+      "sourceWorkflow": ".github/workflows/query-serialization.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.QuerySerializationTests",
+      "expected": 8
+    },
+    {
+      "id": "raw-device-history-1",
+      "sourceWorkflow": ".github/workflows/raw-device-history.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RawDeviceLocationHistoryTests",
+      "expected": 11
+    },
+    {
+      "id": "recurring-master-route-create-1",
+      "sourceWorkflow": ".github/workflows/recurring-master-route-create.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RecurringMasterRouteCreateTests|FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 34
+    },
+    {
+      "id": "recurring-schedule-definitions-1",
+      "sourceWorkflow": ".github/workflows/recurring-schedule-definitions.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RecurringScheduleDefinitionTests",
+      "expected": 27
+    },
+    {
+      "id": "recurring-schedule-read-1",
+      "sourceWorkflow": ".github/workflows/recurring-schedule-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RecurringScheduleReadTests",
+      "expected": 25
+    },
+    {
+      "id": "recurring-schedule-update-1",
+      "sourceWorkflow": ".github/workflows/recurring-schedule-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RecurringScheduleUpdateTests",
+      "expected": 40
+    },
+    {
+      "id": "response-stream-lifetime-1",
+      "sourceWorkflow": ".github/workflows/response-stream-lifetime.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ResponseStreamLifetimeTests",
+      "expected": 12
+    },
+    {
+      "id": "route-breaks-1",
+      "sourceWorkflow": ".github/workflows/route-breaks.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteBreaksTests",
+      "expected": 34
+    },
+    {
+      "id": "route-configuration-examples-1",
+      "sourceWorkflow": ".github/workflows/route-configuration-examples.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteConfigurationExamplesTests",
+      "expected": 20
+    },
+    {
+      "id": "route-custom-data-bulk-1",
+      "sourceWorkflow": ".github/workflows/route-custom-data-bulk.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteCustomDataBulkTests",
+      "expected": 15
+    },
+    {
+      "id": "route-custom-data-keys-1",
+      "sourceWorkflow": ".github/workflows/route-custom-data-keys.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteCustomDataKeysTests",
+      "expected": 30
+    },
+    {
+      "id": "route-custom-data-write-1",
+      "sourceWorkflow": ".github/workflows/route-custom-data-write.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteCustomDataWriteTests",
+      "expected": 40
+    },
+    {
+      "id": "route-datatable-names-1",
+      "sourceWorkflow": ".github/workflows/route-datatable-names.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDatatableNamingTests",
+      "expected": 6
+    },
+    {
+      "id": "route-destination-label-1",
+      "sourceWorkflow": ".github/workflows/route-destination-label.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDestinationLabelTests",
+      "expected": 15
+    },
+    {
+      "id": "route-destination-lookup-1",
+      "sourceWorkflow": ".github/workflows/route-destination-lookup.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDestinationLookupTests",
+      "expected": 34
+    },
+    {
+      "id": "route-destination-metadata-1",
+      "sourceWorkflow": ".github/workflows/route-destination-metadata.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDestinationMetadataTests",
+      "expected": 10
+    },
+    {
+      "id": "route-destination-visited-1",
+      "sourceWorkflow": ".github/workflows/route-destination-visited.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDestinationVisitedTests",
+      "expected": 54
+    },
+    {
+      "id": "route-destinations-by-order-1",
+      "sourceWorkflow": ".github/workflows/route-destinations-by-order.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDestinationsByOrderTests",
+      "expected": 24
+    },
+    {
+      "id": "route-destinations-delete-1",
+      "sourceWorkflow": ".github/workflows/route-destinations-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDestinationsDeleteTests|FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 34
+    },
+    {
+      "id": "route-destinations-filtered-list-1",
+      "sourceWorkflow": ".github/workflows/route-destinations-filtered-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDestinationsListTests",
+      "expected": 23
+    },
+    {
+      "id": "route-directions-1",
+      "sourceWorkflow": ".github/workflows/route-directions.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDirectionsTests",
+      "expected": 31
+    },
+    {
+      "id": "route-export-1",
+      "sourceWorkflow": ".github/workflows/route-export.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteExportTests",
+      "expected": 22
+    },
+    {
+      "id": "route-fallback-receipt-1",
+      "sourceWorkflow": ".github/workflows/route-fallback-receipt.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteFallbackReceiptTests|FullyQualifiedName~Route4MeSdkV5UnitTest.RouteDatatableNamingTests",
+      "expected": 42
+    },
+    {
+      "id": "route-insertion-lookup-1",
+      "sourceWorkflow": ".github/workflows/route-insertion-lookup.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteInsertionLookupTests|FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 51
+    },
+    {
+      "id": "route-note-create-1",
+      "sourceWorkflow": ".github/workflows/route-note-create.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteNoteCreateTests",
+      "expected": 15
+    },
+    {
+      "id": "route-note-delete-1",
+      "sourceWorkflow": ".github/workflows/route-note-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteNoteDeleteTests",
+      "expected": 23
+    },
+    {
+      "id": "route-note-read-1",
+      "sourceWorkflow": ".github/workflows/route-note-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteNoteReadTests",
+      "expected": 18
+    },
+    {
+      "id": "route-note-update-bulk-1",
+      "sourceWorkflow": ".github/workflows/route-note-update-bulk.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteNoteUpdateBulkTests",
+      "expected": 66
+    },
+    {
+      "id": "route-notes-list-1",
+      "sourceWorkflow": ".github/workflows/route-notes-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteNotesListTests",
+      "expected": 36
+    },
+    {
+      "id": "route-schedule-copies-1",
+      "sourceWorkflow": ".github/workflows/route-schedule-copies.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteScheduleCopiesTests",
+      "expected": 30
+    },
+    {
+      "id": "route-schedule-create-1",
+      "sourceWorkflow": ".github/workflows/route-schedule-create.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteScheduleCreateTests",
+      "expected": 39
+    },
+    {
+      "id": "route-schedule-delete-1",
+      "sourceWorkflow": ".github/workflows/route-schedule-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteScheduleDeleteTests",
+      "expected": 30
+    },
+    {
+      "id": "route-schedule-items-delete-1",
+      "sourceWorkflow": ".github/workflows/route-schedule-items-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteScheduleItemsDeleteTests",
+      "expected": 35
+    },
+    {
+      "id": "route-schedule-preview-1",
+      "sourceWorkflow": ".github/workflows/route-schedule-preview.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteSchedulePreviewTests",
+      "expected": 30
+    },
+    {
+      "id": "route-schedule-read-1",
+      "sourceWorkflow": ".github/workflows/route-schedule-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteScheduleReadTests",
+      "expected": 27
+    },
+    {
+      "id": "route-schedule-replace-1",
+      "sourceWorkflow": ".github/workflows/route-schedule-replace.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteScheduleReplaceTests",
+      "expected": 32
+    },
+    {
+      "id": "route-schedule-update-1",
+      "sourceWorkflow": ".github/workflows/route-schedule-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteScheduleUpdateTests",
+      "expected": 36
+    },
+    {
+      "id": "route-schedules-list-1",
+      "sourceWorkflow": ".github/workflows/route-schedules-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteSchedulesListTests",
+      "expected": 20
+    },
+    {
+      "id": "route-status-1",
+      "sourceWorkflow": ".github/workflows/route-status.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteStatusTests",
+      "expected": 53
+    },
+    {
+      "id": "route-status-history-1",
+      "sourceWorkflow": ".github/workflows/route-status-history.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteStatusHistoryTests|FullyQualifiedName~Route4MeSdkV5UnitTest.RouteStatusTests",
+      "expected": 74
+    },
+    {
+      "id": "route-stop-status-1",
+      "sourceWorkflow": ".github/workflows/route-stop-status.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteStopStatusTests|FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 39
+    },
+    {
+      "id": "route-update-requests-1",
+      "sourceWorkflow": ".github/workflows/route-update-requests.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteUpdateRequestTests",
+      "expected": 5
+    },
+    {
+      "id": "route-user-locations-1",
+      "sourceWorkflow": ".github/workflows/route-user-locations.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RouteUserLocationsTests",
+      "expected": 37
+    },
+    {
+      "id": "routes-filtered-list-1",
+      "sourceWorkflow": ".github/workflows/routes-filtered-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RoutesListTests",
+      "expected": 52
+    },
+    {
+      "id": "scheduled-route-copies-uid-1",
+      "sourceWorkflow": ".github/workflows/scheduled-route-copies-uid.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ScheduledRouteCopiesUidTests",
+      "expected": 30
+    },
+    {
+      "id": "scheduled-route-copy-status-1",
+      "sourceWorkflow": ".github/workflows/scheduled-route-copy-status.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ScheduledRouteCopyStatusTests",
+      "expected": 27
+    },
+    {
+      "id": "single-address-geocoding-1",
+      "sourceWorkflow": ".github/workflows/single-address-geocoding.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.SingleAddressGeocodingTests",
+      "expected": 113
+    },
+    {
+      "id": "team-file-upload-1",
+      "sourceWorkflow": ".github/workflows/team-file-upload.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TeamFileUploadTests",
+      "expected": 20
+    },
+    {
+      "id": "team-member-delete-raw-1",
+      "sourceWorkflow": ".github/workflows/team-member-delete-raw.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TeamMemberDeleteRawTests",
+      "expected": 16
+    },
+    {
+      "id": "team-member-filter-1",
+      "sourceWorkflow": ".github/workflows/team-member-filter.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TeamMemberFilterTests",
+      "expected": 30
+    },
+    {
+      "id": "team-member-raw-1",
+      "sourceWorkflow": ".github/workflows/team-member-raw.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TeamMemberRawTests",
+      "expected": 36
+    },
+    {
+      "id": "team-members-paginated-1",
+      "sourceWorkflow": ".github/workflows/team-members-paginated.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TeamMemberPageTests",
+      "expected": 17
+    },
+    {
+      "id": "team-user-json-patch-1",
+      "sourceWorkflow": ".github/workflows/team-user-json-patch.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TeamUserJsonPatchTests|FullyQualifiedName~Route4MeSdkV5UnitTest.DriverReviewPatchTests",
+      "expected": 103
+    },
+    {
+      "id": "telematics-account-vendors-1",
+      "sourceWorkflow": ".github/workflows/telematics-account-vendors.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsAccountVendorsTests",
+      "expected": 24
+    },
+    {
+      "id": "telematics-endpoint-paths-1",
+      "sourceWorkflow": ".github/workflows/telematics-endpoint-paths.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.PostCancellationLifetimeTests",
+      "expected": 4
+    },
+    {
+      "id": "telematics-endpoint-paths-2",
+      "sourceWorkflow": ".github/workflows/telematics-endpoint-paths.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.DestinationCopyTests",
+      "expected": 2
+    },
+    {
+      "id": "telematics-endpoint-paths-3",
+      "sourceWorkflow": ".github/workflows/telematics-endpoint-paths.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName=Route4MeSdkV5UnitTest.V5.TelematicsEndpointPathsTests.TelematicsEndpointsUseExpectedPath|FullyQualifiedName=Route4MeSdkV5UnitTest.AddressBookSearchColumnsTests.MapsEachFieldFromItsResponseColumn|FullyQualifiedName~Route4MeSdkV5UnitTest.DictionaryErrorsTests|FullyQualifiedName=Route4MeSdkV5UnitTest.RouteVehicleContractTests.AssignedVehicleRoundTripsOnTheWire|FullyQualifiedName~ContactScheduleJsonTests|FullyQualifiedName~Route4MeSdkV5UnitTest.GeocodingRequestTests",
+      "expected": 25
+    },
+    {
+      "id": "telematics-endpoint-paths-4",
+      "sourceWorkflow": ".github/workflows/telematics-endpoint-paths.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.ContactReaderStateTests",
+      "expected": 2
+    },
+    {
+      "id": "telematics-gateway-connections-1",
+      "sourceWorkflow": ".github/workflows/telematics-gateway-connections.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsGatewayConnectionsTests",
+      "expected": 35
+    },
+    {
+      "id": "telematics-gateway-linked-vehicles-1",
+      "sourceWorkflow": ".github/workflows/telematics-gateway-linked-vehicles.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsGatewayConnectionVehiclesTests|FullyQualifiedName~Route4MeSdkV5UnitTest.DepotJobReadTests|FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsGatewayResyncTests|FullyQualifiedName~Route4MeSdkV5UnitTest.LocationExportColumnsTests",
+      "expected": 134
+    },
+    {
+      "id": "telematics-gateway-locations-1",
+      "sourceWorkflow": ".github/workflows/telematics-gateway-locations.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsGatewayLocationTests",
+      "expected": 52
+    },
+    {
+      "id": "telematics-gateway-resync-1",
+      "sourceWorkflow": ".github/workflows/telematics-gateway-resync.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsGatewayResyncTests",
+      "expected": 20
+    },
+    {
+      "id": "telematics-gateway-vehicles-1",
+      "sourceWorkflow": ".github/workflows/telematics-gateway-vehicles.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsGatewayVehiclesTests",
+      "expected": 22
+    },
+    {
+      "id": "telematics-gateway-virtual-vendor-1",
+      "sourceWorkflow": ".github/workflows/telematics-gateway-virtual-vendor.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsGatewayVirtualVendorTests",
+      "expected": 26
+    },
+    {
+      "id": "telematics-vehicle-info-1",
+      "sourceWorkflow": ".github/workflows/telematics-vehicle-info.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsVehicleInfoTests",
+      "expected": 32
+    },
+    {
+      "id": "telematics-vehicle-track-1",
+      "sourceWorkflow": ".github/workflows/telematics-vehicle-track.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TelematicsVehicleTrackTests",
+      "expected": 32
+    },
+    {
+      "id": "temporary-group-cleanup-1",
+      "sourceWorkflow": ".github/workflows/temporary-group-cleanup.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TemporaryGroupCleanupTests",
+      "expected": 17
+    },
+    {
+      "id": "territories-list-v5-1",
+      "sourceWorkflow": ".github/workflows/territories-list-v5.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.TerritoryListV5Tests",
+      "expected": 21
+    },
+    {
+      "id": "uploaded-file-geocoding-1",
+      "sourceWorkflow": ".github/workflows/uploaded-file-geocoding.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.UploadedFileGeocodingTests",
+      "expected": 38
+    },
+    {
+      "id": "v5-request-serialization-1",
+      "sourceWorkflow": ".github/workflows/v5-request-serialization.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.V5RequestSerializationTests",
+      "expected": 4
+    },
+    {
+      "id": "vehicle-assignment-1",
+      "sourceWorkflow": ".github/workflows/vehicle-assignment.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleAssignmentTests",
+      "expected": 33
+    },
+    {
+      "id": "vehicle-batch-activation-1",
+      "sourceWorkflow": ".github/workflows/vehicle-batch-activation.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleActivationTests",
+      "expected": 42
+    },
+    {
+      "id": "vehicle-bulk-lifecycle-1",
+      "sourceWorkflow": ".github/workflows/vehicle-bulk-lifecycle.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleBulkLifecycleTests",
+      "expected": 23
+    },
+    {
+      "id": "vehicle-bulk-update-1",
+      "sourceWorkflow": ".github/workflows/vehicle-bulk-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleBulkUpdateTests",
+      "expected": 20
+    },
+    {
+      "id": "vehicle-capacity-profile-delete-1",
+      "sourceWorkflow": ".github/workflows/vehicle-capacity-profile-delete.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleCapacityProfileDeleteTests",
+      "expected": 22
+    },
+    {
+      "id": "vehicle-capacity-profile-read-1",
+      "sourceWorkflow": ".github/workflows/vehicle-capacity-profile-read.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleCapacityProfileReadTests",
+      "expected": 21
+    },
+    {
+      "id": "vehicle-capacity-profile-update-1",
+      "sourceWorkflow": ".github/workflows/vehicle-capacity-profile-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleCapacityProfileUpdateTests",
+      "expected": 47
+    },
+    {
+      "id": "vehicle-capacity-profiles-list-1",
+      "sourceWorkflow": ".github/workflows/vehicle-capacity-profiles-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleCapacityProfilesListTests",
+      "expected": 31
+    },
+    {
+      "id": "vehicle-deletion-1",
+      "sourceWorkflow": ".github/workflows/vehicle-deletion.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleDeletionTests",
+      "expected": 10
+    },
+    {
+      "id": "vehicle-job-reads-1",
+      "sourceWorkflow": ".github/workflows/vehicle-job-reads.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleJobReadsTests",
+      "expected": 21
+    },
+    {
+      "id": "vehicle-license-plate-response-1",
+      "sourceWorkflow": ".github/workflows/vehicle-license-plate-response.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleLicensePlateResponseTests",
+      "expected": 35
+    },
+    {
+      "id": "vehicle-location-example-1",
+      "sourceWorkflow": ".github/workflows/vehicle-location-example.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleLocationExampleTests",
+      "expected": 6
+    },
+    {
+      "id": "vehicle-location-response-1",
+      "sourceWorkflow": ".github/workflows/vehicle-location-response.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleLocationResponseTests",
+      "expected": 23
+    },
+    {
+      "id": "vehicle-location-search-1",
+      "sourceWorkflow": ".github/workflows/vehicle-location-search.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleLocationSearchTests",
+      "expected": 37
+    },
+    {
+      "id": "vehicle-order-example-1",
+      "sourceWorkflow": ".github/workflows/vehicle-order-example.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleOrderExampleTests",
+      "expected": 8
+    },
+    {
+      "id": "vehicle-pagination-1",
+      "sourceWorkflow": ".github/workflows/vehicle-pagination.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehiclePaginationTests",
+      "expected": 17
+    },
+    {
+      "id": "vehicle-profile-examples-1",
+      "sourceWorkflow": ".github/workflows/vehicle-profile-examples.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleProfileExamplesTests",
+      "expected": 12
+    },
+    {
+      "id": "vehicle-profile-partial-update-1",
+      "sourceWorkflow": ".github/workflows/vehicle-profile-partial-update.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleProfilePartialUpdateTests",
+      "expected": 26
+    },
+    {
+      "id": "vehicle-profiles-unpaginated-1",
+      "sourceWorkflow": ".github/workflows/vehicle-profiles-unpaginated.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleProfilesUnpaginatedTests|FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleProfileExamplesTests",
+      "expected": 46
+    },
+    {
+      "id": "vehicle-state-list-1",
+      "sourceWorkflow": ".github/workflows/vehicle-state-list.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleStateListTests",
+      "expected": 21
+    },
+    {
+      "id": "vehicle-track-by-date-1",
+      "sourceWorkflow": ".github/workflows/vehicle-track-by-date.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.VehicleTrackByDateTests",
+      "expected": 18
+    },
+    {
+      "id": "webinar-registration-1",
+      "sourceWorkflow": ".github/workflows/webinar-registration.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.WebinarRegistrationTests",
+      "expected": 16
+    },
+    {
+      "id": "weekly-schedule-validation-1",
+      "sourceWorkflow": ".github/workflows/weekly-schedule-validation.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.WeeklyScheduleValidationTests",
+      "expected": 17
+    }
+  ]
+}

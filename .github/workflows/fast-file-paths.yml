@@ -1,6 +1,7 @@
 name: Offline cross-platform file path tests
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastFileReading.cs
@@ -51,5 +52,7 @@ jobs:
           dotnet test $env:TEST_PROJECT --no-restore --configuration Release --framework netcoreapp3.1 --filter "FullyQualifiedName~$suite" --results-directory "$env:RUNNER_TEMP/fast-file-paths" --logger "trx;LogFileName=results.trx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/fast-file-paths/results.trx" -Raw
-          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' })
-          if ($passed.Count -ne 3) { throw 'Expected three passing file path cases.' }
+          $rows = @($report.TestRun.Results.UnitTestResult)
+          $passed = @($rows | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
+          if ($rows.Count -ne 3 -or $passed.Count -ne 3) { throw 'Expected exactly three passing file path cases.' }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "$suite passed $($passed.Count) cases on $env:RUNNER_OS."
