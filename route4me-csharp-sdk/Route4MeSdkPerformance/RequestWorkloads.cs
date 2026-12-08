@@ -13,6 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 using Route4MeSDK;
+using Route4MeSDK.DataTypes;
 using Route4MeSDK.QueryTypes.V5;
 using LegacyRouteParameters = Route4MeSDK.QueryTypes.RouteParametersQuery;
 
@@ -28,21 +29,29 @@ internal static class RequestWorkloads
     private const string AddressBookPath = "/modules/api/v5.0/address-book/addresses/index/pagination";
     private const string RouteReadName = "request.route-read";
     private const string AddressBookReadName = "request.address-book-page";
+    private const string RouteResequenceOneName = "request.route-resequence-one";
+    private const string RouteResequenceAllName = "request.route-resequence-all";
 
     internal static IEnumerable<Workload> Create(int size, string? name = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(size);
-        if (name != null && name != RouteReadName && name != AddressBookReadName)
-            yield break;
 
-        var expected = size;
-        foreach (var id in Enumerable.Range(1, size))
-            expected = AppendId(expected, id);
+        if (name is null or RouteReadName or AddressBookReadName)
+        {
+            var expected = size;
+            foreach (var id in Enumerable.Range(1, size))
+                expected = AppendId(expected, id);
 
-        if (name == null || name == RouteReadName)
-            yield return CreateRouteRead(size, expected);
-        if (name == null || name == AddressBookReadName)
-            yield return CreateAddressBookRead(size, expected);
+            if (name is null or RouteReadName)
+                yield return CreateRouteRead(size, expected);
+            if (name is null or AddressBookReadName)
+                yield return CreateAddressBookRead(size, expected);
+        }
+
+        if (size > 0 && (name is null or RouteResequenceOneName))
+            yield return CreateRouteResequence(RouteResequenceOneName, size, editAll: false);
+        if (size > 0 && (name is null or RouteResequenceAllName))
+            yield return CreateRouteResequence(RouteResequenceAllName, size, editAll: true);
     }
 
     private static Workload CreateRouteRead(int size, int expected)
@@ -131,9 +140,120 @@ internal static class RequestWorkloads
         }, expected, () => transport.Verify(expectedQuery), Cleanup: client.Dispose);
     }
 
+    private static Workload CreateRouteResequence(string name, int size, bool editAll)
+    {
+        var before = new Address[size];
+        var after = new Address[size];
+        var expectedLength = editAll ? size : 1;
+        var expectedUpdates = new (int Id, int Sequence)[expectedLength];
+        var updateIndex = 0;
+        for (var id = 1; id <= size; id++)
+        {
+            var label = "Synthetic route stop " + id.ToString(CultureInfo.InvariantCulture);
+            var edited = editAll || id == size;
+            var sequence = edited ? id + size : id;
+            before[id - 1] = CreateRouteStop(id, id, label);
+            after[size - id] = CreateRouteStop(id, sequence, label);
+            if (edited)
+                expectedUpdates[updateIndex++] = (id, sequence);
+        }
+
+        var initial = new DataObjectRoute { RouteId = RouteId, ApprovedForExecution = false };
+        var changed = new DataObjectRoute { RouteId = RouteId, ApprovedForExecution = false };
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            route_id = RouteId,
+            approved_for_execution = false,
+            addresses = after.Select(stop => new
+            {
+                route_destination_id = stop.RouteDestinationId,
+                sequence_no = stop.SequenceNo,
+                address = stop.AddressString,
+                is_depot = stop.IsDepot
+            }).ToArray()
+        });
+        var expectedChecksum = RouteResequenceChecksum(after);
+        var expectedQuery = new Dictionary<string, string[]> { ["route_id"] = new[] { RouteId } };
+        var transport = new FixtureTransport(RouteAuthority, RoutePath, payload, HttpMethod.Put);
+        var (manager, client) = CreateManager<Route4MeManager>(transport, apiKey: null);
+
+        DataObjectRoute Resequence()
+        {
+            initial.Addresses = before;
+            changed.Addresses = after;
+            var previousRequests = transport.RequestCount;
+            transport.RecordExecution();
+            var result = manager.UpdateRoute(changed, initial, out var error);
+            if (transport.RequestCount != previousRequests + 1)
+                throw new InvalidOperationException("The offline route resequence must send one PUT per execution.");
+            if (!string.IsNullOrEmpty(error) || result is null || result.Addresses is null || result.RouteId != RouteId)
+                throw new InvalidOperationException("The offline route resequence returned an unexpected response.");
+            return result;
+        }
+
+        return new Workload(name, "stops", size, () => RouteResequenceChecksum(Resequence().Addresses),
+            expectedChecksum, () =>
+            {
+                transport.Verify(expectedQuery);
+                transport.CaptureNextRequestBody();
+                var result = Resequence();
+                transport.Verify(expectedQuery);
+                var body = transport.CapturedRequestBody
+                    ?? throw new InvalidOperationException("The offline route resequence did not send a request body.");
+                VerifyRouteResequence(body, expectedUpdates, result, after);
+            }, Cleanup: client.Dispose);
+    }
+
+    private static Address CreateRouteStop(int id, int sequence, string label) => new()
+    {
+        RouteDestinationId = id, SequenceNo = sequence, AddressString = label, IsDepot = id == 1
+    };
+
+    private static int RouteResequenceChecksum(Address[] stops)
+    {
+        var checksum = stops.Length;
+        foreach (var stop in stops)
+        {
+            checksum = AppendId(checksum, stop.RouteDestinationId ?? -1);
+            checksum = AppendId(checksum, stop.SequenceNo ?? -1);
+        }
+        return checksum;
+    }
+
+    private static void VerifyRouteResequence(string body, (int Id, int Sequence)[] expectedUpdates,
+        DataObjectRoute result, Address[] expectedStops)
+    {
+        using var document = JsonDocument.Parse(body);
+        var root = document.RootElement;
+        var updates = root.GetProperty("addresses");
+        if (root.EnumerateObject().Count() != 1 || updates.GetArrayLength() != expectedUpdates.Length)
+            throw new InvalidOperationException("The offline route resequence sent unexpected update fields.");
+
+        var index = 0;
+        foreach (var update in updates.EnumerateArray())
+        {
+            var expected = expectedUpdates[index++];
+            if (update.EnumerateObject().Count() != 2 || update.GetProperty("route_destination_id").GetInt32() != expected.Id
+                || update.GetProperty("sequence_no").GetInt32() != expected.Sequence)
+                throw new InvalidOperationException("The offline route resequence changed an update row or its order.");
+        }
+
+        if (result.ApprovedForExecution || result.Addresses.Length != expectedStops.Length)
+            throw new InvalidOperationException("The offline route resequence changed the route approval or stop count.");
+        for (index = 0; index < expectedStops.Length; index++)
+        {
+            var actual = result.Addresses[index];
+            var expected = expectedStops[index];
+            if (actual.RouteDestinationId != expected.RouteDestinationId || actual.SequenceNo != expected.SequenceNo
+                || actual.AddressString != expected.AddressString || actual.IsDepot != expected.IsDepot)
+                throw new InvalidOperationException("The offline route resequence changed a response stop or its order.");
+        }
+    }
+
     private static int AppendId(int checksum, int id) => unchecked(checksum * 31 + id);
 
-    private static (T Manager, HttpClient Client) CreateManager<T>(FixtureTransport transport) where T : class
+    private static (T Manager, HttpClient Client) CreateManager<T>(FixtureTransport transport, string? apiKey = ApiKey)
+        where T : class
     {
         var client = new HttpClient(transport);
         try
@@ -157,7 +277,7 @@ internal static class RequestWorkloads
                 Expression.Throw(Expression.New(exceptionConstructor,
                     Expression.Constant("The SDK requested an unexpected offline authority.")), holder));
             var acquire = Expression.Lambda(factory, bind, authority).Compile();
-            return ((T)managerConstructor.Invoke(new object[] { ApiKey, acquire }), client);
+            return ((T)managerConstructor.Invoke(new object?[] { apiKey, acquire }), client);
         }
         catch
         {
@@ -166,31 +286,59 @@ internal static class RequestWorkloads
         }
     }
 
-    private sealed class FixtureTransport(string authority, string path, byte[] payload) : HttpMessageHandler
+    private sealed class FixtureTransport(string authority, string path, byte[] payload, HttpMethod? method = null)
+        : HttpMessageHandler
     {
+        private readonly HttpMethod expectedMethod = method ?? HttpMethod.Get;
         private int executions;
         private int requests;
         private string? firstQuery;
         private bool changedQuery;
+        private bool captureNextBody;
 
         internal string Authority { get; } = authority;
+        internal int RequestCount => requests;
+        internal string? CapturedRequestBody { get; private set; }
 
         internal void RecordExecution() => executions++;
+
+        internal void CaptureNextRequestBody()
+        {
+            CapturedRequestBody = null;
+            captureNextBody = true;
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (request.RequestUri is not { IsAbsoluteUri: true } uri || request.Method != HttpMethod.Get
+            var hasExpectedContent = expectedMethod == HttpMethod.Put
+                ? request.Content?.Headers.ContentType?.MediaType == "application/json"
+                : request.Content is null;
+            if (request.RequestUri is not { IsAbsoluteUri: true } uri || request.Method != expectedMethod
                 || uri.GetLeftPart(UriPartial.Authority) != Authority || uri.AbsolutePath != path
-                || uri.Fragment.Length != 0 || request.Content != null || request.Headers.Authorization != null)
+                || uri.Fragment.Length != 0 || !hasExpectedContent || request.Headers.Authorization != null)
                 throw new InvalidOperationException("The SDK made an unexpected offline request.");
 
             requests++;
             var query = uri.Query;
             firstQuery ??= query;
             changedQuery |= firstQuery != query;
+            return captureNextBody
+                ? CaptureBodyAndRespond(request.Content!, cancellationToken)
+                : Task.FromResult(CreateResponse());
+        }
+
+        private async Task<HttpResponseMessage> CaptureBodyAndRespond(HttpContent content, CancellationToken cancellationToken)
+        {
+            captureNextBody = false;
+            CapturedRequestBody = await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return CreateResponse();
+        }
+
+        private HttpResponseMessage CreateResponse()
+        {
             var content = new StreamContent(new MemoryStream(payload, writable: false));
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         }
 
         internal void Verify(IReadOnlyDictionary<string, string[]> expectedQuery)
