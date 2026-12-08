@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.RouteTrackingHistory.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GPSParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
@@ -16,6 +17,7 @@ on:
     branches: [master]
     paths:
       - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+      - route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.RouteTrackingHistory.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GPSParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs
       - route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs
