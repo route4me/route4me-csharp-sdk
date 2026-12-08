@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -16,6 +17,9 @@ namespace Route4MeSdkV5UnitTest
 {
     public class RawDeviceLocationHistoryTests
     {
+        private const string TrackingKey = "fixture key +/?&#%26 雪";
+        private const string TrackingRouteId = " route +/&=%26#雪 ";
+
         [Theory]
         [InlineData("xml", "application/xml", "<?xml version=\"1.0\"?>\r\n<history><name>Caf\u00e9 &amp; depot</name></history>\r\n")]
         [InlineData("csv", "text/csv", "name,lat,lng\r\n\"Caf\u00e9, depot\",1.25,-2.5\r\n")]
@@ -159,6 +163,189 @@ namespace Route4MeSdkV5UnitTest
             }
         }
 
+        [Theory]
+        [InlineData("30days", "application/json", " \r\n{ \"data\": [], \"label\": \"Café\" }\n")]
+        [InlineData("7days", "text/plain", "")]
+        [InlineData("CUSTOM", "application/xml", "<?xml version=\"1.0\"?>\r\n<history>雪</history>\r\n")]
+        public void RootHistoryPreservesPresetAndRawTextWithoutPassingDates(string period, string mediaType, string body)
+        {
+            using (var transport = new RecordingTransport(body, mediaType))
+            {
+                var manager = transport.CreateRootTrackingManager(TrackingKey);
+                var result = manager.GetRouteTrackingHistory(TrackingRouteId, period, out var error,
+                    startDate: -2208988800L, endDate: 4294967296L);
+
+                Assert.Equal(body, result);
+                Assert.Equal(string.Empty, error);
+                AssertRouteTrackingRequest(transport, period);
+                Assert.True(transport.ResponseStream.WasDisposed);
+            }
+        }
+
+        [Fact]
+        public void ExactCustomPeriodUsesInvariantInt64Seconds()
+        {
+            var previousCulture = CultureInfo.CurrentCulture;
+            var culture = (CultureInfo)CultureInfo.GetCultureInfo("fr-FR").Clone();
+            culture.NumberFormat.NegativeSign = "~";
+            try
+            {
+                CultureInfo.CurrentCulture = culture;
+                const string body = " name,lat,lng\r\n\"Café\",1.25,-2.5\r\n";
+                using (var transport = new RecordingTransport(body, "text/csv"))
+                {
+                    var manager = transport.CreateRootTrackingManager(TrackingKey);
+                    var result = manager.GetRouteTrackingHistory(TrackingRouteId, "custom", out var error,
+                        startDate: -2208988800L, endDate: 4294967296L);
+
+                    Assert.Equal(body, result);
+                    Assert.Equal(string.Empty, error);
+                    AssertRouteTrackingRequest(transport, "custom", "-2208988800", "4294967296");
+                    Assert.True(transport.ResponseStream.WasDisposed);
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+            }
+        }
+
+        [Theory]
+        [InlineData(null, "today", "A route ID is required.")]
+        [InlineData("", "today", "A route ID is required.")]
+        [InlineData(" \t", "today", "A route ID is required.")]
+        [InlineData(TrackingRouteId, null, "A tracking time period is required.")]
+        [InlineData(TrackingRouteId, "", "A tracking time period is required.")]
+        [InlineData(TrackingRouteId, " \r\n", "A tracking time period is required.")]
+        public void RootHistoryRequiresNonblankRouteAndPeriod(string routeId, string period, string expectedError)
+        {
+            using (var transport = new RecordingTransport(string.Empty, "text/plain"))
+            {
+                var manager = transport.CreateRootTrackingManager(TrackingKey);
+
+                Assert.Null(manager.GetRouteTrackingHistory(routeId, period, out var error));
+                Assert.Equal(expectedError, error);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData(null, 1L)]
+        [InlineData(0L, null)]
+        public void ExactCustomPeriodRequiresBothDates(long? startDate, long? endDate)
+        {
+            using (var transport = new RecordingTransport(string.Empty, "text/plain"))
+            {
+                var manager = transport.CreateRootTrackingManager(TrackingKey);
+
+                Assert.Null(manager.GetRouteTrackingHistory(TrackingRouteId, "custom", out var error,
+                    startDate, endDate));
+                Assert.Equal("A custom tracking period requires a start date and an end date.", error);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        public void RootHistoryRequiresAnApiKey(string key)
+        {
+            using (var transport = new RecordingTransport(string.Empty, "text/plain"))
+            {
+                var manager = transport.CreateRootTrackingManager(key);
+
+                Assert.Null(manager.GetRouteTrackingHistory(TrackingRouteId, "today", out var error));
+                Assert.Equal("A Route4Me API key is required.", error);
+                Assert.Equal(0, transport.RequestCount);
+            }
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.Redirect)]
+        [InlineData(HttpStatusCode.BadRequest)]
+        [InlineData(HttpStatusCode.ServiceUnavailable)]
+        public void RootHistoryReportsFixedHttpErrorsWithoutRepeatingRequests(HttpStatusCode status)
+        {
+            using (var transport = new RecordingTransport("private fixture " + TrackingKey, "text/plain", status))
+            {
+                var manager = transport.CreateRootTrackingManager(TrackingKey);
+
+                Assert.Null(manager.GetRouteTrackingHistory(TrackingRouteId, "today", out var error));
+                Assert.Equal("Route tracking history request failed (HTTP " +
+                    ((int)status).ToString(CultureInfo.InvariantCulture) + ").", error);
+                AssertRouteTrackingRequest(transport, "today");
+                Assert.True(transport.ResponseStream.WasDisposed);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, "Route tracking history request failed.")]
+        [InlineData(true, "Route tracking history request was canceled or timed out.")]
+        public void RootHistorySanitizesTransportAndCancellationErrors(bool canceled, string expectedError)
+        {
+            Exception failure = canceled ? (Exception)new OperationCanceledException(TrackingKey) :
+                new HttpRequestException(TrackingKey);
+            using (var transport = new RecordingTransport(string.Empty, "text/plain", requestFailure: failure))
+            {
+                var manager = transport.CreateRootTrackingManager(TrackingKey);
+
+                Assert.Null(manager.GetRouteTrackingHistory(TrackingRouteId, "today", out var error));
+                Assert.Equal(expectedError, error);
+                AssertRouteTrackingRequest(transport, "today");
+            }
+        }
+
+        [Fact]
+        public void RootAndDeviceTrackingHistoryKeepTheirDistinctPathsOnOneManager()
+        {
+            using (var root = new RecordingTransport("root history", "text/plain"))
+            using (var device = new RecordingTransport("device history", "text/plain"))
+            {
+                const string sharedKey = "fixture-key";
+                var manager = root.CreateRootTrackingManager(sharedKey, device.Acquire);
+
+                Assert.Equal("root history", manager.GetRouteTrackingHistory(TrackingRouteId, "today", out var rootError));
+                Assert.Equal(string.Empty, rootError);
+                Assert.Equal(0, device.RequestCount);
+                AssertRouteTrackingRequest(root, "today", key: sharedKey);
+
+                var parameters = new GPSParameters { RouteId = TrackingRouteId, Format = "txt" };
+                Assert.Equal("device history", manager.GetDeviceLocationHistoryRaw(parameters, out var deviceError));
+                Assert.Equal(string.Empty, deviceError);
+                AssertHistoryRequest(device);
+                Assert.Equal("txt", HttpUtility.ParseQueryString(device.Uri.Query)["format"]);
+                Assert.Equal(1, root.RequestCount);
+            }
+        }
+
+        private static void AssertRouteTrackingRequest(RecordingTransport transport, string period,
+            string startDate = null, string endDate = null, string key = TrackingKey)
+        {
+            Assert.Equal(1, transport.RequestCount);
+            Assert.Equal("https://api.route4me.com", transport.Uri.GetLeftPart(UriPartial.Authority));
+            Assert.Equal("/get_device_location.php", transport.Uri.AbsolutePath);
+            Assert.Equal(HttpMethod.Get, transport.Method);
+            Assert.Empty(transport.Uri.Fragment);
+            Assert.False(transport.HasRequestBody);
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query);
+            Assert.Equal(startDate == null ? 3 : 5, query.Count);
+            Assert.Equal(key, Assert.Single(query.GetValues("api_key")));
+            Assert.Equal(TrackingRouteId, Assert.Single(query.GetValues("route_id")));
+            Assert.Equal(period, Assert.Single(query.GetValues("time_period")));
+            if (startDate == null)
+            {
+                Assert.Null(query["start_date"]);
+                Assert.Null(query["end_date"]);
+            }
+            else
+            {
+                Assert.Equal(startDate, Assert.Single(query.GetValues("start_date")));
+                Assert.Equal(endDate, Assert.Single(query.GetValues("end_date")));
+            }
+        }
+
         private static void AssertHistoryRequest(RecordingTransport transport)
         {
             Assert.Equal(1, transport.RequestCount);
@@ -186,16 +373,17 @@ namespace Route4MeSdkV5UnitTest
         {
             private readonly string contentType;
             private readonly HttpStatusCode status;
-            private readonly bool failRequest;
+            private readonly Exception requestFailure;
             private HttpClient client;
             private HttpResponseMessage response;
 
             public RecordingTransport(string body, string contentType,
-                HttpStatusCode status = HttpStatusCode.OK, bool failRequest = false)
+                HttpStatusCode status = HttpStatusCode.OK, bool failRequest = false, Exception requestFailure = null)
             {
                 this.contentType = contentType;
                 this.status = status;
-                this.failRequest = failRequest;
+                this.requestFailure = requestFailure ??
+                    (failRequest ? new HttpRequestException("Fixture connection failure") : null);
                 ResponseStream = new TrackingStream(body);
             }
 
@@ -205,6 +393,13 @@ namespace Route4MeSdkV5UnitTest
             public Uri Uri { get; private set; }
             public HttpMethod Method { get; private set; }
             public bool HasRequestBody { get; private set; }
+
+            public Route4MeManager CreateRootTrackingManager(string key, Func<string, HttpClientHolder> acquire = null)
+            {
+                client = new HttpClient(this, false);
+                return new Route4MeManager(acquire ?? (_ => throw new InvalidOperationException("Unexpected holder acquisition.")),
+                    client, key);
+            }
 
             public HttpClientHolder Acquire(string authority)
             {
@@ -220,12 +415,14 @@ namespace Route4MeSdkV5UnitTest
                 Uri = request.RequestUri;
                 Method = request.Method;
                 HasRequestBody = request.Content != null;
-                if (failRequest)
-                    return Task.FromException<HttpResponseMessage>(new HttpRequestException("Fixture connection failure"));
+                if (requestFailure != null)
+                    return Task.FromException<HttpResponseMessage>(requestFailure);
 
                 var content = new StreamContent(ResponseStream);
                 content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
                 response = new HttpResponseMessage(status) { Content = content };
+                if (status == HttpStatusCode.Redirect)
+                    response.Headers.Location = new Uri("https://redirect.invalid/not-followed");
                 return Task.FromResult(response);
             }
 
