@@ -9,6 +9,7 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | `request.route-read` | Legacy route destinations |
 | `request.route-read-wide-retained` | Legacy route stops with a 4 KiB alias each. After the first read, the preceding decoded route stays live during the next read. Verification checks result ownership. |
 | `request.route-resequence-one` and `request.route-resequence-all` | Legacy route stops, with one edited stop or every stop edited |
+| `route.duplicate-id-precedence` | Stops per input route. Size 1 is a null-ID control. At sizes 32 and 256, half the stops repeat earlier IDs, including one null ID. This comparison issues no requests and runs in `--measure` and `--verify`. |
 | `request.address-book-page` | V5 address book contacts in one synthetic page |
 | `pagination.address-book-pages` | Consecutive V5 address book pages requested by the caller, with one distinct contact per page. Available in `--measure` and `--verify`. |
 | `optimization-request-model` and `optimization-request-json` | Addresses in a route optimization request |

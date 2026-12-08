@@ -33,6 +33,8 @@ internal static class RequestWorkloads
     private const string AddressBookPageSequenceName = "pagination.address-book-pages";
     private const string RouteResequenceOneName = "request.route-resequence-one";
     private const string RouteResequenceAllName = "request.route-resequence-all";
+    private const string RouteDuplicatePrecedenceName = "route.duplicate-id-precedence";
+    private const string RetainedStopAlias = "Synthetic retained stop";
 
     internal static IEnumerable<Workload> Create(int size, string? name = null)
     {
@@ -62,6 +64,12 @@ internal static class RequestWorkloads
     {
         if (size > 0 && (name is null or AddressBookPageSequenceName))
             yield return CreateAddressBookPageSequence(size);
+    }
+
+    internal static IEnumerable<Workload> CreateRouteComparisons(int size, string? name = null)
+    {
+        if (size > 0 && (name is null or RouteDuplicatePrecedenceName))
+            yield return CreateRouteDuplicatePrecedence(size);
     }
 
     private static Workload CreateRouteRead(int size, int expected)
@@ -348,7 +356,7 @@ internal static class RequestWorkloads
                 is_depot = stop.IsDepot
             }).ToArray()
         });
-        var expectedChecksum = RouteResequenceChecksum(after);
+        var expectedChecksum = RouteStopChecksum(after);
         var expectedQuery = new Dictionary<string, string[]> { ["route_id"] = new[] { RouteId } };
         var transport = new FixtureTransport(RouteAuthority, RoutePath, payload, HttpMethod.Put);
         var (manager, client) = CreateManager<Route4MeManager>(transport, RouteAuthority, apiKey: null);
@@ -367,7 +375,7 @@ internal static class RequestWorkloads
             return result;
         }
 
-        return new Workload(name, "stops", size, () => RouteResequenceChecksum(Resequence().Addresses),
+        return new Workload(name, "stops", size, () => RouteStopChecksum(Resequence().Addresses),
             expectedChecksum, () =>
             {
                 transport.Verify(expectedQuery);
@@ -380,12 +388,76 @@ internal static class RequestWorkloads
             }, Cleanup: client.Dispose);
     }
 
-    private static Address CreateRouteStop(int id, int sequence, string label) => new()
+    private static Workload CreateRouteDuplicatePrecedence(int size)
+    {
+        var uniqueCount = (size + 1) / 2;
+        var before = new Address[size];
+        var after = new Address[size];
+        for (var index = 0; index < uniqueCount; index++)
+        {
+            int? id = index == 0 ? null : index;
+            var label = "Synthetic route stop " + (index + 1).ToString(CultureInfo.InvariantCulture);
+            before[index] = CreateRouteStop(id, index + 1, label);
+            after[index] = CreateRouteStop(id, index + 1, label);
+            before[index].Alias = RetainedStopAlias;
+            after[index].Alias = RetainedStopAlias;
+        }
+        for (var index = uniqueCount; index < size; index++)
+        {
+            var first = before[size - index - 1];
+            before[index] = CreateRouteStop(first.RouteDestinationId, size + index + 1, first.AddressString);
+            after[index] = CreateRouteStop(first.RouteDestinationId, size + index + 2, first.AddressString);
+            before[index].Alias = "Ignored initial duplicate";
+            after[index].Alias = "Ignored changed duplicate";
+        }
+
+        var initial = new DataObjectRoute { RouteId = RouteId };
+        var changed = new DataObjectRoute { RouteId = RouteId };
+        var attemptedAcquisitions = 0;
+        var transport = new FixtureTransport(RouteAuthority, RoutePath, Array.Empty<byte>());
+        var (manager, client) = CreateManager<Route4MeManager>(transport, RouteAuthority, apiKey: null, beforeAcquire: () =>
+        {
+            attemptedAcquisitions++;
+            throw new InvalidOperationException("Route duplicate comparison must not acquire a transport.");
+        });
+        var expectedChecksum = RouteStopChecksum(before[..uniqueCount]);
+
+        return new Workload(RouteDuplicatePrecedenceName, "input stops", size, () =>
+        {
+            initial.Addresses = before;
+            changed.Addresses = after;
+            var result = manager.UpdateRoute(changed, initial, out var error);
+            if (attemptedAcquisitions != 0 || !ReferenceEquals(result, initial) || !string.IsNullOrEmpty(error))
+                throw new InvalidOperationException("The offline route comparison did not return the initial route without requests.");
+            return RouteStopChecksum(initial.Addresses);
+        }, expectedChecksum, () =>
+        {
+            VerifyRetainedRouteStops(initial.Addresses, before, uniqueCount);
+            VerifyRetainedRouteStops(changed.Addresses, after, uniqueCount);
+        }, Cleanup: client.Dispose);
+    }
+
+    private static void VerifyRetainedRouteStops(Address[] actual, Address[] input, int uniqueCount)
+    {
+        if (actual.Length != uniqueCount)
+            throw new InvalidOperationException("The offline route comparison retained an unexpected number of stops.");
+        for (var index = 0; index < uniqueCount; index++)
+        {
+            var stop = actual[index];
+            int? expectedId = index == 0 ? null : index;
+            var expectedLabel = "Synthetic route stop " + (index + 1).ToString(CultureInfo.InvariantCulture);
+            if (!ReferenceEquals(stop, input[index]) || stop.RouteDestinationId != expectedId
+                || stop.SequenceNo != index + 1 || stop.Alias != RetainedStopAlias || stop.AddressString != expectedLabel)
+                throw new InvalidOperationException("The offline route comparison changed a first stop or its order.");
+        }
+    }
+
+    private static Address CreateRouteStop(int? id, int sequence, string label) => new()
     {
         RouteDestinationId = id, SequenceNo = sequence, AddressString = label, IsDepot = id == 1
     };
 
-    private static int RouteResequenceChecksum(Address[] stops)
+    private static int RouteStopChecksum(Address[] stops)
     {
         var checksum = stops.Length;
         foreach (var stop in stops)
@@ -429,7 +501,7 @@ internal static class RequestWorkloads
     private static int AppendId(int checksum, int id) => unchecked(checksum * 31 + id);
 
     private static (T Manager, HttpClient Client) CreateManager<T>(HttpMessageHandler transport, string authority,
-        string? apiKey = ApiKey)
+        string? apiKey = ApiKey, Action? beforeAcquire = null)
         where T : class
     {
         var client = new HttpClient(transport);
@@ -448,11 +520,13 @@ internal static class RequestWorkloads
                 ?? throw new InvalidOperationException("The SDK's offline transport holder is unavailable.");
             var exceptionConstructor = typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!;
             var requestedAuthority = Expression.Parameter(typeof(string), "authority");
-            var bind = Expression.Condition(
+            Expression bind = Expression.Condition(
                 Expression.Equal(requestedAuthority, Expression.Constant(authority)),
                 Expression.New(holderConstructor, Expression.Constant(client), Expression.Constant("offline-baseline.invalid")),
                 Expression.Throw(Expression.New(exceptionConstructor,
                     Expression.Constant("The SDK requested an unexpected offline authority.")), holder));
+            if (beforeAcquire != null)
+                bind = Expression.Block(Expression.Invoke(Expression.Constant(beforeAcquire)), bind);
             var acquire = Expression.Lambda(factory, bind, requestedAuthority).Compile();
             return ((T)managerConstructor.Invoke(new object?[] { apiKey, acquire }), client);
         }
