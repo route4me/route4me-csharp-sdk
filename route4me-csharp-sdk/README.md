@@ -2897,6 +2897,18 @@ if (string.IsNullOrEmpty(routesError) && depot?["routes"] is Newtonsoft.Json.Lin
 
 An empty collection stays empty. JSON null or an empty response body returns null. An error string is empty on success.
 
+### Create a depot territory
+
+`CreateDepotTerritory` sends one multipart POST to `/depot.php/territory/api/v1.0/territory/` on `route4me.com`, using the manager's API key in the query. Pass the `vendors` text supplied by your integration. The published command sends `vendors` alone, and its field list also names `stores` as required. Pass `stores` when your integration supplies it. The SDK preserves both field values as provided and omits `stores` when it is null. [Published territory creation request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Depot%20API/territory_create.bat)
+
+```csharp
+var receipt = route4Me.CreateDepotTerritory(vendors, out var error, stores: stores);
+if (receipt != null)
+    Console.WriteLine($"Depot territory request returned HTTP {(int)receipt.StatusCode}.");
+```
+
+On an HTTP success, `DepotMutationResponse` contains the actual status, response headers and original body bytes. The service validates the field values. A failed request returns null with an error message.
+
 ### Insert breaks into a test route
 
 `Route4MeManagerV5.InsertRouteBreaks` sends the required route IDs, break definitions and replacement choice to `POST /modules/api/v5.0/route-breaks`. This changes existing routes; use an API key and route belonging to a test account. The following example inserts a 900-second break after seven locations and retains existing breaks:
