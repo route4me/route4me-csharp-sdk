@@ -28,6 +28,7 @@ internal static class RequestWorkloads
     private const string AddressBookAuthority = "https://wh.route4me.com";
     private const string AddressBookPath = "/modules/api/v5.0/address-book/addresses/index/pagination";
     private const string RouteReadName = "request.route-read";
+    private const string WideRouteReadName = "request.route-read-wide-retained";
     private const string AddressBookReadName = "request.address-book-page";
     private const string RouteResequenceOneName = "request.route-resequence-one";
     private const string RouteResequenceAllName = "request.route-resequence-all";
@@ -36,7 +37,7 @@ internal static class RequestWorkloads
     {
         ArgumentOutOfRangeException.ThrowIfNegative(size);
 
-        if (name is null or RouteReadName or AddressBookReadName)
+        if (name is null or RouteReadName or WideRouteReadName or AddressBookReadName)
         {
             var expected = size;
             foreach (var id in Enumerable.Range(1, size))
@@ -44,6 +45,8 @@ internal static class RequestWorkloads
 
             if (name is null or RouteReadName)
                 yield return CreateRouteRead(size, expected);
+            if (size > 0 && (name is null or WideRouteReadName))
+                yield return CreateWideRouteRead(size, expected);
             if (name is null or AddressBookReadName)
                 yield return CreateAddressBookRead(size, expected);
         }
@@ -91,6 +94,98 @@ internal static class RequestWorkloads
                 checksum = AppendId(checksum, stop.RouteDestinationId ?? -1);
             return checksum;
         }, expected, () => transport.Verify(expectedQuery), Cleanup: client.Dispose);
+    }
+
+    private static Workload CreateWideRouteRead(int size, int expected)
+    {
+        const int aliasLength = 4096;
+        const string callerAlias = "Caller-owned alias";
+        var aliases = Enumerable.Range(1, size).Select(id =>
+        {
+            var prefix = "Synthetic alias " + id.ToString(CultureInfo.InvariantCulture) + " ";
+            return prefix.PadRight(aliasLength, (char)('a' + id % 26));
+        }).ToArray();
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            route_id = RouteId,
+            parameters = new { route_name = "Synthetic route", route_date = 1728000000, route_time = 28800 },
+            addresses = aliases.Select((alias, index) => new
+            {
+                route_destination_id = index + 1,
+                sequence_no = index + 1,
+                address = "Synthetic route stop " + (index + 1).ToString(CultureInfo.InvariantCulture),
+                alias,
+                lat = 40.25,
+                lng = -74.5
+            }).ToArray()
+        });
+        var parameters = new LegacyRouteParameters { RouteId = RouteId, ShiftByTimeZone = false };
+        var expectedQuery = new Dictionary<string, string[]>
+        {
+            ["api_key"] = new[] { ApiKey },
+            ["route_id"] = new[] { RouteId }
+        };
+        var transport = new FixtureTransport(RouteAuthority, RoutePath, payload);
+        var (manager, client) = CreateManager<Route4MeManager>(transport);
+        DataObjectRoute? previous = null;
+
+        DataObjectRoute Read()
+        {
+            transport.RecordExecution();
+            var result = manager.GetRoute(parameters, out var error);
+            if (!string.IsNullOrEmpty(error) || result is null || result.Addresses is null || result.RouteId != RouteId)
+                throw new InvalidOperationException("The offline wide route read returned an unexpected response.");
+            return result;
+        }
+
+        int Execute()
+        {
+            // The previous decoded route stays reachable while the next one is read.
+            previous = Read();
+            var stops = previous.Addresses;
+            var checksum = stops.Length;
+            foreach (var stop in stops)
+                checksum = AppendId(checksum, stop.RouteDestinationId ?? -1);
+            return checksum;
+        }
+
+        void Verify()
+        {
+            var earlier = previous ?? throw new InvalidOperationException("The offline wide route result is missing.");
+            var earlierStops = earlier.Addresses;
+            if (earlierStops.Length != size || earlierStops[0].Alias != aliases[0])
+                throw new InvalidOperationException("The offline wide route changed the first stop or its alias.");
+
+            var callerStop = earlierStops[0];
+            callerStop.Alias = callerAlias;
+            try
+            {
+                var later = Read();
+                transport.Verify(expectedQuery);
+                var laterStops = later.Addresses;
+                if (ReferenceEquals(earlier, later) || ReferenceEquals(earlierStops, laterStops) ||
+                    !ReferenceEquals(earlierStops, earlier.Addresses) || earlier.RouteId != RouteId ||
+                    !ReferenceEquals(callerStop, earlierStops[0]) || laterStops.Length != size)
+                    throw new InvalidOperationException("The offline wide route did not preserve caller ownership.");
+
+                for (var index = 0; index < size; index++)
+                {
+                    var first = earlierStops[index];
+                    var second = laterStops[index];
+                    var firstAlias = index == 0 ? callerAlias : aliases[index];
+                    var id = index + 1;
+                    if (ReferenceEquals(first, second) || first.RouteDestinationId != id || second.RouteDestinationId != id ||
+                        first.SequenceNo != id || second.SequenceNo != id || first.Alias != firstAlias || second.Alias != aliases[index])
+                        throw new InvalidOperationException("The offline wide route changed an address, its alias or its order.");
+                }
+            }
+            finally
+            {
+                callerStop.Alias = aliases[0];
+            }
+        }
+
+        return new Workload(WideRouteReadName, "stops", size, Execute, expected, Verify, Cleanup: client.Dispose);
     }
 
     private static Workload CreateAddressBookRead(int size, int expected)
