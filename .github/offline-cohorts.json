@@ -594,6 +594,14 @@
       "expected": 38
     },
     {
+      "id": "legacy-distance-1",
+      "sourceWorkflow": ".github/workflows/legacy-distance.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.LegacyDistanceTests",
+      "expected": 7
+    },
+    {
       "id": "legacy-driver-list-1",
       "sourceWorkflow": ".github/workflows/legacy-driver-list.yml",
       "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
