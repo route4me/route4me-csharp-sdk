@@ -86,7 +86,8 @@ internal static class Program
             .Concat(SerializationWorkloads.Create(size, name))
             .Concat(CreateClientWorkloads(size, name))
             .Concat(ImportWorkloads.Create(size, name))
-            .Concat(PoolWorkloads.Create(size, name));
+            .Concat(PoolWorkloads.Create(size, name))
+            .Concat(ExportWorkloads.Create(size, name));
 
     private static void VerifyWorkloads()
     {
