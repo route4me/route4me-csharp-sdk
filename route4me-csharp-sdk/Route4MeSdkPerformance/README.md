@@ -16,6 +16,7 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | `bulk-contact-id-json` | Contact IDs in a V5 bulk request model |
 | `import.csv-addresses` and `import.json-addresses` | Addresses read through the SDK's file import methods |
 | `pool.shared.serial`, `pool.shared.parallel`, `pool.distinct.serial`, `pool.distinct.parallel` | Connection pool leases acquired and released |
+| `export.route-seekable` and `export.route-nonseekable` | KiB read by the V5 raw route export from an in-memory response stream |
 
 ## Controlled measurement
 
@@ -34,3 +35,5 @@ Use multiple fresh processes for first-request and cold-start measurements. Firs
 Peak working set is measured for the whole process, including fixture setup and warmup. It does not establish retained managed memory or bytes copied. The in-memory transport excludes DNS, TLS and provider latency. Record host and runtime settings, sample spread and coverage limits with any result.
 
 The pool workloads use four fixed partitions. Each partition acquires and releases leases from one shared origin or its own distinct loopback origin. Parallel mode includes scheduling overhead for up to four concurrent partitions. Samples cover lease acquisition and release from warm entries, with zero outbound requests.
+
+The route export workloads use identical byte payloads and vary whether the response stream supports seeking. `--measure` samples the full buffered export operation, including the SDK's request handling and response copy. `--verify` checks the bytes and response stream disposal.
