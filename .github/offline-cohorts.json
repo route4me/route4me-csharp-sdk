@@ -1319,7 +1319,7 @@
       "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
       "framework": "netcoreapp3.1",
       "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.RawDeviceLocationHistoryTests",
-      "expected": 11
+      "expected": 33
     },
     {
       "id": "recurring-master-route-create-1",

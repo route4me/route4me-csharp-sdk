@@ -54,4 +54,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -LiteralPath "$env:RUNNER_TEMP/raw-device-history/results.trx" -Raw
           $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Passed' -and $_.testName.StartsWith("$suite.") })
-          if ($passed.Count -ne 11) { throw 'Expected eleven passing raw device history cases.' }
+          if ($passed.Count -ne 33) { throw 'Expected 33 passing raw device history cases.' }
