@@ -18,6 +18,7 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | `bulk-contact-id-json` | Contact IDs in a V5 bulk request model |
 | `import.csv-addresses` and `import.json-addresses` | Addresses read through the SDK's file import methods |
 | `pool.shared.serial`, `pool.shared.parallel`, `pool.distinct.serial`, `pool.distinct.parallel` | Connection pool leases acquired and released |
+| `export.route-seekable` and `export.route-nonseekable` | KiB read by the V5 raw route export from an in-memory response stream |
 
 ## Controlled measurement
 
@@ -39,3 +40,5 @@ Peak working set is measured for the whole process, including fixture setup and 
 The pool workloads use four fixed partitions. Each partition acquires and releases leases from one shared origin or its own distinct loopback origin. Parallel mode includes scheduling overhead for up to four concurrent partitions. Samples cover lease acquisition and release from warm entries, with zero outbound requests.
 
 The resequence workloads exercise the public legacy route comparison and update method with the same route sizes and two edit counts. Both emit one in-memory PUT and read back a complete route. Verification checks that request rows follow the original route's stop order and that the response preserves the returned stop order and values. At size 1 the two scenarios edit the same number of stops. Samples include matching, request generation and response parsing.
+
+The route export workloads use identical byte payloads and vary whether the response stream supports seeking. `--measure` samples the full buffered export operation, including the SDK's request handling and response copy. `--verify` checks the bytes and response stream disposal.
