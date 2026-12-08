@@ -82,6 +82,7 @@ internal static class Program
 
     private static IEnumerable<Workload> CreateWorkloads(int size, string? name = null) =>
         RequestWorkloads.Create(size, name)
+            .Concat(RequestWorkloads.CreatePageSequences(size, name))
             .Concat(DataWorkloads.Create(size, name))
             .Concat(SerializationWorkloads.Create(size, name))
             .Concat(CreateClientWorkloads(size, name))
