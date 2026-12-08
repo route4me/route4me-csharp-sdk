@@ -23,6 +23,8 @@ internal static class Program
     private static readonly int[] Sizes = { 1, 32, 256 };
     private const int WarmupBatches = 4;
     private const int SampleBatches = 15;
+    private const string LegacyClientWorkload = "initialization.legacy-clients";
+    private const string V5ClientWorkload = "initialization.v5-clients";
 
     internal static int Main(string[] args)
     {
@@ -54,11 +56,18 @@ internal static class Program
 
             if (args is ["--cold-start", var coldRevision] && IsRevision(coldRevision))
             {
-                WriteJson(MeasureColdStart(coldRevision));
+                WriteJson(MeasureColdStart(coldRevision, "legacy"));
                 return 0;
             }
 
-            Console.Error.WriteLine("Usage: --verify | --measure <workload> <1|32|256> <iterations> <commit-sha> | --first-request <request workload> <1|32|256> <commit-sha> | --cold-start <commit-sha>");
+            if (args is ["--cold-start", var client, var clientRevision] &&
+                (client is "legacy" or "v5") && IsRevision(clientRevision))
+            {
+                WriteJson(MeasureColdStart(clientRevision, client));
+                return 0;
+            }
+
+            Console.Error.WriteLine("Usage: --verify | --measure <workload> <1|32|256> <iterations> <commit-sha> | --first-request <request workload> <1|32|256> <commit-sha> | --cold-start [legacy|v5] <commit-sha>");
             return 2;
         }
         catch (Exception error)
@@ -75,6 +84,7 @@ internal static class Program
         RequestWorkloads.Create(size, name)
             .Concat(DataWorkloads.Create(size, name))
             .Concat(SerializationWorkloads.Create(size, name))
+            .Concat(CreateClientWorkloads(size, name))
             .Concat(ImportWorkloads.Create(size, name))
             .Concat(PoolWorkloads.Create(size, name));
 
@@ -82,6 +92,7 @@ internal static class Program
     {
         RequirePublishedAsset();
         GC.KeepAlive(ConstructClient());
+        GC.KeepAlive(ConstructV5Client());
         var count = 0;
         foreach (var size in Sizes)
         {
@@ -103,7 +114,7 @@ internal static class Program
                 throw new InvalidOperationException($"No workloads were declared for size {size}.");
         }
 
-        Console.WriteLine($"Verified {count} synthetic workload and size combinations and client construction.");
+        Console.WriteLine($"Verified {count} synthetic workload and size combinations. Both SDK managers constructed successfully.");
     }
 
     private static object MeasureWorkload(string name, int size, int iterations, string revision, bool firstRequest)
@@ -151,16 +162,18 @@ internal static class Program
         };
     }
 
-    private static object MeasureColdStart(string revision)
+    private static object MeasureColdStart(string revision, string clientKind)
     {
         using var process = Process.GetCurrentProcess();
+        var assembliesBefore = AppDomain.CurrentDomain.GetAssemblies();
         var cpuBefore = process.TotalProcessorTime;
         var before = ObserveGc();
         var started = Stopwatch.GetTimestamp();
-        var client = ConstructClient();
+        var client = clientKind == "v5" ? ConstructV5Client() : ConstructClient();
         var elapsed = Stopwatch.GetElapsedTime(started);
         var after = ObserveGc();
         var sample = Difference(before, after, elapsed, process.TotalProcessorTime - cpuBefore);
+        var assembliesAfter = AppDomain.CurrentDomain.GetAssemblies();
         GC.KeepAlive(client);
         RequirePublishedAsset();
         process.Refresh();
@@ -169,11 +182,14 @@ internal static class Program
             Revision = revision,
             Workload = "first-client-construction",
             Mode = "cold-start",
+            Client = clientKind,
             Unit = "client",
             Size = 1,
             IterationsPerSample = 1,
             WarmupBatches = 0,
             Environment = DescribeEnvironment(),
+            NewlyLoadedAssemblies = assembliesAfter.Except(assembliesBefore)
+                .Select(assembly => assembly.GetName().Name).OrderBy(name => name, StringComparer.Ordinal).ToArray(),
             ProcessLifetimePeakWorkingSetBytes = process.PeakWorkingSet64,
             Samples = new[] { sample },
         };
@@ -181,6 +197,27 @@ internal static class Program
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static object ConstructClient() => new Route4MeManager("offline-fixture");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static object ConstructV5Client() => new Route4MeManagerV5("offline-fixture");
+
+    private static IEnumerable<Workload> CreateClientWorkloads(int size, string? name)
+    {
+        if (name is null or LegacyClientWorkload)
+            yield return new Workload(LegacyClientWorkload, "clients", size,
+                () => ConstructClients(size, ConstructClient), size);
+        if (name is null or V5ClientWorkload)
+            yield return new Workload(V5ClientWorkload, "clients", size,
+                () => ConstructClients(size, ConstructV5Client), size);
+    }
+
+    private static int ConstructClients(int size, Func<object> construct)
+    {
+        var completed = 0;
+        for (; completed < size; completed++)
+            GC.KeepAlive(construct());
+        return completed;
+    }
 
     private static void ExecuteBatch(Workload workload, int iterations)
     {
