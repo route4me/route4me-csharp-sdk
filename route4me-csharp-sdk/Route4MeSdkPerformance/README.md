@@ -10,6 +10,7 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | `request.route-resequence-one` and `request.route-resequence-all` | Legacy route stops, with one edited stop or every stop edited |
 | `request.address-book-page` | V5 address book contacts in one synthetic page |
 | `optimization-request-model` and `optimization-request-json` | Addresses in a route optimization request |
+| `initialization.legacy-clients` and `initialization.v5-clients` | Legacy or V5 managers constructed without issuing a request |
 | `validation.contact-fields-valid` and `validation.contact-fields-mixed` | Contact rows passed through the coordinate and service-time validators |
 | `address-book-query` | Address book query objects built and encoded |
 | `serialization.query-single-type` and `serialization.query-mixed-types` | Prebuilt caller-defined query objects with inherited properties, duplicate values and escaped text |
@@ -26,11 +27,12 @@ Use a Release build on an authorized benchmark worker. Supply the full source co
 dotnet Route4MeSdkPerformance.dll --measure request.route-read 32 100 <commit-sha>
 dotnet Route4MeSdkPerformance.dll --first-request request.route-read 32 <commit-sha>
 dotnet Route4MeSdkPerformance.dll --cold-start <commit-sha>
+dotnet Route4MeSdkPerformance.dll --cold-start v5 <commit-sha>
 ```
 
 The steady-state mode accepts sizes 1, 32 and 256 and between 1 and 10,000 iterations per sample. Each process runs four warmup batches and emits 15 raw samples with wall time, process CPU time, managed allocation bytes and GC counts. Divide batch time and allocation bytes by the recorded iteration count for per-operation values. Choose a batch large enough to resolve CPU time, and keep iteration counts identical for compared revisions.
 
-Use multiple fresh processes for first-request and cold-start measurements. First-request samples include execution and response handling once the synthetic transport is set up. Cold-start samples cover the first SDK client construction within the process. Neither sample includes OS process launch. File-import measurements reuse one generated input file per process and reflect warmed filesystem caches and a zero inter-chunk pause.
+Use multiple fresh processes for first-request and cold-start measurements. First-request samples include execution and response handling once the synthetic transport is set up. Cold-start accepts `legacy` or `v5` and defaults to `legacy`. It samples the first construction of that manager in the process and reports assemblies observed for the first time between the pre- and post-construction snapshots. Neither mode includes OS process launch. The steady-state construction workloads include loop and delegate overhead and do not issue requests. File-import measurements reuse one generated input file per process and reflect warmed filesystem caches and a zero inter-chunk pause.
 
 Peak working set is measured for the whole process, including fixture setup and warmup. It does not establish retained managed memory or bytes copied. The in-memory transport excludes DNS, TLS and provider latency. Record host and runtime settings, sample spread and coverage limits with any result.
 
