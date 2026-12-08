@@ -2238,6 +2238,12 @@ string history = route4Me.GetDeviceLocationHistoryRaw(parameters, out string err
 
 The result preserves the response text, including whitespace and line endings. An empty response is an empty string; an HTTP or transport failure returns `null` and sets `error`. Omitting `Format` leaves the API's default in effect. For a typed JSON response, continue using `GetDeviceLocationHistory` with `Format = "json"`.
 
+`GetRouteTrackingHistory` follows the published Node.js SDK request to `/get_device_location.php`. Supply a route ID and a named period such as `30days`. Date arguments apply to `custom`, which requires both values as integer seconds since `1970-01-01T00:00:00Z`. The method returns the complete response text. [Published route history request](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/tracking.js#L87)
+
+```csharp
+string history = route4Me.GetRouteTrackingHistory(routeId, "30days", out var error);
+```
+
 ### Read legacy order updates
 
 `Route4MeManager.GetOrdersUpdates` sends a bodyless `GET /api.v4/orders/changes.php` with the manager's API key and `last_known_ts`, as shown in the [official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Orders/get_orders_updates.sh).
