@@ -23,6 +23,8 @@ namespace Route4MeSdkV5UnitTest
         private const string EscapedId = "0007%20%2F%3F%23%25%E9%9B%AA";
         private const string PreciseValue = "1.23000000000000000001";
         private const string Name = "  North & 雪  ";
+        private const string TerritoryVendors = "  007,雪 & \"+%\"  ";
+        private const string TerritoryStores = "  first,第二\r\nstore +/&%  ";
 
         [Fact]
         public void DeletesOnlyTheSpecifiedJobAndReceivesAnEmpty204()
@@ -101,12 +103,45 @@ namespace Route4MeSdkV5UnitTest
         }
 
         [Theory]
+        [InlineData(null, 204)]
+        [InlineData("", 201)]
+        [InlineData(TerritoryStores, 202)]
+        public void CreatesTerritoryUsingQueryAuthenticationAndPlainMultipartFields(string stores, int status)
+        {
+            var expected = new Dictionary<string, string> { ["vendors"] = TerritoryVendors };
+            if (stores != null) expected["stores"] = stores;
+            var body = status == 204 ? null : new byte[] { 0, 255, 128, 10, 32 };
+            using (var transport = new MutationTransport(status: status, body: body))
+            {
+                var result = transport.Manager.CreateDepotTerritory(TerritoryVendors, out var error, stores);
+
+                Assert.Empty(error);
+                Assert.NotNull(result);
+                Assert.Equal((HttpStatusCode)status, result.StatusCode);
+                Assert.Equal(body ?? Array.Empty<byte>(), result.RawBody);
+                Assert.Equal(new[] { "first", "second" }, result.Headers["x-fixture-response"]);
+                Assert.Equal("https://example.invalid/unused", Assert.Single(result.Headers["location"]));
+                if (body != null)
+                {
+                    Assert.Equal("application/octet-stream", Assert.Single(result.Headers["content-type"]));
+                    Assert.Equal("one", Assert.Single(result.Headers["x-fixture-content"]));
+                    Assert.False(transport.ResponseStream.CanRead);
+                }
+                AssertWire(transport, "territory");
+                AssertForm(transport, expected);
+            }
+        }
+
+        [Theory]
         [InlineData("delete", 302)]
         [InlineData("job", 307)]
         [InlineData("depot", 308)]
+        [InlineData("territory", 307)]
         [InlineData("delete", 404)]
         [InlineData("job", 422)]
         [InlineData("depot", 500)]
+        [InlineData("territory", 422)]
+        [InlineData("territory", 500)]
         public void ReturnsFixedHttpErrorsWithoutFollowingRedirectsOrRetrying(string kind, int status)
         {
             var body = Encoding.UTF8.GetBytes("fixture-private " + FixtureKey);
@@ -148,7 +183,7 @@ namespace Route4MeSdkV5UnitTest
         {
             using (var transport = new MutationTransport(key: key))
             {
-                foreach (var kind in new[] { "delete", "job", "depot" })
+                foreach (var kind in new[] { "delete", "job", "depot", "territory" })
                 {
                     Assert.Null(InvokeMutation(transport, kind, Id, out var error));
                     Assert.Equal("A Route4Me API key is required.", error);
@@ -172,12 +207,28 @@ namespace Route4MeSdkV5UnitTest
         }
 
         [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void TerritoryCreationRequiresNonblankVendors(string vendors)
+        {
+            using (var transport = new MutationTransport())
+            {
+                Assert.Null(transport.Manager.CreateDepotTerritory(vendors, out var error));
+                Assert.Equal("Depot territory vendors are required.", error);
+                Assert.Equal(0, transport.SendCount);
+            }
+        }
+
+        [Theory]
         [InlineData("delete", false)]
         [InlineData("delete", true)]
         [InlineData("job", false)]
         [InlineData("job", true)]
         [InlineData("depot", false)]
         [InlineData("depot", true)]
+        [InlineData("territory", false)]
+        [InlineData("territory", true)]
         public void SanitizesFailuresAndCancellationAfterTheFirstSend(string kind, bool canceled)
         {
             using (var transport = new MutationTransport(failure: canceled ? "canceled" : "network"))
@@ -198,6 +249,7 @@ namespace Route4MeSdkV5UnitTest
                 case "delete": return transport.Manager.DeleteDepotJob(id, out error);
                 case "job": return transport.Manager.UpdateDepotJob(id, out error);
                 case "depot": return transport.Manager.UpdateDepot(id, Name, out error);
+                case "territory": return transport.Manager.CreateDepotTerritory(TerritoryVendors, out error);
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }
@@ -209,6 +261,7 @@ namespace Route4MeSdkV5UnitTest
                 case "delete": return "Depot job deletion";
                 case "job": return "Depot job update";
                 case "depot": return "Depot update";
+                case "territory": return "Depot territory creation";
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }
@@ -216,7 +269,8 @@ namespace Route4MeSdkV5UnitTest
         private static void AssertWire(MutationTransport transport, string kind)
         {
             Assert.Equal(1, transport.SendCount);
-            Assert.Equal("https://apps.route4me.com", transport.Uri.GetLeftPart(UriPartial.Authority));
+            Assert.Equal(kind == "territory" ? "https://route4me.com" : "https://apps.route4me.com",
+                transport.Uri.GetLeftPart(UriPartial.Authority));
             Assert.Empty(transport.Uri.Fragment);
             Assert.False(transport.HasAuthorization);
             Assert.False(transport.HasCookie);
@@ -225,20 +279,35 @@ namespace Route4MeSdkV5UnitTest
             {
                 Assert.Equal(HttpMethod.Delete, transport.Method);
                 Assert.Equal("/depots/api/v0.1/jobs/" + EscapedId, transport.Uri.AbsolutePath);
-                var query = HttpUtility.ParseQueryString(transport.Uri.Query, Encoding.UTF8);
-                Assert.Single(query.AllKeys);
-                Assert.Equal(FixtureKey, Assert.Single(query.GetValues("api_key")));
+                AssertQueryAuthentication(transport);
                 Assert.False(transport.HasContent);
+                return;
+            }
+
+            Assert.Equal("multipart/form-data", transport.RequestMediaType);
+            Assert.False(string.IsNullOrEmpty(transport.Boundary));
+            Assert.Contains("--" + transport.Boundary + "--", transport.SerializedForm);
+            if (kind == "territory")
+            {
+                Assert.Equal(HttpMethod.Post, transport.Method);
+                Assert.Equal("/depot.php/territory/api/v1.0/territory/", transport.Uri.AbsolutePath);
+                AssertQueryAuthentication(transport);
+                Assert.Equal(TerritoryVendors, transport.Form["vendors"]);
+                Assert.False(transport.Form.ContainsKey("api_key"));
                 return;
             }
 
             Assert.Equal(HttpMethod.Put, transport.Method);
             Assert.Equal("/depots/api/v0.1/" + kind + "/" + EscapedId, transport.Uri.AbsolutePath);
             Assert.Empty(transport.Uri.Query);
-            Assert.Equal("multipart/form-data", transport.RequestMediaType);
-            Assert.False(string.IsNullOrEmpty(transport.Boundary));
-            Assert.Contains("--" + transport.Boundary + "--", transport.SerializedForm);
             Assert.Equal(FixtureKey, transport.Form["api_key"]);
+        }
+
+        private static void AssertQueryAuthentication(MutationTransport transport)
+        {
+            var query = HttpUtility.ParseQueryString(transport.Uri.Query, Encoding.UTF8);
+            Assert.Single(query.AllKeys);
+            Assert.Equal(FixtureKey, Assert.Single(query.GetValues("api_key")));
         }
 
         private static void AssertForm(MutationTransport transport, Dictionary<string, string> expected)
