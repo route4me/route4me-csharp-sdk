@@ -16,6 +16,7 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | `serialization.json-custom-converter` | Rows of a nested request serialized by the SDK's Newtonsoft.Json helper with a property converter |
 | `bulk-contact-id-json` | Contact IDs in a V5 bulk request model |
 | `import.csv-addresses` and `import.json-addresses` | Addresses read through the SDK's file import methods |
+| `import.csv-boundary-wide` | CSV addresses with quoted Unicode text, duplicate rows and 31-row chunks |
 | `pool.shared.serial`, `pool.shared.parallel`, `pool.distinct.serial`, `pool.distinct.parallel` | Connection pool leases acquired and released |
 
 ## Controlled measurement
