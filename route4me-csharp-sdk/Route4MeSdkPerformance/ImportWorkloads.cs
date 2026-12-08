@@ -9,13 +9,18 @@ namespace Route4MeSdkPerformance;
 internal static class ImportWorkloads
 {
     private const string CsvName = "import.csv-addresses";
+    private const string WideCsvName = "import.csv-boundary-wide";
     private const string JsonName = "import.json-addresses";
     private const int ChunkSize = 64;
+    private const int WideCsvChunkSize = 31;
+    private const string CsvAlias = "Synthetic contact";
 
     internal static IEnumerable<Workload> Create(int size, string? name = null)
     {
         if (name is null or CsvName)
-            yield return CreateCsv(size);
+            yield return CreateCsv(CsvName, Addresses(size), ChunkSize);
+        if (name is null or WideCsvName)
+            yield return CreateCsv(WideCsvName, WideAddresses(size), WideCsvChunkSize);
         if (name is null or JsonName)
             yield return CreateJson(size);
     }
@@ -24,25 +29,45 @@ internal static class ImportWorkloads
         .Select(index => index.ToString(CultureInfo.InvariantCulture) + " Example Street, Unit A")
         .ToArray();
 
-    private static Workload CreateCsv(int size)
+    private static string[] WideAddresses(int size)
     {
-        var expected = Addresses(size);
+        var addresses = new string[size];
+        for (var index = 0; index < addresses.Length; index++)
+        {
+            if (index > 0 && index % WideCsvChunkSize == 0)
+            {
+                // Put the same row on both sides of the chunk boundary.
+                addresses[index] = addresses[index - 1];
+                continue;
+            }
+
+            var number = (index + 1).ToString(CultureInfo.InvariantCulture);
+            addresses[index] = (number + " Café, \"dock\", 雪 \U0001F69A ").PadRight(4095 + index % 3, 'x');
+        }
+        return addresses;
+    }
+
+    private static Workload CreateCsv(string name, string[] expected, int chunkSize)
+    {
+        var size = expected.Length;
+        var expectedChunkCount = (size + chunkSize - 1) / chunkSize;
         var input = new StringBuilder("Address,Alias\r\n");
         foreach (var address in expected)
-            input.Append('"').Append(address).Append("\",Synthetic contact\r\n");
+            input.Append('"').Append(address.Replace("\"", "\"\"", StringComparison.Ordinal)).Append("\",")
+                .Append(CsvAlias).Append("\r\n");
 
         var path = WriteFixture(input.ToString());
         var reader = new FastFileReading
         {
             chunkPause = 0,
-            csvObjectsChunkSize = ChunkSize,
+            csvObjectsChunkSize = chunkSize,
             CsvColumnMapping = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Address"] = nameof(Contact.Address1),
                 ["Alias"] = nameof(Contact.AddressAlias),
             },
         };
-        var chunks = new List<IReadOnlyList<Contact>>((size + ChunkSize - 1) / ChunkSize);
+        var chunks = new List<IReadOnlyList<Contact>>(expectedChunkCount);
         var done = false;
         var count = 0;
         reader.CsvFileChunkIsReady += (_, chunk) =>
@@ -52,7 +77,7 @@ internal static class ImportWorkloads
         };
         reader.CsvFileReadingIsDone += (_, result) => done = result.IsDone;
 
-        return new Workload(CsvName, "addresses", size, () =>
+        return new Workload(name, "addresses", size, () =>
         {
             chunks.Clear();
             done = false;
@@ -63,11 +88,21 @@ internal static class ImportWorkloads
             return count;
         }, size, () =>
         {
-            var contacts = chunks.SelectMany(chunk => chunk);
-            if (chunks.Count != (size + ChunkSize - 1) / ChunkSize ||
-                !contacts.Select(contact => contact.Address1).SequenceEqual(expected) ||
-                contacts.Any(contact => contact.AddressAlias != "Synthetic contact"))
-                throw new InvalidOperationException("The synthetic CSV import changed chunking or contact fields.");
+            if (chunks.Count != expectedChunkCount)
+                throw new InvalidOperationException("The synthetic CSV import changed the number of chunks.");
+
+            var earlierChunks = new HashSet<IReadOnlyList<Contact>>(ReferenceEqualityComparer.Instance);
+            var row = 0;
+            foreach (var chunk in chunks)
+            {
+                if (!earlierChunks.Add(chunk) || chunk.Count != Math.Min(chunkSize, size - row))
+                    throw new InvalidOperationException("The synthetic CSV import changed chunk sizes or reused a list.");
+                foreach (var contact in chunk)
+                {
+                    if (contact.Address1 != expected[row++] || contact.AddressAlias != CsvAlias)
+                        throw new InvalidOperationException("The synthetic CSV import changed contact fields or row order.");
+                }
+            }
         }, () => File.Delete(path));
     }
 
