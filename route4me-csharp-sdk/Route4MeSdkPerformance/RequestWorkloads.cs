@@ -30,6 +30,7 @@ internal static class RequestWorkloads
     private const string RouteReadName = "request.route-read";
     private const string WideRouteReadName = "request.route-read-wide-retained";
     private const string AddressBookReadName = "request.address-book-page";
+    private const string AddressBookPageSequenceName = "pagination.address-book-pages";
     private const string RouteResequenceOneName = "request.route-resequence-one";
     private const string RouteResequenceAllName = "request.route-resequence-all";
 
@@ -57,6 +58,12 @@ internal static class RequestWorkloads
             yield return CreateRouteResequence(RouteResequenceAllName, size, editAll: true);
     }
 
+    internal static IEnumerable<Workload> CreatePageSequences(int size, string? name = null)
+    {
+        if (size > 0 && (name is null or AddressBookPageSequenceName))
+            yield return CreateAddressBookPageSequence(size);
+    }
+
     private static Workload CreateRouteRead(int size, int expected)
     {
         var payload = JsonSerializer.SerializeToUtf8Bytes(new
@@ -79,7 +86,7 @@ internal static class RequestWorkloads
             ["route_id"] = new[] { RouteId }
         };
         var transport = new FixtureTransport(RouteAuthority, RoutePath, payload);
-        var (manager, client) = CreateManager<Route4MeManager>(transport);
+        var (manager, client) = CreateManager<Route4MeManager>(transport, RouteAuthority);
 
         return new Workload(RouteReadName, "stops", size, () =>
         {
@@ -126,7 +133,7 @@ internal static class RequestWorkloads
             ["route_id"] = new[] { RouteId }
         };
         var transport = new FixtureTransport(RouteAuthority, RoutePath, payload);
-        var (manager, client) = CreateManager<Route4MeManager>(transport);
+        var (manager, client) = CreateManager<Route4MeManager>(transport, RouteAuthority);
         DataObjectRoute? previous = null;
 
         DataObjectRoute Read()
@@ -218,7 +225,7 @@ internal static class RequestWorkloads
             ["query"] = new[] { search }
         };
         var transport = new FixtureTransport(AddressBookAuthority, AddressBookPath, payload);
-        var (manager, client) = CreateManager<Route4MeManagerV5>(transport);
+        var (manager, client) = CreateManager<Route4MeManagerV5>(transport, AddressBookAuthority);
 
         return new Workload(AddressBookReadName, "contacts", size, () =>
         {
@@ -233,6 +240,80 @@ internal static class RequestWorkloads
                 checksum = AppendId(checksum, (int?)contact["address_id"] ?? -1);
             return checksum;
         }, expected, () => transport.Verify(expectedQuery), Cleanup: client.Dispose);
+    }
+
+    private static Workload CreateAddressBookPageSequence(int size)
+    {
+        const string search = "Synthetic + depot";
+        const int firstId = 1001;
+        var fields = new[] { "address_id", "address_alias" };
+        var payloads = new byte[size][];
+        var requests = new AddressBookPaginationParameters[size];
+        for (var index = 0; index < size; index++)
+        {
+            var page = index + 1;
+            payloads[index] = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                results = new[]
+                {
+                    new
+                    {
+                        address_id = firstId + index,
+                        address_alias = search + " " + page.ToString(CultureInfo.InvariantCulture)
+                    }
+                },
+                total = size,
+                current_page = page,
+                last_page = size,
+                per_page = 1,
+                fields
+            });
+            requests[index] = new AddressBookPaginationParameters { Page = page, PerPage = 1, Fields = fields, Query = search };
+        }
+
+        var transport = new PageSequenceTransport(payloads);
+        var (manager, client) = CreateManager<Route4MeManagerV5>(transport, AddressBookAuthority);
+
+        int Execute()
+        {
+            transport.Reset();
+            for (var index = 0; index < requests.Length; index++)
+            {
+                var page = manager.GetAddressBookContactsPaginated(requests[index], out var error);
+                if (transport.RequestCount != index + 1)
+                    throw new InvalidOperationException("The offline address book must send one GET per requested page.");
+                if (error != null || page is null || page.Results is not { Length: 1 } contacts ||
+                    page.Total != size || page.CurrentPage != index + 1 || page.LastPage != size || page.PerPage != 1 ||
+                    contacts[0] is not { } contact || (int?)contact["address_id"] != firstId + index)
+                    throw new InvalidOperationException("The offline address book returned an unexpected page or contact.");
+            }
+            return transport.RequestCount;
+        }
+
+        void Verify()
+        {
+            var queries = new string[requests.Length];
+            transport.CapturedQueries = queries;
+            try
+            {
+                Execute();
+            }
+            finally
+            {
+                transport.CapturedQueries = null;
+            }
+
+            for (var index = 0; index < queries.Length; index++)
+            {
+                var query = HttpUtility.ParseQueryString(queries[index], Encoding.UTF8);
+                if (query.Count != 5 || query["api_key"] != ApiKey || query["per_page"] != "1" ||
+                    query["query"] != search || query["page"] != (index + 1).ToString(CultureInfo.InvariantCulture) ||
+                    query.GetValues("fields") is not { } sentFields || !sentFields.SequenceEqual(fields))
+                    throw new InvalidOperationException("The offline address book sent an unexpected page query or page order.");
+            }
+        }
+
+        return new Workload(AddressBookPageSequenceName, "pages", size, Execute, size, Verify, Cleanup: client.Dispose);
     }
 
     private static Workload CreateRouteResequence(string name, int size, bool editAll)
@@ -270,7 +351,7 @@ internal static class RequestWorkloads
         var expectedChecksum = RouteResequenceChecksum(after);
         var expectedQuery = new Dictionary<string, string[]> { ["route_id"] = new[] { RouteId } };
         var transport = new FixtureTransport(RouteAuthority, RoutePath, payload, HttpMethod.Put);
-        var (manager, client) = CreateManager<Route4MeManager>(transport, apiKey: null);
+        var (manager, client) = CreateManager<Route4MeManager>(transport, RouteAuthority, apiKey: null);
 
         DataObjectRoute Resequence()
         {
@@ -347,13 +428,14 @@ internal static class RequestWorkloads
 
     private static int AppendId(int checksum, int id) => unchecked(checksum * 31 + id);
 
-    private static (T Manager, HttpClient Client) CreateManager<T>(FixtureTransport transport, string? apiKey = ApiKey)
+    private static (T Manager, HttpClient Client) CreateManager<T>(HttpMessageHandler transport, string authority,
+        string? apiKey = ApiKey)
         where T : class
     {
         var client = new HttpClient(transport);
         try
         {
-            client.BaseAddress = new Uri(transport.Authority);
+            client.BaseAddress = new Uri(authority);
 
             // Bind the same internal holder factory used by SDK tests without changing the SDK assembly.
             var manager = typeof(T);
@@ -365,19 +447,43 @@ internal static class RequestWorkloads
             var holderConstructor = holder.GetConstructor(new[] { typeof(HttpClient), typeof(string) })
                 ?? throw new InvalidOperationException("The SDK's offline transport holder is unavailable.");
             var exceptionConstructor = typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!;
-            var authority = Expression.Parameter(typeof(string), "authority");
+            var requestedAuthority = Expression.Parameter(typeof(string), "authority");
             var bind = Expression.Condition(
-                Expression.Equal(authority, Expression.Constant(transport.Authority)),
+                Expression.Equal(requestedAuthority, Expression.Constant(authority)),
                 Expression.New(holderConstructor, Expression.Constant(client), Expression.Constant("offline-baseline.invalid")),
                 Expression.Throw(Expression.New(exceptionConstructor,
                     Expression.Constant("The SDK requested an unexpected offline authority.")), holder));
-            var acquire = Expression.Lambda(factory, bind, authority).Compile();
+            var acquire = Expression.Lambda(factory, bind, requestedAuthority).Compile();
             return ((T)managerConstructor.Invoke(new object?[] { apiKey, acquire }), client);
         }
         catch
         {
             client.Dispose();
             throw;
+        }
+    }
+
+    private sealed class PageSequenceTransport(byte[][] payloads) : HttpMessageHandler
+    {
+        internal int RequestCount { get; private set; }
+        internal string[]? CapturedQueries { private get; set; }
+
+        internal void Reset() => RequestCount = 0;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var index = RequestCount++;
+            if (request.RequestUri is not { IsAbsoluteUri: true } uri || request.Method != HttpMethod.Get ||
+                uri.GetLeftPart(UriPartial.Authority) != AddressBookAuthority || uri.AbsolutePath != AddressBookPath ||
+                uri.Fragment.Length != 0 || request.Content != null || request.Headers.Authorization != null ||
+                index >= payloads.Length)
+                throw new InvalidOperationException("The SDK made an unexpected offline address book request.");
+
+            if (CapturedQueries is { } queries)
+                queries[index] = uri.Query;
+            var content = new StreamContent(new MemoryStream(payloads[index], writable: false));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
         }
     }
 
