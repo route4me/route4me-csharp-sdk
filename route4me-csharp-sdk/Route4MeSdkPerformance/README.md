@@ -7,6 +7,7 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | Workload | Size counts |
 | --- | --- |
 | `request.route-read` | Legacy route destinations |
+| `request.route-resequence-one` and `request.route-resequence-all` | Legacy route stops, with one edited stop or every stop edited |
 | `request.address-book-page` | V5 address book contacts in one synthetic page |
 | `optimization-request-model` and `optimization-request-json` | Addresses in a route optimization request |
 | `validation.contact-fields-valid` and `validation.contact-fields-mixed` | Contact rows passed through the coordinate and service-time validators |
@@ -32,3 +33,5 @@ Use multiple fresh processes for first-request and cold-start measurements. Firs
 Peak working set is measured for the whole process, including fixture setup and warmup. It does not establish retained managed memory or bytes copied. The in-memory transport excludes DNS, TLS and provider latency. Record host and runtime settings, sample spread and coverage limits with any result.
 
 The pool workloads use four fixed partitions. Each partition acquires and releases leases from one shared origin or its own distinct loopback origin. Parallel mode includes scheduling overhead for up to four concurrent partitions. Samples cover lease acquisition and release from warm entries, with zero outbound requests.
+
+The resequence workloads exercise the public legacy route comparison and update method with the same route sizes and two edit counts. Both emit one in-memory PUT and read back a complete route. Verification checks that request rows follow the original route's stop order and that the response preserves the returned stop order and values. At size 1 the two scenarios edit the same number of stops. Samples include matching, request generation and response parsing.
