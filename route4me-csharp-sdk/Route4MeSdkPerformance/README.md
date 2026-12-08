@@ -11,6 +11,8 @@ The hosted offline regression workflow runs `--verify` on Windows and Linux. Ver
 | `optimization-request-model` and `optimization-request-json` | Addresses in a route optimization request |
 | `validation.contact-fields-valid` and `validation.contact-fields-mixed` | Contact rows passed through the coordinate and service-time validators |
 | `address-book-query` | Address book query objects built and encoded |
+| `serialization.query-single-type` and `serialization.query-mixed-types` | Prebuilt caller-defined query objects with inherited properties, duplicate values and escaped text |
+| `serialization.json-custom-converter` | Rows of a nested request serialized by the SDK's Newtonsoft.Json helper with a property converter |
 | `bulk-contact-id-json` | Contact IDs in a V5 bulk request model |
 | `import.csv-addresses` and `import.json-addresses` | Addresses read through the SDK's file import methods |
 | `pool.shared.serial`, `pool.shared.parallel`, `pool.distinct.serial`, `pool.distinct.parallel` | Connection pool leases acquired and released |
