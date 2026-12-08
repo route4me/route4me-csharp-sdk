@@ -2,8 +2,10 @@ using System;
 using System.Globalization;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Route4MeSDK.DataTypes;
+using Route4MeSDKLibrary;
 
 namespace Route4MeSDK
 {
@@ -11,6 +13,67 @@ namespace Route4MeSDK
     {
         private const string DepotJobMutationPath = "/depots/api/v0.1/job/";
         private const string DepotMutationPath = "/depots/api/v0.1/depot/";
+        private const string DepotTerritoryCreateHost = "https://route4me.com";
+        private const string DepotTerritoryCreatePath = "/depot.php/territory/api/v1.0/territory/";
+        private static readonly Lazy<HttpClient> DepotTerritoryCreateClient = new Lazy<HttpClient>(() =>
+        {
+            var client = HttpClientHolderManager.CreateHttpClient(DepotTerritoryCreateHost,
+                allowAutoRedirect: false, useCookies: false);
+            client.DefaultRequestHeaders.Accept.Clear();
+            return client;
+        });
+
+        /// <summary>Submits a depot territory creation request to the legacy depot service.</summary>
+        /// <param name="vendors">The caller-supplied text for the required vendors form field.</param>
+        /// <param name="errorString">An empty string on HTTP success, or a fixed error description.</param>
+        /// <param name="stores">The caller-supplied text for the stores field, or null to omit the field.</param>
+        /// <returns>The HTTP receipt with the original response bytes, or null on failure.</returns>
+        public DepotMutationResponse CreateDepotTerritory(string vendors, out string errorString, string stores = null)
+        {
+            if (string.IsNullOrWhiteSpace(vendors))
+            {
+                errorString = "Depot territory vendors are required.";
+                return null;
+            }
+
+            if (string.IsNullOrEmpty(_mApiKey))
+            {
+                errorString = "A Route4Me API key is required.";
+                return null;
+            }
+
+            return CompleteAsyncRequest(() => CreateDepotTerritoryAsync(vendors, stores), out errorString);
+        }
+
+        private async Task<Tuple<DepotMutationResponse, string>> CreateDepotTerritoryAsync(string vendors, string stores)
+        {
+            const string operation = "Depot territory creation";
+            try
+            {
+                var query = new LegacyEncodedQueryParameters { ApiKey = _mApiKey };
+                var endpoint = DepotTerritoryCreateHost + DepotTerritoryCreatePath + query.Serialize();
+                var client = _depotJobClientOverride ?? DepotTerritoryCreateClient.Value;
+                using (var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5)))
+                using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint))
+                {
+                    var form = new MultipartFormDataContent();
+                    request.Content = form;
+                    AddDepotMutationFormField(form, "vendors", vendors);
+                    if (stores != null) AddDepotMutationFormField(form, "stores", stores);
+
+                    using (var response = await client.SendAsync(request, deadline.Token).ConfigureAwait(false))
+                        return await ReadDepotMutationReceiptAsync(response, operation).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return Tuple.Create<DepotMutationResponse, string>(null, operation + " request was canceled or timed out.");
+            }
+            catch (Exception)
+            {
+                return Tuple.Create<DepotMutationResponse, string>(null, operation + " request failed.");
+            }
+        }
 
         /// <summary>Deletes the specified depot job.</summary>
         /// <param name="jobId">The unescaped job ID, including any leading zeros.</param>
@@ -118,15 +181,7 @@ namespace Route4MeSDK
                     }
 
                     using (var response = await client.SendAsync(request).ConfigureAwait(false))
-                    {
-                        if (!response.IsSuccessStatusCode)
-                            return Tuple.Create<DepotMutationResponse, string>(null, operation + " request failed (HTTP " +
-                                ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
-
-                        var body = response.Content == null ? Array.Empty<byte>() :
-                            await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                        return Tuple.Create(new DepotMutationResponse(response, body), string.Empty);
-                    }
+                        return await ReadDepotMutationReceiptAsync(response, operation).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)
@@ -137,6 +192,18 @@ namespace Route4MeSDK
             {
                 return Tuple.Create<DepotMutationResponse, string>(null, operation + " request failed.");
             }
+        }
+
+        private static async Task<Tuple<DepotMutationResponse, string>> ReadDepotMutationReceiptAsync(
+            HttpResponseMessage response, string operation)
+        {
+            if (!response.IsSuccessStatusCode)
+                return Tuple.Create<DepotMutationResponse, string>(null, operation + " request failed (HTTP " +
+                    ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+            var body = response.Content == null ? Array.Empty<byte>() :
+                await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            return Tuple.Create(new DepotMutationResponse(response, body), string.Empty);
         }
 
         private static void AddDepotMutationFormField(MultipartFormDataContent form, string name, string value)
