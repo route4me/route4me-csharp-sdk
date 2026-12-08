@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
@@ -8,16 +8,12 @@ using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-using Quobject.EngineIoClientDotNet.Client;
 using Quobject.EngineIoClientDotNet.Client.Transports;
 using Quobject.SocketIoClientDotNet.Client;
 using Route4MeSDK.DataTypes;
 using Route4MeSDK.QueryTypes;
 using Route4MeSDKLibrary;
 using AddressBookContact = Route4MeSDK.DataTypes.V5.AddressBookContact;
-using ErrorEventArgs = Newtonsoft.Json.Serialization.ErrorEventArgs;
-using Socket = Quobject.SocketIoClientDotNet.Client.Socket;
 
 namespace Route4MeSDK.FastProcessing
 {
@@ -33,15 +29,10 @@ namespace Route4MeSDK.FastProcessing
         private FastFileReading _fileReading;
         private bool _geocodedAddressesDownloadingIsDone;
         private bool _largeJsonFileProcessingIsDone;
-        private int _loadedAddressesCount;
         private ManualResetEvent _mainResetEvent;
-        private ManualResetEvent _manualResetEvent;
-        private int _nextDownloadStage;
-        private int _requestedAddresses;
-        private List<AddressGeocoded> _savedAddresses;
-        private Socket _socket;
-        private string _temporaryAddressesStorageId;
         private int _totalCsvChunks;
+        private GeocodingDownload _legacyDownload;
+        private readonly Func<IGeocodingSocket> _createGeocodingSocket;
         private readonly Func<string, HttpClientHolder> _acquireHttpClientHolder;
 
         [Obsolete("EnableTraceSource is not used anymore. Use overloaded constructor without EnableTraceSource")]
@@ -54,8 +45,10 @@ namespace Route4MeSDK.FastProcessing
         {
         }
 
-        internal FastBulkGeocoding(string ApiKey, Func<string, HttpClientHolder> acquireHttpClientHolder)
+        internal FastBulkGeocoding(string ApiKey, Func<string, HttpClientHolder> acquireHttpClientHolder,
+            Func<IGeocodingSocket> createGeocodingSocket = null)
         {
+            _createGeocodingSocket = createGeocodingSocket ?? CreateGeocodingSocket;
             _acquireHttpClientHolder = acquireHttpClientHolder ?? throw new ArgumentNullException(nameof(acquireHttpClientHolder));
             if (ApiKey != "") apiKey = ApiKey;
             _threadPackage = new List<List<AddressBookContact>>();
@@ -88,8 +81,6 @@ namespace Route4MeSDK.FastProcessing
             _fileReading = new FastFileReading();
 
             _fileReading.jsonObjectsChunkSize = 200;
-
-            _savedAddresses = new List<AddressGeocoded>();
 
             _fileReading.JsonFileChunkIsReady += FileReading_JsonFileChunkIsReady;
 
@@ -134,9 +125,6 @@ namespace Route4MeSDK.FastProcessing
             {
                 var tempAddressesStorageID = uploadAddressesResponse.OptimizationProblemId;
                 var addressesInChunk = (int) uploadAddressesResponse.AddressCount;
-
-                if (addressesInChunk < _fileReading.jsonObjectsChunkSize)
-                    _requestedAddresses = addressesInChunk; // last chunk
 
                 downloadGeocodedAddresses(tempAddressesStorageID, addressesInChunk);
             }
@@ -355,231 +343,86 @@ namespace Route4MeSDK.FastProcessing
             return uploadResponse;
         }
 
-        /// <summary>
-        ///     Geocode and download the addresses from the temporary storage.
-        /// </summary>
-        /// <param name="temporaryAddressesStorageID">ID of the temporary storage</param>
-        /// <param name="addressesInFile">Chunk size of the addresses to be geocoded</param>
-        public async void downloadGeocodedAddresses(string temporaryAddressesStorageID, int addressesInFile)
+        /// <summary>Downloads geocoded addresses before returning and raises the chunk completion events.</summary>
+        /// <param name="temporaryAddressesStorageID">ID of the temporary address storage.</param>
+        /// <param name="addressesInFile">Expected address count, or zero to use the server count.</param>
+        public void downloadGeocodedAddresses(string temporaryAddressesStorageID, int addressesInFile)
         {
-            //bool done = false;
+            _geocodedAddressesDownloadingIsDone = false;
+            try
+            {
+                RunGeocodingDownloadAsync(temporaryAddressesStorageID, addressesInFile, true)
+                    .GetAwaiter().GetResult();
+            }
+            catch (IOException error)
+            {
+                // The legacy void entry point reported socket failures without publishing a completed chunk.
+                Debug.Print(error.Message);
+            }
+        }
+
+        /// <summary>Asynchronously downloads one geocoded batch from temporary storage.</summary>
+        /// <param name="temporaryAddressesStorageID">ID of the temporary address storage.</param>
+        /// <param name="addressesInFile">Expected address count, or zero to use the server count.</param>
+        /// <returns>The ordered addresses for this operation. Socket and response failures fault the task.</returns>
+        /// <remarks>Each task owns its socket and result list. The synchronous file pipeline uses its legacy events.</remarks>
+        public Task<List<AddressGeocoded>> DownloadGeocodedAddressesAsync(
+            string temporaryAddressesStorageID, int addressesInFile)
+        {
+            return RunGeocodingDownloadAsync(temporaryAddressesStorageID, addressesInFile, false);
+        }
+
+        private async Task<List<AddressGeocoded>> RunGeocodingDownloadAsync(
+            string storageId, int count, bool publishEvents)
+        {
+            if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+            using (var socket = _createGeocodingSocket())
+            {
+                var download = new GeocodingDownload(socket, storageId, count);
+                if (publishEvents) Volatile.Write(ref _legacyDownload, download);
+                try
+                {
+                    var addresses = await download.Start().ConfigureAwait(false);
+                    if (publishEvents)
+                    {
+                        OnAddressesChunkGeocoded(new AddressesChunkGeocodedArgs {lsAddressesChunkGeocoded = addresses});
+                        _geocodedAddressesDownloadingIsDone = true;
+                        if (_largeJsonFileProcessingIsDone)
+                            OnGeocodingIsFinished(new GeocodingIsFinishedArgs {isFinished = true});
+                    }
+                    return addresses;
+                }
+                finally
+                {
+                    if (publishEvents) Interlocked.CompareExchange(ref _legacyDownload, null, download);
+                }
+            }
+        }
+
+        private IGeocodingSocket CreateGeocodingSocket()
+        {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls
                                                    | SecurityProtocolType.Tls11
                                                    | SecurityProtocolType.Tls12
                                                    | (SecurityProtocolType) 12288;
 
-            _geocodedAddressesDownloadingIsDone = false;
-
-            _savedAddresses = new List<AddressGeocoded>();
-
-            _temporaryAddressesStorageId = temporaryAddressesStorageID;
-            _requestedAddresses = addressesInFile;
-
-            _manualResetEvent = new ManualResetEvent(false);
-
             var options = CreateOptions();
             options.Path = "/socket.io";
             options.Host = "validator.route4me.com/";
-            options.AutoConnect = true;
+            options.AutoConnect = false;
             options.IgnoreServerCertificateValidation = true;
             options.Timeout = 60000;
             options.Upgrade = true;
             options.ForceJsonp = true;
             options.Transports = ImmutableList.Create(Polling.NAME, WebSocket.NAME);
-
-
-            var uri = CreateUri();
-            _socket = IO.Socket(uri, options);
-
-
-            _socket.On("error", message =>
-            {
-                Debug.Print("Error -> " + message);
-                //await Task.Delay(500);
-                Thread.Sleep(500);
-                _manualResetEvent.Set();
-                _socket.Disconnect();
-                //manualResetEvent.Set();
-            });
-
-            _socket.On(Socket.EVENT_ERROR, e =>
-            {
-                var exception = (EngineIOException) e;
-                Console.WriteLine("EVENT_ERROR. " + exception.Message);
-                Console.WriteLine("BASE EXCEPTION. " + exception.GetBaseException());
-                Console.WriteLine("DATA COUNT. " + exception.Data.Count);
-                //events.Enqueue(exception.code);
-                _socket.Disconnect();
-                //manager.Close();
-                _manualResetEvent.Set();
-                ;
-            });
-
-            _socket.On(Socket.EVENT_MESSAGE, message =>
-            {
-                //Debug.Print("Error -> " + message);
-                //await Task.Delay(500);
-                Thread.Sleep(500);
-                //manualResetEvent.Set();
-            });
-
-            _socket.On("data", d =>
-            {
-                //Debug.Print("data -> " + d.ToString());
-                //await Task.Delay(1000);
-                Thread.Sleep(1000);
-                //manualResetEvent.Set();
-            });
-
-            _socket.On(Socket.EVENT_CONNECT, () =>
-            {
-                //Debug.Print("Socket opened");
-                //socket.Close();
-                //await Task.Delay(500);
-                Thread.Sleep(500);
-
-                //manualResetEvent.Set();
-            });
-
-            _socket.On(Socket.EVENT_DISCONNECT, () =>
-            {
-                //Debug.Print("Socket disconnected");
-                //socket.Close();
-                //await Task.Delay(500);
-                Thread.Sleep(700);
-
-                //manualResetEvent.Set();
-            });
-
-            _socket.On(Socket.EVENT_RECONNECT_ATTEMPT, () =>
-            {
-                //Debug.Print("Socket reconnect attempt");
-                //socket.Close();
-                //await Task.Delay(1000);
-                Thread.Sleep(1500);
-
-                //manualResetEvent.Set();
-            });
-
-            _socket.On("addresses_bulk", addresses_chunk =>
-            {
-                //Debug.Print("addresses_chunk received");
-
-                //await Task.Delay(500);
-
-                var jsonChunkText = addresses_chunk.ToString();
-
-                var errors = new List<string>();
-
-                var jsonSettings = new JsonSerializerSettings
-                {
-                    Error = delegate(object sender, ErrorEventArgs args)
-                    {
-                        errors.Add(args.ErrorContext.Error.Message);
-                        args.ErrorContext.Handled = true;
-                    },
-                    NullValueHandling = NullValueHandling.Ignore
-                };
-
-                var addressesChunk = JsonConvert.DeserializeObject<AddressGeocoded[]>(jsonChunkText, jsonSettings);
-
-                if (errors.Count > 0)
-                {
-                    Debug.Print("Json serializer errors:");
-                    foreach (var errMessage in errors) Debug.Print(errMessage);
-                }
-
-                _savedAddresses = _savedAddresses.Concat(addressesChunk).ToList();
-
-                _loadedAddressesCount += addressesChunk.Length;
-
-                //Debug.Print(addressesChunk.Length.ToString());
-
-                //Debug.Print("Got chunks from websocket %s / %s", loadedAddressesCount, requestedAddresses);
-                if (_loadedAddressesCount == _nextDownloadStage)
-                    //Debug.Print("Downloading");
-                    download(_loadedAddressesCount);
-
-                if (_loadedAddressesCount == _requestedAddresses)
-                {
-                    //Debug.Print("First address:", savedAddresses[0].geocodedAddress);
-                    //Debug.Print("Done, saved addresses %s", savedAddresses.Count);
-
-                    _socket.Emit("disconnect", _temporaryAddressesStorageId);
-                    _loadedAddressesCount = 0;
-                    var args = new AddressesChunkGeocodedArgs {lsAddressesChunkGeocoded = _savedAddresses};
-                    OnAddressesChunkGeocoded(args);
-
-                    _manualResetEvent.Set();
-
-                    _geocodedAddressesDownloadingIsDone = true;
-
-                    if (_largeJsonFileProcessingIsDone)
-                        OnGeocodingIsFinished(new GeocodingIsFinishedArgs {isFinished = true});
-
-                    _socket.Close();
-                }
-            });
-
-            _socket.On("geocode_progress", message =>
-            {
-                //Debug.Print("Progress from websocket:", message.ToString());
-
-                var progressMessage = JsonConvert.DeserializeObject<clsProgress>(message.ToString());
-
-                if (progressMessage.total == progressMessage.done)
-                {
-                    //Debug.Print("Geocoding Done, Downloading...");
-                    if (_requestedAddresses == default) _requestedAddresses = progressMessage.total;
-                    download(0);
-                }
-            });
-
-            var jobj = new JObject();
-            jobj.Add("temporary_addresses_storage_id", _temporaryAddressesStorageId);
-            jobj.Add("force_restart", true);
-
-            var _args = new List<object>();
-            _args.Add(jobj);
-
-            try
-            {
-                _socket.Emit("geocode", _args);
-            }
-            catch (Exception ex)
-            {
-                Debug.Print("Socket connection failed. " + ex.Message);
-            }
-
-            _manualResetEvent.WaitOne();
+            return new GeocodingSocket(IO.Socket(CreateUri(), options));
         }
 
-        /// <summary>
-        ///     Download chunk of the geocoded addresses
-        /// </summary>
-        /// <param name="start">Download addresses starting from</param>
+        /// <summary>Requests a page during the active synchronous download.</summary>
+        /// <param name="start">The starting address index.</param>
         public void download(int start)
         {
-            var bufferFailSafeMaxAddresses = 100;
-            var chunkSize = (int) Math.Round((decimal) Math.Min(200, Math.Max(10, _requestedAddresses / 100)));
-            var chunksLimit = (int) Math.Ceiling((decimal) (bufferFailSafeMaxAddresses / chunkSize));
-
-            var maxAddressesToBeDownloaded = chunkSize * chunksLimit;
-            _nextDownloadStage = _loadedAddressesCount + maxAddressesToBeDownloaded;
-
-            // from_index = (chunks_limit * chunk_size);
-            var jobj = new JObject();
-
-            jobj.Add("temporary_addresses_storage_id", _temporaryAddressesStorageId);
-            jobj.Add("from_index", start);
-            jobj.Add("chunks_limit", chunksLimit);
-            jobj.Add("chunk_size", chunkSize);
-
-            var _args = new List<object>();
-            _args.Add(jobj);
-            //var data = Quobject.SocketIoClientDotNet.Parser.Packet.Args2JArray(_args);
-
-            _socket.Emit("download", _args);
+            Volatile.Read(ref _legacyDownload)?.RequestPage(start);
         }
 
         public string readJsonTextFromLargeJsonFileOfAddresses(string sFileName)
