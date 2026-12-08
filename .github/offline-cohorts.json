@@ -522,6 +522,14 @@
       "expected": 44
     },
     {
+      "id": "geocoding-chunk-count-1",
+      "sourceWorkflow": ".github/workflows/geocoding-chunk-count.yml",
+      "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
+      "framework": "netcoreapp3.1",
+      "filter": "FullyQualifiedName~Route4MeSdkV5UnitTest.BulkGeocodingDownloadTests",
+      "expected": 8
+    },
+    {
       "id": "grouped-statistics-1",
       "sourceWorkflow": ".github/workflows/grouped-statistics.yml",
       "project": "route4me-csharp-sdk/Route4MeSdkV5UnitTest/Route4MeSdkV5UnitTest.csproj",
